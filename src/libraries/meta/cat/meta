@@ -809,7 +809,7 @@ concept is_nothrow_move_constructible = __is_nothrow_constructible(T, T&&);
 
 // There is no `__has_destructor()` Clang builtin.
 template <typename T>
-concept is_destructible = requires { ~T(); };
+concept is_destructible = __is_destructible(T);
 
 // `__is_trivially_destructible()` is a Clang builtin.
 template <typename T>

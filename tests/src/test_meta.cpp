@@ -1024,3 +1024,20 @@ static_assert(
 );
 static_assert(cat::is_nothrow_default_constructible<int4>);
 static_assert(cat::is_nothrow_constructible<idx, unsigned>);
+
+namespace {
+struct has_destructor {
+   ~has_destructor() {
+   }
+};
+
+struct deleted_destructor {
+   ~deleted_destructor() = delete;
+};
+}  // namespace
+
+// A class without `operator~` must still be destructible.
+static_assert(cat::is_destructible<has_destructor>);
+static_assert(cat::is_destructible<has_destructor const>);
+static_assert(cat::is_destructible<int4>);
+static_assert(!cat::is_destructible<deleted_destructor>);
