@@ -3,10 +3,10 @@
 #pragma once
 
 #include <cat/detail/compact.hpp>
+#include <cat/detail/print.hpp>
 
 #include <cat/arithmetic>
 #include <cat/array>
-#include <cat/string>
 #include <cat/variant>
 
 namespace cat {
@@ -187,22 +187,32 @@ template <typename T, typename Error>
 struct scaredy_compact_storage {
    using value_type = T::type;
 
+   // The widest integer that evenly divides `value_type`, so that values which
+   // are not an integer's size can be encoded with zeroed padding.
+   static constexpr uword encoded_error_bytes =
+      min(sizeof(value_type) & (~sizeof(value_type) + 1u), 16uz);
+
    static constexpr bool stores_enum_error_as_value =
-      is_enum<Error> && sizeof(Error) <= sizeof(value_type)
+      is_enum<Error> && sizeof(Error) <= encoded_error_bytes
       && is_trivially_copyable<value_type>;
 
    // Only enum errors are encoded as integers, and values wider than any
    // integer must still be storable.
    using storage_integer =
-      int_fixed<stores_enum_error_as_value ? sizeof(value_type) : 1u>;
+      int_fixed<stores_enum_error_as_value ? encoded_error_bytes : 1u>;
+
+   // The error lives in the first integer, and the rest are zeroed.
+   using encoded_error =
+      array<storage_integer, sizeof(value_type) / sizeof(storage_integer)>;
 
    [[nodiscard]]
    static constexpr auto
    encode_error(Error error) -> value_type
       requires(stores_enum_error_as_value)
    {
-      storage_integer const widened(static_cast<underlying_type<Error>>(error));
-      return __builtin_bit_cast(value_type, widened);
+      encoded_error encoded{};
+      encoded[0] = storage_integer(static_cast<underlying_type<Error>>(error));
+      return __builtin_bit_cast(value_type, encoded);
    }
 
    [[nodiscard]]
@@ -210,9 +220,9 @@ struct scaredy_compact_storage {
    decode_error(value_type const& storage) -> Error
       requires(stores_enum_error_as_value)
    {
-      storage_integer const widened =
-         __builtin_bit_cast(storage_integer, storage);
-      return static_cast<Error>(make_raw_arithmetic(widened));
+      return static_cast<Error>(
+         make_raw_arithmetic(__builtin_bit_cast(encoded_error, storage)[0])
+      );
    }
 
    // `T` might have been provided `monostate_storage`, so we cannot use
@@ -382,11 +392,14 @@ class scaredy_base {
    friend class cat::scaredy<T, Errors...>;
 
  private:
+   using compact_type = default_scaredy_compact_trait<T, Errors...>::type;
+
    static constexpr bool uses_compact_storage =
-      requires { T::predicate_function; };
+      requires { compact_type::predicate_function; };
 
    using storage_type = conditional<
-      uses_compact_storage, detail::scaredy_compact_storage<T, Errors...[0]>,
+      uses_compact_storage,
+      detail::scaredy_compact_storage<compact_type, Errors...[0]>,
       detail::scaredy_variant_storage<T, Errors...>>;
 
  public:
@@ -1127,4 +1140,12 @@ propagate_error(is_scaredy auto const& scaredy) {
    return scaredy.error();
 }
 
+// Deducing a `maybe` from a `scaredy` would hide its error.
+namespace detail {
+template <typename T>
+struct maybe_deduced_from_scaredy;
+}
+
+template <typename T, typename... Errors>
+maybe(scaredy<T, Errors...>) -> maybe<detail::maybe_deduced_from_scaredy<T>>;
 }  // namespace cat

@@ -1453,6 +1453,7 @@ class maybe_base
    }
 
    // Special discard-able overload for `maybe<void>`.
+   // NOLINTNEXTLINE This should not be `[[nodiscard]]`.
    constexpr auto
    verify(
       source_location const& callsite = source_location::current()
@@ -1614,14 +1615,12 @@ class maybe_base
    // `<cat/string>`.
    auto
    or_exit(str_view error_message, iword exit_code = 1) &;
-   // This should not be `[[nodiscard]]`, because it might return a `void`
-   // wrapper.
+   // NOLINTNEXTLINE This should not be `[[nodiscard]]`.
    auto
    or_exit(str_view error_message, iword exit_code = 1) const&;  // NOLINT
    auto
    or_exit(str_view error_message, iword exit_code = 1) &&;
-   // This should not be `[[nodiscard]]`, because it might return a `void`
-   // wrapper.
+   // NOLINTNEXTLINE This should not be `[[nodiscard]]`.
    auto
    or_exit(str_view error_message, iword exit_code = 1) const&&;  // NOLINT
 

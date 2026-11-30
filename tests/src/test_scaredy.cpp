@@ -1092,3 +1092,89 @@ $test(scaredy_checked_accessors_and_noexcept) {
    );
    static_assert(noexcept(ok_compact_ptr.get_ptr()));
 }
+
+namespace {
+enum class padded_error : unsigned char {
+   first = 0,
+   second = 5,
+};
+
+// Its error is encoded into the low byte, so the last byte decides engagement.
+struct three_bytes {
+   uint1 low;
+   uint1 middle;
+   uint1 high;
+};
+
+constexpr auto
+three_bytes_engaged(three_bytes value) -> bool {
+   return value.high != 0u;
+}
+
+struct twenty_four_bytes {
+   uint8 low;
+   uint8 middle;
+   uint8 high;
+};
+
+constexpr auto
+twenty_four_bytes_engaged(twenty_four_bytes value) -> bool {
+   return value.high != 0u;
+}
+
+// Its error is wider than the two-byte integers that divide this, so the error
+// cannot be encoded into the value.
+enum class wide_error : unsigned int {
+   first = 0,
+   second = 0x10000,
+};
+
+struct six_bytes {
+   uint2 low;
+   uint2 middle;
+   uint2 high;
+};
+
+constexpr auto
+six_bytes_engaged(six_bytes value) -> bool {
+   return value.high != 0u;
+}
+}  // namespace
+
+$test(scaredy_compact_padded_error) {
+   using three = cat::scaredy<
+      cat::compact_scaredy<three_bytes, &three_bytes_engaged>, padded_error>;
+   static_assert(sizeof(three) == sizeof(three_bytes));
+
+   three const three_value = three_bytes{1u, 2u, 3u};
+   cat::verify(three_value.has_value());
+   cat::verify(three_value.value().low == 1u);
+   cat::verify(three_value.value().high == 3u);
+
+   three const three_error = padded_error::second;
+   cat::verify(three_error.is_empty());
+   cat::verify(three_error.error() == padded_error::second);
+
+   using twenty_four = cat::scaredy<
+      cat::compact_scaredy<twenty_four_bytes, &twenty_four_bytes_engaged>,
+      padded_error>;
+   static_assert(sizeof(twenty_four) == sizeof(twenty_four_bytes));
+
+   twenty_four const twenty_four_value = twenty_four_bytes{1u, 2u, 3u};
+   cat::verify(twenty_four_value.has_value());
+   cat::verify(twenty_four_value.value().middle == 2u);
+
+   twenty_four const twenty_four_error = padded_error::second;
+   cat::verify(twenty_four_error.is_empty());
+   cat::verify(twenty_four_error.error() == padded_error::second);
+
+   using six = cat::scaredy<
+      cat::compact_scaredy<six_bytes, &six_bytes_engaged>, wide_error>;
+   static_assert(!cat::detail::scaredy_compact_storage<
+                 cat::compact_scaredy<six_bytes, &six_bytes_engaged>,
+                 wide_error>::stores_enum_error_as_value);
+
+   six const six_error = wide_error::second;
+   cat::verify(six_error.is_empty());
+   cat::verify(six_error.error() == wide_error::second);
+}
