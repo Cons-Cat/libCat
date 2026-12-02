@@ -3667,11 +3667,18 @@ $test(alloc_realloc_relocates_objects) {
    auto grown = page.inline_realloc_multi_uninit(storage, 8u).verify();
    cat::verify(!grown.is_inline());
    cat::verify(counted::live == 4);
+
+   // Each element is only destroyed after its last use, which does not end
+   // `grown`'s lifetime.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wlifetime-safety-experimental-invalidation"
    cat::span<counted> const elements = page.get(grown);
    for (idx i; i < 4u; ++i) {
       cat::verify(elements[i].value == int4(i.raw) + 1);
       elements[i].~counted();
    }
+#pragma clang diagnostic pop
+
    cat::verify(counted::live == 0);
    page.free_uninit(grown);
 }
