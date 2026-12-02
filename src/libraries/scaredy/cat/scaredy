@@ -382,9 +382,124 @@ struct scaredy_compact_storage {
    };
 };
 
+// `T` is a `compact_scaredy<type, predicate, error_state, error_of>`. Errors
+// are stored as niche values of `value_type`, so it needs no union, and
+// `value_type` need not be trivially copyable.
+template <typename T, typename Error>
+struct scaredy_niche_storage {
+   using value_type = T::type;
+
+   static constexpr bool is_wrapping_void = false;
+
+   template <typename U>
+   static constexpr bool is_value =
+      is_implicitly_convertible<U, value_type> && !is_same<Error, U>;
+
+   template <typename U>
+   static constexpr bool is_error =
+      !is_same<U, value_type> && is_same<Error, U>;
+
+   constexpr scaredy_niche_storage() = default;
+
+   template <typename U>
+      requires(is_value<U>)
+   constexpr scaredy_niche_storage(U const& input)
+       : m_storage(static_cast<value_type>(input)) {
+   }
+
+   template <is_forwarding_move U>
+      requires(is_value<U>)
+   // `is_forwarding_move` sufficiently constrains this constructor.
+   // NOLINTNEXTLINE
+   constexpr scaredy_niche_storage(U&& input) : m_storage(move(input)) {
+   }
+
+   constexpr scaredy_niche_storage(Error error)
+       : m_storage(T::error_state_function(error)) {
+   }
+
+   template <typename U>
+      requires(is_value<U>)
+   constexpr auto
+   operator=(U const& operand) -> scaredy_niche_storage& {
+      m_storage = static_cast<value_type>(operand);
+      return *this;
+   }
+
+   template <is_forwarding_move U>
+      requires(is_value<U>)
+   constexpr auto
+   operator=(U&& operand) -> scaredy_niche_storage& {
+      // `is_forwarding_move` sufficiently constrains this operator.
+      // NOLINTNEXTLINE
+      m_storage = move(operand);
+      return *this;
+   }
+
+   constexpr auto
+   operator=(Error operand) -> scaredy_niche_storage& {
+      m_storage = T::error_state_function(operand);
+      return *this;
+   }
+
+   constexpr auto
+   value(this auto&& self [[clang::lifetimebound]]) -> auto&& {
+      return $fwd(self).m_storage;
+   }
+
+   // `this_type` is variadic to give it a homogenous interface with other
+   // `scaredy`'s.
+   template <typename...>
+   constexpr auto
+   error() const -> Error {
+      return T::error_of_function(m_storage);
+   }
+
+   [[nodiscard]]
+   constexpr auto
+   has_value() const -> bool {
+      return T::predicate_function(m_storage);
+   }
+
+   // Compare the type `U` against `value_type` or `error_type`.
+   template <typename U>
+   [[nodiscard]]
+   constexpr auto
+   is() const noexcept -> bool {
+      if constexpr (is_same<U, value_type>) {
+         return this->has_value();
+      } else if constexpr (is_same<U, Error>) {
+         return !this->has_value();
+      } else {
+         // Any type besides `value_type` and `error_type` can never hold true.
+         return false;
+      }
+   }
+
+   // `value_type` comparison against either `m_storage` or the error.
+   template <typename U>
+   constexpr auto
+   is(U&& in_value) const -> bool {
+      if (this->has_value()) {
+         return static_cast<value_type>($fwd(in_value)) == m_storage;
+      }
+      return static_cast<Error>($fwd(in_value)) == this->error();
+   }
+
+   constexpr auto
+   get_index() const {
+      if (this->has_value()) {
+         return 0;
+      }
+      return 1;
+   }
+
+   value_type m_storage;
+};
+
 // `scaredy_base<T, Errors...>` implements `cat::scaredy<T, Errors...>`.
 //
-// TODO: Support reference types in a `scaredy`.
+// Reference types are implemented by `scaredy<T&, Errors...>` instead.
 // TODO: Make `scaredy` variant-like to support `cat::visit`.
 template <typename T, typename... Errors>
    requires(is_valid_scaredy_errors<Errors...>)
@@ -397,10 +512,19 @@ class scaredy_base {
    static constexpr bool uses_compact_storage =
       requires { compact_type::predicate_function; };
 
+   static constexpr bool uses_niche_storage =
+      requires {
+         requires !is_null_pointer<
+            __typeof_unqual(compact_type::error_state_function)>;
+      };
+
    using storage_type = conditional<
-      uses_compact_storage,
-      detail::scaredy_compact_storage<compact_type, Errors...[0]>,
-      detail::scaredy_variant_storage<T, Errors...>>;
+      uses_niche_storage,
+      detail::scaredy_niche_storage<compact_type, Errors...[0]>,
+      conditional<
+         uses_compact_storage,
+         detail::scaredy_compact_storage<compact_type, Errors...[0]>,
+         detail::scaredy_variant_storage<T, Errors...>>>;
 
  public:
    using value_type = storage_type::value_type;
@@ -1118,6 +1242,122 @@ class
       cat::verify(self.has_value(), p_assert_handler, callsite);
       return self.value();
    }
+};
+
+// `scaredy<T&, Errors...>` holds either a reference or an error. It stores a
+// `scaredy<T*, Errors...>`, so it reuses that type's compact storage.
+template <typename T, typename... Errors>
+   requires(detail::is_valid_scaredy_errors<Errors...>)
+class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
+ public:
+   using value_type = T&;
+   using errors_list = type_list<Errors...>;
+
+   constexpr scaredy(T& reference [[clang::lifetimebound]])
+       : m_pointer(__builtin_addressof(reference)) {
+   }
+
+   // Reject binding a reference to a temporary.
+   template <typename U>
+      requires(!errors_list::template has_type<remove_cvref<U>>
+               && __reference_constructs_from_temporary(T&, U &&))
+   constexpr scaredy(U&&) =
+      delete ("`cat::scaredy<T&>` cannot bind to a temporary!");
+
+   template <typename Error>
+      requires(errors_list::template has_type<remove_cvref<Error>>)
+   constexpr scaredy(Error&& error) : m_pointer($fwd(error)) {
+   }
+
+   [[nodiscard]]
+   constexpr auto
+   has_value() const noexcept -> bool {
+      return m_pointer.has_value();
+   }
+
+   [[nodiscard]]
+   constexpr auto
+   is_empty() const noexcept -> bool {
+      return m_pointer.is_empty();
+   }
+
+   // Asserts engagement.
+   [[nodiscard]]
+   constexpr auto
+   value() const noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *m_pointer.value();
+   }
+
+   [[nodiscard]]
+   constexpr auto
+   get_ptr() const noexcept -> T* {
+      return m_pointer.get_ptr();
+   }
+
+   [[nodiscard]]
+   constexpr auto
+   value_or(T& fallback [[clang::lifetimebound]]) const noexcept -> T& {
+      return *m_pointer.value_or(__builtin_addressof(fallback));
+   }
+
+   template <typename Error>
+   [[nodiscard]]
+   constexpr auto
+   error() const noexcept(!__has_feature(cxx_exceptions)) {
+      return m_pointer.template error<Error>();
+   }
+
+   [[nodiscard]]
+   constexpr auto
+   error() const noexcept(!__has_feature(cxx_exceptions))
+      requires(sizeof...(Errors) == 1)
+   {
+      return m_pointer.error();
+   }
+
+   template <typename U>
+   [[nodiscard]]
+   constexpr auto
+   is() const noexcept -> bool {
+      if constexpr (is_same<U, T&>) {
+         return has_value();
+      } else {
+         return m_pointer.template is<U>();
+      }
+   }
+
+   constexpr auto
+   assert(
+      source_location const& callsite = source_location::current()
+   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *m_pointer.assert(callsite);
+   }
+
+   constexpr auto
+   assert(
+      void (*_Nonnull p_assert_handler)(source_location const&),
+      source_location const& callsite = source_location::current()
+   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *m_pointer.assert(p_assert_handler, callsite);
+   }
+
+   constexpr auto
+   verify(
+      source_location const& callsite = source_location::current()
+   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *m_pointer.verify(callsite);
+   }
+
+   constexpr auto
+   verify(
+      void (*_Nonnull p_assert_handler)(source_location const&),
+      source_location const& callsite = source_location::current()
+   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *m_pointer.verify(p_assert_handler, callsite);
+   }
+
+ private:
+   scaredy<T*, Errors...> m_pointer;
 };
 
 template <typename T, typename CharT>

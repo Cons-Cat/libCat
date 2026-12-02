@@ -1706,7 +1706,7 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::allocation_bytes(
    ualign alignment, idx requested_bytes
-) noexcept -> maybe_non_zero<idx> {
+) noexcept -> scaredy_alloc<idx> {
    uword const alignment_bytes = alignment;
    uword const bytes = requested_bytes == 0u ? 1u : requested_bytes;
    if (
@@ -1715,7 +1715,7 @@ basic_allocator_musl<is_shared>::allocation_bytes(
       || alignment_bytes >= detail::musl_maximum_alignment
       || bytes > limits<uword>::max() - alignment_bytes
    ) {
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
    return idx(bytes);
 }
@@ -1748,16 +1748,17 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::allocate_feedback(
    idx requested_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe_sized_allocation<void*> {
+) noexcept(!__has_feature(cxx_exceptions))
+   -> scaredy_alloc<sized_allocation<void*>> {
    context* const p_context = ensure_context();
    if (p_context == nullptr) {
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
    uword usable_bytes;
    byte* const p_result =
       p_context->allocate_memory(requested_bytes, &usable_bytes);
    if (p_result == nullptr) {
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
    return sized_allocation<void*>{p_result, idx(usable_bytes)};
 }
@@ -1766,16 +1767,17 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::aligned_allocate_feedback(
    ualign alignment, idx requested_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe_sized_allocation<void*> {
+) noexcept(!__has_feature(cxx_exceptions))
+   -> scaredy_alloc<sized_allocation<void*>> {
    context* const p_context = ensure_context();
    if (p_context == nullptr) {
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
    uword usable_bytes;
    byte* const p_result =
       p_context->aligned_allocate(alignment, requested_bytes, &usable_bytes);
    if (p_result == nullptr) {
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
    return sized_allocation<void*>{p_result, idx(usable_bytes)};
 }
@@ -1801,16 +1803,18 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::allocate_zeroed_feedback(
    idx requested_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe_sized_allocation<void*> {
-   maybe_sized_allocation<void*> result = allocate_feedback(requested_bytes);
+) noexcept(!__has_feature(cxx_exceptions))
+   -> scaredy_alloc<sized_allocation<void*>> {
+   scaredy_alloc<sized_allocation<void*>> result =
+      allocate_feedback(requested_bytes);
    if (result.has_value()) {
       context* const p_context = m_p_context.order_acquire();
       verify(p_context != nullptr);
-      auto* const p_result = bit_cast<byte*>(result.value().first());
+      auto* const p_result = bit_cast<byte*>(result.value().get_ptr());
       if (!p_context->is_all_zero(p_result)) {
          zero_memory_scalar_explicit(
             p_result,
-            detail::calloc_clear_bytes(p_result, result.value().second())
+            detail::calloc_clear_bytes(p_result, result.value().bytes())
          );
       }
    }
@@ -1839,17 +1843,18 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::aligned_allocate_zeroed_feedback(
    ualign alignment, idx requested_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe_sized_allocation<void*> {
-   maybe_sized_allocation<void*> result =
+) noexcept(!__has_feature(cxx_exceptions))
+   -> scaredy_alloc<sized_allocation<void*>> {
+   scaredy_alloc<sized_allocation<void*>> result =
       aligned_allocate_feedback(alignment, requested_bytes);
    if (result.has_value()) {
       context* const p_context = m_p_context.order_acquire();
       verify(p_context != nullptr);
-      auto* const p_result = bit_cast<byte*>(result.value().first());
+      auto* const p_result = bit_cast<byte*>(result.value().get_ptr());
       if (!p_context->is_all_zero(p_result)) {
          zero_memory_scalar_explicit(
             p_result,
-            detail::calloc_clear_bytes(p_result, result.value().second())
+            detail::calloc_clear_bytes(p_result, result.value().bytes())
          );
       }
    }
@@ -1987,12 +1992,13 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::reallocate_feedback(
    span<byte> allocation, idx new_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe_sized_allocation<void*> {
+) noexcept(!__has_feature(cxx_exceptions))
+   -> scaredy_alloc<sized_allocation<void*>> {
    uword usable_bytes;
    auto* const p_result =
       bit_cast<byte*>(reallocate_memory(allocation, new_bytes, &usable_bytes));
    if (p_result == nullptr) {
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
    return sized_allocation<void*>{p_result, idx(usable_bytes)};
 }

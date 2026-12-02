@@ -89,7 +89,9 @@ class [[gsl::Pointer(T)]] back_insert_stepanov_iterator
    constexpr auto
    insert(U&& value) [[clang::lifetimebound]]
    -> maybe<back_insert_stepanov_iterator<T>&> {
-      $prop(m_iterable.push_back($fwd(value)));
+      if (m_iterable.push_back($fwd(value)).is_empty()) {
+         return nullopt;
+      }
       return *this;
    }
 
@@ -219,7 +221,9 @@ front_insert_stepanov_iterator
    constexpr auto
    insert(U&& value) [[clang::lifetimebound]]
    -> maybe<front_insert_stepanov_iterator<T>&> {
-      $prop(m_iterable.push_front($fwd(value)));
+      if (m_iterable.push_front($fwd(value)).is_empty()) {
+         return nullopt;
+      }
       return *this;
    }
 

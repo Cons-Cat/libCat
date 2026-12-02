@@ -25,7 +25,7 @@ struct formatter<T, CharT> : formatter_base<CharT> {
 
       // `0x` and the digits are written straight into the buffer, from the
       // end, so that they come out in order.
-      maybe<char*> const p_output =
+      scaredy_alloc<char*> const p_output =
          context.buffer().prepare_append(idx(digit_count + 2u));
       if (!p_output.has_value()) {
          return format_errors::out_of_memory;

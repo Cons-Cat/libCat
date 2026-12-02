@@ -107,13 +107,11 @@ class
    }
 
    template <typename Iterator, typename Sentinel>
-      requires(
-         requires(Iterator iterator, Sentinel sentinel) {
-            *iterator;
-            ++iterator;
-            iterator != sentinel;
-         } && __is_same(remove_cvref<decltype(*declval<Iterator&>())>, CharT)
-      )
+      requires(requires(Iterator iterator, Sentinel sentinel) {
+                  *iterator;
+                  ++iterator;
+                  iterator != sentinel;
+               } && __is_same(__typeof_unqual(* declval<Iterator&>()), CharT))
    constexpr basic_str_literal(Iterator begin, Sentinel end) noexcept {
       for (__SIZE_TYPE__ index = 0; index < fixed_size; ++index) {
          if (begin == end) {

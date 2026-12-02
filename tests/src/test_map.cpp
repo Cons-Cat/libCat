@@ -565,12 +565,17 @@ struct assoc_array {
 
    auto
    update(cat::allocator_dyn allocator, int4 key, int4 value)
-      -> cat::maybe<void> {
+      -> cat::scaredy_alloc<void> {
       if (cat::maybe<int4&> found = (*this)[key]; found.has_value()) {
          found.value() = value;
          return cat::monostate;
       }
-      return insert(allocator, key, value);
+
+      // The key is absent here, so this only fails when the array is full.
+      if (insert(allocator, key, value).is_empty()) {
+         return cat::allocator_errors::bad_alloc;
+      }
+      return cat::monostate;
    }
 
    auto
@@ -1323,7 +1328,8 @@ $test(map_allocation_failure_sweeps) {
    sweep_allocation_failures(
       allocator,
       [&] {
-         cat::maybe<cat::map_big<int4, counted>> copy = values.clone(allocator);
+         cat::scaredy_alloc<cat::map_big<int4, counted>> copy =
+            values.clone(allocator);
          if (!copy.has_value()) {
             return false;
          }

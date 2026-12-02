@@ -43,6 +43,16 @@ $test(path_maybe_niche) {
       == sizeof(cat::raii::file_path<>)
    );
 
+   static_assert(
+      sizeof(cat::scaredy_alloc<cat::file_path>) == sizeof(cat::file_path)
+   );
+   static_assert(
+      sizeof(cat::scaredy_alloc<cat::raii::file_path<>>)
+      == sizeof(cat::raii::file_path<>)
+   );
+   cat::scaredy_alloc<cat::file_path> failed = cat::allocator_errors::bad_alloc;
+   cat::verify(failed.is_empty());
+
    cat::maybe<cat::file_path> manual_empty;
    cat::maybe<cat::raii::file_path<>> raii_empty;
    cat::verify(manual_empty.is_empty());

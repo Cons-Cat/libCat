@@ -258,7 +258,7 @@ run_devec_model(idx operation_count, uint8 seed, bool inject_failures) {
          case 6:
             {
                idx const position = random.index(size + 1u);
-               cat::maybe<Element&> const result =
+               cat::scaredy_alloc<Element&> const result =
                   actual.emplace(allocator, position, value);
                if (result.has_value()) {
                   cat::verify(&result.value() == &actual[position]);
@@ -420,7 +420,8 @@ run_devec_model(idx operation_count, uint8 seed, bool inject_failures) {
             }
          default:
             {
-               cat::maybe<cat::devec<Element>> copy = actual.clone(allocator);
+               cat::scaredy_alloc<cat::devec<Element>> copy =
+                  actual.clone(allocator);
                if (copy.has_value()) {
                   verify_devec_equals(copy.value(), expected);
                   cat::verify(

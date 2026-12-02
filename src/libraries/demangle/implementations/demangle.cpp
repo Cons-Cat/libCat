@@ -48,13 +48,13 @@ cat::demangled_name::grow(idx minimum_capacity) -> bool {
    }
    allocator_ref allocator(m_allocator);
    if (m_p_data == nullptr) {
-      maybe result = allocator.unalign_alloc_multi_uninit<char>(new_capacity);
+      scaredy result = allocator.unalign_alloc_multi_uninit<char>(new_capacity);
       if (result.is_empty()) {
          return false;
       }
       m_p_data = result.value().data();
    } else {
-      maybe result = allocator.unalign_realloc_multi_uninit(
+      scaredy result = allocator.unalign_realloc_multi_uninit(
          m_p_data, m_capacity, new_capacity
       );
       if (result.is_empty()) {

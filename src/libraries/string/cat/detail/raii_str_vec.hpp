@@ -823,7 +823,7 @@ class
 
    [[nodiscard]]
    constexpr auto
-   reserve(idx minimum_capacity) noexcept -> maybe<void>
+   reserve(idx minimum_capacity) noexcept -> scaredy_alloc<void>
       requires(!flags.vec.is_fixed_size)
    {
       return m_core.reserve(m_allocator, minimum_capacity);
@@ -831,34 +831,36 @@ class
 
    [[nodiscard]]
    constexpr auto
-   resize(idx new_size) noexcept -> maybe<void> {
+   resize(idx new_size) noexcept -> scaredy_alloc<void> {
       return m_core.resize(m_allocator, new_size);
    }
 
    [[nodiscard]]
    constexpr auto
-   resize(idx new_size, CharT value) noexcept -> maybe<void> {
+   resize(idx new_size, CharT value) noexcept -> scaredy_alloc<void> {
       return m_core.resize(m_allocator, new_size, value);
    }
 
    [[nodiscard]]
    constexpr auto
-   shrink_to_fit() noexcept -> maybe<void> {
+   shrink_to_fit() noexcept -> scaredy_alloc<void> {
       return m_core.shrink_to_fit(m_allocator);
    }
 
    [[nodiscard]]
    constexpr auto
-   push_back(CharT value) noexcept -> maybe<void> {
+   push_back(CharT value) noexcept -> scaredy_alloc<void> {
       return m_core.push_back(m_allocator, value);
    }
 
    template <typename First, typename Second, typename... Remaining>
    constexpr auto
-   push_back(First&&, Second&&, Remaining&&...) noexcept -> maybe<void> =
-      delete ("`push_back()` is not variadic! Consider either `emplace_back()` "
-              "to construct an element or `append_range()` to "
-              "append a range.");
+   push_back(First&&, Second&&, Remaining&&...) noexcept
+      -> scaredy_alloc<void> = delete (
+         "`push_back()` is not variadic! Consider either `emplace_back()` "
+         "to construct an element or `append_range()` to "
+         "append a range."
+      );
 
    [[nodiscard]]
    constexpr auto
@@ -884,7 +886,7 @@ class
 
    [[nodiscard]]
    constexpr auto
-   append(basic_str_span<CharT const> string) noexcept -> maybe<void> {
+   append(basic_str_span<CharT const> string) noexcept -> scaredy_alloc<void> {
       return m_core.append(m_allocator, string);
    }
 
@@ -892,7 +894,7 @@ class
    constexpr auto
    append(
       basic_str_span<CharT const, str_flags::null_terminated> string
-   ) noexcept -> maybe<void> {
+   ) noexcept -> scaredy_alloc<void> {
       return m_core.append(m_allocator, string);
    }
 
@@ -900,7 +902,7 @@ class
       requires(encoding_compatible_char<CharT, OtherChar>)
    [[nodiscard]]
    constexpr auto
-   append(OtherChar const (&string)[extent]) noexcept -> maybe<void> {
+   append(OtherChar const (&string)[extent]) noexcept -> scaredy_alloc<void> {
       return m_core.append(m_allocator, string);
    }
 
@@ -908,15 +910,15 @@ class
       requires(is_string_char<OtherChar>
                && !encoding_compatible_char<CharT, OtherChar>)
    constexpr auto
-   append(OtherChar const (&)[extent])
-      -> maybe<void> = delete ("Cannot copy between different character "
-                               "encodings! Transcode the string first.");
+   append(OtherChar const (&)[extent]) -> scaredy_alloc<void> =
+      delete ("Cannot copy between different character "
+              "encodings! Transcode the string first.");
 
    // Append every element of `range`.
    template <is_iterable Range>
    [[nodiscard]]
    constexpr auto
-   append_range(Range&& range) -> maybe<void> {
+   append_range(Range&& range) -> scaredy_alloc<void> {
       return m_core.append_range(m_allocator, $fwd(range));
    }
 
@@ -924,7 +926,7 @@ class
    template <is_iterable Range>
    [[nodiscard]]
    constexpr auto
-   insert_range(idx position, Range&& range) -> maybe<void> {
+   insert_range(idx position, Range&& range) -> scaredy_alloc<void> {
       return m_core.insert_range(m_allocator, position, $fwd(range));
    }
 
@@ -932,7 +934,8 @@ class
    template <is_iterable Range>
    [[nodiscard]]
    constexpr auto
-   replace_with_range(idx first, idx last, Range&& range) -> maybe<void> {
+   replace_with_range(idx first, idx last, Range&& range)
+      -> scaredy_alloc<void> {
       return m_core.replace_with_range(m_allocator, first, last, $fwd(range));
    }
 
@@ -944,7 +947,7 @@ class
 
    [[nodiscard]]
    constexpr auto
-   clone() const& noexcept -> maybe<basic_str_vec> {
+   clone() const& noexcept -> scaredy_alloc<basic_str_vec> {
       return clone(m_allocator);
    }
 
@@ -953,7 +956,8 @@ class
    constexpr auto
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& noexcept -> maybe<basic_str_vec<CharT, flags, NewAllocator>> {
+   ) const& noexcept
+      -> scaredy_alloc<basic_str_vec<CharT, flags, NewAllocator>> {
       basic_str_vec<CharT, flags, NewAllocator> new_string(allocator);
       new_string.m_core = $prop(m_core.clone(allocator));
       return new_string;
@@ -963,7 +967,7 @@ class
    constexpr auto
    clone(allocator_dyn allocator [[clang::lifetimebound]]) const& noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<basic_str_vec<CharT, flags, allocator_dyn>> {
+   ) -> scaredy_alloc<basic_str_vec<CharT, flags, allocator_dyn>> {
       basic_str_vec<CharT, flags, allocator_dyn> new_string(allocator);
       new_string.m_core = $prop(m_core.clone(allocator));
       return new_string;
@@ -1020,7 +1024,7 @@ template <typename String, typename CharT, typename First, typename... Rest>
 constexpr auto
 append_raii_str_vec_parts(
    String& string, First const& first, Rest const&... rest
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
    basic_str_span<CharT const> const view = basic_str_span(first);
    $prop(string.append(view));
    if constexpr (sizeof...(Rest) == 0u) {
@@ -1039,7 +1043,7 @@ make_raii_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    Strings const&... strings
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::basic_str_vec<CharT, flags, Allocator>> {
+   -> scaredy_alloc<raii::basic_str_vec<CharT, flags, Allocator>> {
    raii::basic_str_vec<CharT, flags, Allocator> new_string(allocator);
    idx content_size = 0u;
    ((content_size +=
@@ -1099,7 +1103,7 @@ template <
 constexpr auto
 make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
-) noexcept -> maybe<raii::str_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    return raii::str_vec<Allocator, flags>(allocator);
 }
 
@@ -1107,7 +1111,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_str_vec(allocator_dyn allocator [[clang::lifetimebound]]) noexcept
-   -> maybe<raii::str_vec<allocator_dyn, flags>> {
+   -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    return raii::make_str_vec<allocator_dyn, flags>(allocator);
 }
 
@@ -1118,7 +1122,7 @@ constexpr auto
 make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::zstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    raii::zstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.resize(0u));
    return new_string;
@@ -1128,7 +1132,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_zstr_vec(allocator_dyn allocator [[clang::lifetimebound]]) noexcept
-   -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+   -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    return raii::make_zstr_vec<allocator_dyn, flags>(allocator);
 }
 
@@ -1138,7 +1142,7 @@ template <
 constexpr auto
 make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
-) noexcept -> maybe<raii::wstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    return raii::wstr_vec<Allocator, flags>(allocator);
 }
 
@@ -1146,7 +1150,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_wstr_vec(allocator_dyn allocator [[clang::lifetimebound]]) noexcept
-   -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+   -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    return raii::make_wstr_vec<allocator_dyn, flags>(allocator);
 }
 
@@ -1157,7 +1161,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::wzstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    raii::wzstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.resize(0u));
    return new_string;
@@ -1167,7 +1171,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_wzstr_vec(allocator_dyn allocator [[clang::lifetimebound]]) noexcept
-   -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+   -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    return raii::make_wzstr_vec<allocator_dyn, flags>(allocator);
 }
 
@@ -1178,7 +1182,7 @@ constexpr auto
 make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], str_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::str_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    raii::str_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
@@ -1192,7 +1196,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_str_vec(
    allocator_dyn allocator [[clang::lifetimebound]], str_view string
-) noexcept -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    return raii::make_str_vec<allocator_dyn, flags>(allocator, string);
 }
 
@@ -1203,7 +1207,7 @@ constexpr auto
 make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], str_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::zstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    raii::zstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
@@ -1217,7 +1221,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_zstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], str_view string
-) noexcept -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    return raii::make_zstr_vec<allocator_dyn, flags>(allocator, string);
 }
 
@@ -1228,7 +1232,7 @@ constexpr auto
 make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::wstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    raii::wstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
@@ -1242,7 +1246,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_wstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], wstr_view string
-) noexcept -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    return raii::make_wstr_vec<allocator_dyn, flags>(allocator, string);
 }
 
@@ -1253,7 +1257,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::wzstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    raii::wzstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
@@ -1267,7 +1271,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_wzstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], wstr_view string
-) noexcept -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    return raii::make_wzstr_vec<allocator_dyn, flags>(allocator, string);
 }
 
@@ -1279,7 +1283,7 @@ constexpr auto
 make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::str_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    return detail::make_raii_str_vec<
       char, container_flags::inline_storage(22u) | flags, Allocator>(
       allocator, first, second, strings...
@@ -1294,7 +1298,7 @@ constexpr auto
 make_str_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    return raii::make_str_vec<allocator_dyn, flags>(
       allocator, first, second, strings...
    );
@@ -1308,7 +1312,7 @@ constexpr auto
 make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::zstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    return detail::make_raii_str_vec<
       char,
       str_flags::null_terminated | container_flags::inline_storage(22u) | flags,
@@ -1323,7 +1327,7 @@ constexpr auto
 make_zstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    return raii::make_zstr_vec<allocator_dyn, flags>(
       allocator, first, second, strings...
    );
@@ -1337,7 +1341,7 @@ constexpr auto
 make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::wstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    return detail::make_raii_str_vec<
       wchar_t, container_flags::inline_storage(22u) | flags, Allocator>(
       allocator, first, second, strings...
@@ -1352,7 +1356,7 @@ constexpr auto
 make_wstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    return raii::make_wstr_vec<allocator_dyn, flags>(
       allocator, first, second, strings...
    );
@@ -1366,7 +1370,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::wzstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    return detail::make_raii_str_vec<
       wchar_t,
       str_flags::null_terminated | container_flags::inline_storage(22u) | flags,
@@ -1381,7 +1385,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
-) noexcept -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    return raii::make_wzstr_vec<allocator_dyn, flags>(
       allocator, first, second, strings...
    );
@@ -1394,7 +1398,7 @@ constexpr auto
 make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<char> values
-) noexcept -> maybe<raii::str_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    raii::str_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
@@ -1409,7 +1413,7 @@ constexpr auto
 make_str_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<char> values
-) noexcept -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    return raii::make_str_vec<allocator_dyn, flags>(allocator, values);
 }
 
@@ -1420,7 +1424,7 @@ constexpr auto
 make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<char> values
-) noexcept -> maybe<raii::zstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    raii::zstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
@@ -1435,7 +1439,7 @@ constexpr auto
 make_zstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<char> values
-) noexcept -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    return raii::make_zstr_vec<allocator_dyn, flags>(allocator, values);
 }
 
@@ -1446,7 +1450,7 @@ constexpr auto
 make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
-) noexcept -> maybe<raii::wstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    raii::wstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
@@ -1461,7 +1465,7 @@ constexpr auto
 make_wstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
-) noexcept -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    return raii::make_wstr_vec<allocator_dyn, flags>(allocator, values);
 }
 
@@ -1472,7 +1476,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
-) noexcept -> maybe<raii::wzstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    raii::wzstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
@@ -1487,7 +1491,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
-) noexcept -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    return raii::make_wzstr_vec<allocator_dyn, flags>(allocator, values);
 }
 
@@ -1498,7 +1502,7 @@ constexpr auto
 make_str_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::str_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    raii::str_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
@@ -1511,7 +1515,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_str_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
-) noexcept -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    return raii::make_str_vec_reserved<allocator_dyn, flags>(
       allocator, capacity
    );
@@ -1524,7 +1528,7 @@ constexpr auto
 make_zstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::zstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    raii::zstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
@@ -1538,7 +1542,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_zstr_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
-) noexcept -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    return raii::make_zstr_vec_reserved<allocator_dyn, flags>(
       allocator, capacity
    );
@@ -1550,7 +1554,7 @@ template <
 constexpr auto
 make_wstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
-) noexcept -> maybe<raii::wstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    raii::wstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
@@ -1563,7 +1567,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_wstr_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
-) noexcept -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    return raii::make_wstr_vec_reserved<allocator_dyn, flags>(
       allocator, capacity
    );
@@ -1576,7 +1580,7 @@ constexpr auto
 make_wzstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::wzstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    raii::wzstr_vec<Allocator, flags> new_string(allocator);
    $prop(new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
@@ -1590,7 +1594,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_wzstr_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
-) noexcept -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    return raii::make_wzstr_vec_reserved<allocator_dyn, flags>(
       allocator, capacity
    );
@@ -1604,7 +1608,7 @@ make_str_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    char value
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::str_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    raii::str_vec<Allocator, flags> new_string =
       $prop((raii::make_str_vec_reserved<Allocator, flags>(allocator, count)));
    for (idx i = 0u; i < count; ++i) {
@@ -1618,7 +1622,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_str_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, char value
-) noexcept -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    return raii::make_str_vec_filled<allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1632,7 +1636,7 @@ make_zstr_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    char value
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::zstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    raii::zstr_vec<Allocator, flags> new_string =
       $prop((raii::make_zstr_vec_reserved<Allocator, flags>(allocator, count)));
    $prop(new_string.resize(count, value));
@@ -1644,7 +1648,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_zstr_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, char value
-) noexcept -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    return raii::make_zstr_vec_filled<allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1657,7 +1661,7 @@ constexpr auto
 make_wstr_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    wchar_t value
-) noexcept -> maybe<raii::wstr_vec<Allocator, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    raii::wstr_vec<Allocator, flags> new_string =
       $prop((raii::make_wstr_vec_reserved<Allocator, flags>(allocator, count)));
    for (idx i = 0u; i < count; ++i) {
@@ -1671,7 +1675,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_wstr_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, wchar_t value
-) noexcept -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    return raii::make_wstr_vec_filled<allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1685,7 +1689,7 @@ make_wzstr_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    wchar_t value
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<raii::wzstr_vec<Allocator, flags>> {
+   -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    raii::wzstr_vec<Allocator, flags> new_string = $prop(
       (raii::make_wzstr_vec_reserved<Allocator, flags>(allocator, count))
    );
@@ -1698,7 +1702,7 @@ template <str_vec_flags flags = vec_flags::pointer_size_layout>
 constexpr auto
 make_wzstr_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, wchar_t value
-) noexcept -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) noexcept -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    return raii::make_wzstr_vec_filled<allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1713,7 +1717,7 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::str_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    raii::str_vec<Allocator, flags> new_string =
@@ -1731,7 +1735,7 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    return raii::make_str_vec_filled_random<allocator_dyn, flags>(
@@ -1747,7 +1751,7 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::str_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1768,7 +1772,7 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::str_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::str_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1787,7 +1791,7 @@ constexpr auto
 make_zstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::zstr_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    raii::zstr_vec<Allocator, flags> new_string =
@@ -1805,7 +1809,7 @@ constexpr auto
 make_zstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    return raii::make_zstr_vec_filled_random<allocator_dyn, flags>(
@@ -1821,7 +1825,7 @@ constexpr auto
 make_zstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::zstr_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1842,7 +1846,7 @@ constexpr auto
 make_zstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::zstr_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::zstr_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1861,7 +1865,7 @@ constexpr auto
 make_wstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::wstr_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    raii::wstr_vec<Allocator, flags> new_string =
@@ -1879,7 +1883,7 @@ constexpr auto
 make_wstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    return raii::make_wstr_vec_filled_random<allocator_dyn, flags>(
@@ -1895,7 +1899,7 @@ constexpr auto
 make_wstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::wstr_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1916,7 +1920,7 @@ constexpr auto
 make_wstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::wstr_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::wstr_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1935,7 +1939,7 @@ constexpr auto
 make_wzstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::wzstr_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    raii::wzstr_vec<Allocator, flags> new_string = $prop(
@@ -1954,7 +1958,7 @@ constexpr auto
 make_wzstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    return raii::make_wzstr_vec_filled_random<allocator_dyn, flags>(
@@ -1970,7 +1974,7 @@ constexpr auto
 make_wzstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::wzstr_vec<Allocator, flags>> {
+) -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1992,7 +1996,7 @@ constexpr auto
 make_wzstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::wzstr_vec<allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::wzstr_vec<allocator_dyn, flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<

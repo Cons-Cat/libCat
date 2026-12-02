@@ -43,10 +43,9 @@ class allocator_failing : public cat::allocator_interface<allocator_failing> {
          return nullptr;
       }
 
-      cat::maybe<cat::span<cat::byte>> const memory =
-         g_tests_alloc.align_alloc_multi_uninit<cat::byte>(
-            max(alignment, min_alignment), bytes
-         );
+      auto const memory = g_tests_alloc.align_alloc_multi_uninit<cat::byte>(
+         max(alignment, min_alignment), bytes
+      );
       if (!memory.has_value()) {
          return nullptr;
       }

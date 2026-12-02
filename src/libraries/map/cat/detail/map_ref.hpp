@@ -112,7 +112,7 @@ class [[gsl::Pointer]] map_ref {
    constexpr auto
    update(
       allocator_ref<Allocator> allocator, Key const& key, Value&& value
-   ) const -> maybe<void> {
+   ) const -> scaredy_alloc<void> {
       return m_p_map->update(allocator, key, $fwd(value));
    }
 
@@ -121,7 +121,7 @@ class [[gsl::Pointer]] map_ref {
    [[nodiscard]]
    constexpr auto
    update(allocator_ref<Allocator> allocator, Key&& key, Value&& value) const
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return m_p_map->update(allocator, move(key), $fwd(value));
    }
 
@@ -130,7 +130,7 @@ class [[gsl::Pointer]] map_ref {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    update(allocator_dyn allocator, Key const& key, Value&& value) const
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return update<allocator_dyn>(allocator, key, $fwd(value));
    }
 
@@ -139,7 +139,7 @@ class [[gsl::Pointer]] map_ref {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    update(allocator_dyn allocator, Key&& key, Value&& value) const
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return update<allocator_dyn>(allocator, move(key), $fwd(value));
    }
 
@@ -169,26 +169,28 @@ class [[gsl::Pointer]] map_ref {
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
-   rehash(allocator_ref<Allocator> allocator, idx slots) const -> maybe<void> {
+   rehash(allocator_ref<Allocator> allocator, idx slots) const
+      -> scaredy_alloc<void> {
       return m_p_map->rehash(allocator, slots);
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   rehash(allocator_dyn allocator, idx slots) const -> maybe<void> {
+   rehash(allocator_dyn allocator, idx slots) const -> scaredy_alloc<void> {
       return rehash<allocator_dyn>(allocator, slots);
    }
 
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
-   reserve(allocator_ref<Allocator> allocator, idx count) const -> maybe<void> {
+   reserve(allocator_ref<Allocator> allocator, idx count) const
+      -> scaredy_alloc<void> {
       return m_p_map->reserve(allocator, count);
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   reserve(allocator_dyn allocator, idx count) const -> maybe<void> {
+   reserve(allocator_dyn allocator, idx count) const -> scaredy_alloc<void> {
       return reserve<allocator_dyn>(allocator, count);
    }
 

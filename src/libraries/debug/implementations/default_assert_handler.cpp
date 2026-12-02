@@ -126,7 +126,7 @@ cat::default_assert_handler(source_location const& callsite) noexcept(
                {
                   // Print a trace, then ask again.
                   allocator_page allocator;
-                  maybe<stacktrace> const trace =
+                  scaredy_alloc<stacktrace> const trace =
                      stacktrace::current(allocator);
                   if (trace.has_value()) {
                      detail::symbolizer* _Nullable const p_symbolizer =
@@ -149,7 +149,7 @@ cat::default_assert_handler(source_location const& callsite) noexcept(
                {
                   // Print a verbose stack trace, then ask again.
                   allocator_page allocator;
-                  maybe<stacktrace> const trace =
+                  scaredy_alloc<stacktrace> const trace =
                      stacktrace::current(allocator);
                   if (trace.has_value()) {
                      detail::symbolizer* _Nullable const p_symbolizer =

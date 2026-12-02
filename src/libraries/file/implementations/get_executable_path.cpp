@@ -28,5 +28,6 @@ cat::get_executable_path(allocator_dyn allocator [[clang::lifetimebound]])
       return nullopt;
    }
    $prop(buffer.resize(length.value()));
-   return make_file_path(allocator, buffer);
+   // TODO: Report `nix::linux_error` and `allocator_errors` in a `scaredy`.
+   return $prop_as(make_file_path(allocator, buffer), nullopt);
 }

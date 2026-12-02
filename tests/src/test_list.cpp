@@ -281,6 +281,18 @@ $test(raii_list_maybe_niche) {
    cat::maybe<cat::raii::list<int4>> empty_list;
    cat::verify(empty_list.is_empty());
 
+   static_assert(
+      sizeof(cat::scaredy_alloc<cat::raii::list<int4>>)
+      == sizeof(cat::raii::list<int4>)
+   );
+   static_assert(
+      sizeof(cat::scaredy_alloc<cat::raii::forward_list<int4>>)
+      == sizeof(cat::raii::forward_list<int4>)
+   );
+   cat::scaredy_alloc<cat::raii::list<int4>> failed_list =
+      cat::allocator_errors::bad_alloc;
+   cat::verify(failed_list.is_empty());
+
    linear_arena arena;
    auto engaged = cat::raii::make_list<int4>(arena.alloc);
    cat::verify(engaged.has_value());
@@ -789,7 +801,7 @@ $test(list_allocation_failure_sweeps) {
    sweep_allocation_failures(
       allocator,
       [&] {
-         cat::maybe<cat::list<counted>> copy = values.clone(allocator);
+         cat::scaredy_alloc<cat::list<counted>> copy = values.clone(allocator);
          if (!copy.has_value()) {
             return false;
          }
@@ -905,7 +917,8 @@ $test(forward_list_allocation_failure_sweeps) {
    sweep_allocation_failures(
       allocator,
       [&] {
-         cat::maybe<cat::forward_list<counted>> copy = values.clone(allocator);
+         cat::scaredy_alloc<cat::forward_list<counted>> copy =
+            values.clone(allocator);
          if (!copy.has_value()) {
             return false;
          }

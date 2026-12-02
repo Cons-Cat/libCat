@@ -4,6 +4,7 @@
 #include <cat/bit>
 #include <cat/sanitizer>
 
+#include "../allocator_failing.hpp"
 #include "../unit_tests.hpp"
 
 struct alloc_huge_object {
@@ -12,6 +13,97 @@ struct alloc_huge_object {
 };
 
 constinit int4 alloc_counter = 0;
+
+static_assert(sizeof(cat::scaredy_alloc<int4*>) == sizeof(int4*));
+static_assert(sizeof(cat::scaredy_alloc<int4&>) == sizeof(int4*));
+static_assert(
+   sizeof(cat::scaredy_alloc<cat::span<int4>>) == sizeof(cat::span<int4>)
+);
+static_assert(
+   sizeof(cat::scaredy_alloc<cat::sized_allocation<int4*>>)
+   == sizeof(cat::sized_allocation<int4*>)
+);
+
+static_assert(
+   sizeof(cat::scaredy_alloc<cat::multi_allocation<int4>>)
+   == sizeof(cat::multi_allocation<int4>)
+);
+
+static_assert(sizeof(cat::scaredy_alloc<cat::idx>) == sizeof(cat::idx));
+static_assert(!cat::scaredy_alloc<cat::idx>(cat::idx(0u)).has_value());
+
+static_assert(
+   cat::is_same<
+      cat::scaredy_alloc<int4*>, cat::scaredy<int4*, cat::allocator_errors>>
+);
+
+template <typename T>
+auto
+deduce_scaredy_alloc(cat::scaredy_alloc<T> const&) -> T;
+
+static_assert(
+   cat::is_same<
+      typeof(deduce_scaredy_alloc(cat::scaredy_alloc<int4*>())), int4*>
+);
+
+static_assert(
+   sizeof(typeof(cat::allocator_page().inline_alloc<int4, 16u>()))
+   == sizeof(typeof(cat::allocator_page().inline_xalloc<int4, 16u>()))
+);
+static_assert(
+   sizeof(typeof(cat::allocator_page().inline_salloc_multi<int4, 16u>(2u)))
+   == sizeof(typeof(cat::allocator_page().inline_xsalloc_multi<int4, 16u>(2u)))
+);
+
+$test(alloc_scaredy_bad_alloc) {
+   cat::allocator_inplace<4u> allocator;
+   cat::scaredy_alloc<int4*> const first = allocator.alloc<int4>();
+   cat::verify(first.has_value());
+
+   // The buffer is exhausted.
+   cat::scaredy_alloc<int4*> const second = allocator.alloc<int4>();
+   cat::verify(second.is_empty());
+   cat::verify(second.error() == cat::allocator_errors::bad_alloc);
+   cat::verify(second.get_ptr() == nullptr);
+
+   cat::scaredy_alloc<cat::idx> const bytes = allocator.nalloc<int4>();
+   cat::verify(bytes.error() == cat::allocator_errors::bad_alloc);
+   cat::verify(__builtin_bit_cast(cat::idx, bytes) == 0u);
+
+   cat::scaredy_alloc<cat::span<int4>> const multi =
+      allocator.alloc_multi<int4>(1u);
+   cat::verify(multi.is_empty());
+   cat::verify(multi.error() == cat::allocator_errors::bad_alloc);
+
+   cat::scaredy_alloc<cat::multi_allocation<int4>> const sized_multi =
+      allocator.salloc_multi<int4>(1u);
+   cat::verify(sized_multi.is_empty());
+   cat::verify(sized_multi.error() == cat::allocator_errors::bad_alloc);
+
+   auto const inline_multi = allocator.inline_alloc_multi<int4, 8u>(4u);
+   cat::verify(inline_multi.is_empty());
+   cat::verify(inline_multi.error() == cat::allocator_errors::bad_alloc);
+
+   auto const inline_sized = allocator.inline_salloc_multi<int4, 8u>(4u);
+   cat::verify(inline_sized.is_empty());
+   cat::verify(inline_sized.error() == cat::allocator_errors::bad_alloc);
+
+   allocator.free(first.value());
+}
+
+$test(alloc_page_resalloc_multi) {
+   cat::allocator_page page;
+   auto [elements, bytes] = page.salloc_multi<int4>(2u).verify();
+   elements[0u] = 3;
+   elements[1u] = 5;
+
+   auto [grown, grown_bytes] =
+      page.resalloc_multi(elements.data(), 2u, 4u).verify();
+   cat::verify(grown_bytes >= 4u * sizeof(int4));
+   cat::verify(grown[0u] == 3);
+   cat::verify(grown[1u] == 5);
+   page.free_multi(grown);
+}
 
 struct alloc_non_trivial {
    char storage;
@@ -822,31 +914,31 @@ $test(alloc) {
    auto _ = allocator.inline_unalign_xcalloc<int4>();
 
    // Test `xscalloc`.
-   auto* _ = allocator.xscalloc<int4>().first();
+   auto* _ = allocator.xscalloc<int4>().get_ptr();
 
    // Test `align_xscalloc`.
-   auto* _ = allocator.align_xscalloc<int4>(8u).first();
+   auto* _ = allocator.align_xscalloc<int4>(8u).get_ptr();
 
    // Test `unalign_xscalloc`.
-   auto* _ = allocator.unalign_xscalloc<int1>().first();
+   auto* _ = allocator.unalign_xscalloc<int1>().get_ptr();
 
    // Test `inline_scalloc`.
-   auto _ = allocator.inline_scalloc<int4>().value().first();
+   auto _ = allocator.inline_scalloc<int4>().value().handle();
 
    // Test `inline_xscalloc`.
-   auto _ = allocator.inline_xscalloc<int4>().first();
+   auto _ = allocator.inline_xscalloc<int4>().handle();
 
    // Test `inline_align_scalloc`.
-   auto _ = allocator.inline_align_scalloc<int4>(8u).value().first();
+   auto _ = allocator.inline_align_scalloc<int4>(8u).value().handle();
 
    // Test `inline_align_xscalloc`.
-   auto _ = allocator.inline_align_xscalloc<int4>(8u).first();
+   auto _ = allocator.inline_align_xscalloc<int4>(8u).handle();
 
    // Test `inline_unalign_scalloc`.
-   auto _ = allocator.inline_unalign_scalloc<int4>().value().first();
+   auto _ = allocator.inline_unalign_scalloc<int4>().value().handle();
 
    // Test `inline_unalign_xscalloc`.
-   auto _ = allocator.inline_unalign_xscalloc<int4>().first();
+   auto _ = allocator.inline_unalign_xscalloc<int4>().handle();
 
    allocator.reset();
 
@@ -1484,96 +1576,102 @@ $test(alloc) {
 
    // Test `resalloc`.
    p_alloc = allocator.alloc<int4>(0).value();
-   p_alloc = allocator.resalloc(p_alloc).value().first();
+   p_alloc = allocator.resalloc(p_alloc).value().get_ptr();
 
    // Test `resalloc_to`.
-   p_alloc = allocator.resalloc_to(allocator, p_alloc).value().first();
+   p_alloc = allocator.resalloc_to(allocator, p_alloc).value().get_ptr();
 
    // Test `xresalloc`.
-   p_alloc = allocator.xresalloc(p_alloc).first();
+   p_alloc = allocator.xresalloc(p_alloc).get_ptr();
 
    // Test `xresalloc_to`.
-   p_alloc = allocator.xresalloc_to(allocator, p_alloc).first();
+   p_alloc = allocator.xresalloc_to(allocator, p_alloc).get_ptr();
 
    // Test `align_resalloc`.
-   p_alloc = allocator.align_resalloc(p_alloc, 8u).value().first();
+   p_alloc = allocator.align_resalloc(p_alloc, 8u).value().get_ptr();
 
    // Test `align_resalloc_to`.
    p_alloc =
-      allocator.align_resalloc_to(allocator, p_alloc, 8u).value().first();
+      allocator.align_resalloc_to(allocator, p_alloc, 8u).value().get_ptr();
 
    // Test `align_xresalloc`.
-   p_alloc = allocator.align_xresalloc(p_alloc, 8u).first();
+   p_alloc = allocator.align_xresalloc(p_alloc, 8u).get_ptr();
 
    // Test `align_xresalloc_to`.
-   p_alloc = allocator.align_xresalloc_to(allocator, p_alloc, 8u).first();
+   p_alloc = allocator.align_xresalloc_to(allocator, p_alloc, 8u).get_ptr();
 
    // Test `unalign_resalloc`.
-   p_alloc = allocator.unalign_resalloc(p_alloc).value().first();
+   p_alloc = allocator.unalign_resalloc(p_alloc).value().get_ptr();
 
    // Test `unalign_resalloc_to`.
-   p_alloc = allocator.unalign_resalloc_to(allocator, p_alloc).value().first();
+   p_alloc =
+      allocator.unalign_resalloc_to(allocator, p_alloc).value().get_ptr();
 
    // Test `unalign_xresalloc`.
-   p_alloc = allocator.unalign_xresalloc(p_alloc).first();
+   p_alloc = allocator.unalign_xresalloc(p_alloc).get_ptr();
 
    // Test `unalign_xresalloc_to`.
-   p_alloc = allocator.unalign_xresalloc_to(allocator, p_alloc).first();
+   p_alloc = allocator.unalign_xresalloc_to(allocator, p_alloc).get_ptr();
 
    // Test `resalloc_multi`.
    p_alloc = allocator.alloc_multi<int4>(5u).value().data();
-   p_alloc = allocator.resalloc_multi(p_alloc, 5, 10u).value().first().data();
+   p_alloc =
+      allocator.resalloc_multi(p_alloc, 5, 10u).value().elements().data();
 
    // Test `resalloc_multi_to`.
    p_alloc = allocator.resalloc_multi_to(allocator, p_alloc, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `xresalloc_multi`.
-   p_alloc = allocator.xresalloc_multi(p_alloc, 5, 10u).first().data();
+   p_alloc = allocator.xresalloc_multi(p_alloc, 5, 10u).elements().data();
 
    // Test `xresalloc_multi_to`.
-   p_alloc =
-      allocator.xresalloc_multi_to(allocator, p_alloc, 5, 10u).first().data();
+   p_alloc = allocator.xresalloc_multi_to(allocator, p_alloc, 5, 10u)
+                .elements()
+                .data();
 
    // Test `align_resalloc_multi`.
    p_alloc = allocator.align_resalloc_multi(p_alloc, 8u, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `align_resalloc_multi_to`.
    p_alloc = allocator.align_resalloc_multi_to(allocator, p_alloc, 8u, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `align_xresalloc_multi`.
    p_alloc =
-      allocator.align_xresalloc_multi(p_alloc, 8u, 5, 10u).first().data();
+      allocator.align_xresalloc_multi(p_alloc, 8u, 5, 10u).elements().data();
 
    // Test `align_xresalloc_multi_to`.
    p_alloc = allocator.align_xresalloc_multi_to(allocator, p_alloc, 8u, 5, 10u)
-                .first()
+                .elements()
                 .data();
 
    // Test `unalign_resalloc_multi`.
-   p_alloc =
-      allocator.unalign_resalloc_multi(p_alloc, 5, 10u).value().first().data();
+   p_alloc = allocator.unalign_resalloc_multi(p_alloc, 5, 10u)
+                .value()
+                .elements()
+                .data();
 
    // Test `unalign_resalloc_multi_to`.
    p_alloc = allocator.unalign_resalloc_multi_to(allocator, p_alloc, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `unalign_xresalloc_multi`.
-   p_alloc = allocator.unalign_xresalloc_multi(p_alloc, 5, 10u).first().data();
+   p_alloc =
+      allocator.unalign_xresalloc_multi(p_alloc, 5, 10u).elements().data();
 
    // Test `unalign_xresalloc_multi_to`.
    p_alloc = allocator.unalign_xresalloc_multi_to(allocator, p_alloc, 5, 10u)
-                .first()
+                .elements()
                 .data();
 
    // The allocator runs out of memory around here.
@@ -1581,96 +1679,102 @@ $test(alloc) {
 
    // Test `rescalloc`.
    p_alloc = allocator.alloc<int4>(0).value();
-   p_alloc = allocator.rescalloc(p_alloc).value().first();
+   p_alloc = allocator.rescalloc(p_alloc).value().get_ptr();
 
    // Test `rescalloc_to`.
-   p_alloc = allocator.rescalloc_to(allocator, p_alloc).value().first();
+   p_alloc = allocator.rescalloc_to(allocator, p_alloc).value().get_ptr();
 
    // Test `xrescalloc`.
-   p_alloc = allocator.xrescalloc(p_alloc).first();
+   p_alloc = allocator.xrescalloc(p_alloc).get_ptr();
 
    // Test `xrescalloc_to`.
-   p_alloc = allocator.xrescalloc_to(allocator, p_alloc).first();
+   p_alloc = allocator.xrescalloc_to(allocator, p_alloc).get_ptr();
 
    // Test `align_rescalloc`.
-   p_alloc = allocator.align_rescalloc(p_alloc, 8u).value().first();
+   p_alloc = allocator.align_rescalloc(p_alloc, 8u).value().get_ptr();
 
    // Test `align_rescalloc_to`.
    p_alloc =
-      allocator.align_rescalloc_to(allocator, p_alloc, 8u).value().first();
+      allocator.align_rescalloc_to(allocator, p_alloc, 8u).value().get_ptr();
 
    // Test `align_xrescalloc`.
-   p_alloc = allocator.align_xrescalloc(p_alloc, 8u).first();
+   p_alloc = allocator.align_xrescalloc(p_alloc, 8u).get_ptr();
 
    // Test `align_xrescalloc_to`.
-   p_alloc = allocator.align_xrescalloc_to(allocator, p_alloc, 8u).first();
+   p_alloc = allocator.align_xrescalloc_to(allocator, p_alloc, 8u).get_ptr();
 
    // Test `unalign_rescalloc`.
-   p_alloc = allocator.unalign_rescalloc(p_alloc).value().first();
+   p_alloc = allocator.unalign_rescalloc(p_alloc).value().get_ptr();
 
    // Test `unalign_rescalloc_to`.
-   p_alloc = allocator.unalign_rescalloc_to(allocator, p_alloc).value().first();
+   p_alloc =
+      allocator.unalign_rescalloc_to(allocator, p_alloc).value().get_ptr();
 
    // Test `unalign_xrescalloc`.
-   p_alloc = allocator.unalign_xrescalloc(p_alloc).first();
+   p_alloc = allocator.unalign_xrescalloc(p_alloc).get_ptr();
 
    // Test `unalign_xrescalloc_to`.
-   p_alloc = allocator.unalign_xrescalloc_to(allocator, p_alloc).first();
+   p_alloc = allocator.unalign_xrescalloc_to(allocator, p_alloc).get_ptr();
 
    // Test `rescalloc_multi`.
    p_alloc = allocator.alloc_multi<int4>(5u).value().data();
-   p_alloc = allocator.rescalloc_multi(p_alloc, 5, 10u).value().first().data();
+   p_alloc =
+      allocator.rescalloc_multi(p_alloc, 5, 10u).value().elements().data();
 
    // Test `rescalloc_multi_to`.
    p_alloc = allocator.rescalloc_multi_to(allocator, p_alloc, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `xrescalloc_multi`.
-   p_alloc = allocator.xrescalloc_multi(p_alloc, 5, 10u).first().data();
+   p_alloc = allocator.xrescalloc_multi(p_alloc, 5, 10u).elements().data();
 
    // Test `xrescalloc_multi_to`.
-   p_alloc =
-      allocator.xrescalloc_multi_to(allocator, p_alloc, 5, 10u).first().data();
+   p_alloc = allocator.xrescalloc_multi_to(allocator, p_alloc, 5, 10u)
+                .elements()
+                .data();
 
    // Test `align_rescalloc_multi`.
    p_alloc = allocator.align_rescalloc_multi(p_alloc, 8u, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `align_rescalloc_multi_to`.
    p_alloc = allocator.align_rescalloc_multi_to(allocator, p_alloc, 8u, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `align_xrescalloc_multi`.
    p_alloc =
-      allocator.align_xrescalloc_multi(p_alloc, 8u, 5, 10u).first().data();
+      allocator.align_xrescalloc_multi(p_alloc, 8u, 5, 10u).elements().data();
 
    // Test `align_xrescalloc_multi_to`.
    p_alloc = allocator.align_xrescalloc_multi_to(allocator, p_alloc, 8u, 5, 10u)
-                .first()
+                .elements()
                 .data();
 
    // Test `unalign_rescalloc_multi`.
-   p_alloc =
-      allocator.unalign_rescalloc_multi(p_alloc, 5, 10u).value().first().data();
+   p_alloc = allocator.unalign_rescalloc_multi(p_alloc, 5, 10u)
+                .value()
+                .elements()
+                .data();
 
    // Test `unalign_rescalloc_multi_to`.
    p_alloc = allocator.unalign_rescalloc_multi_to(allocator, p_alloc, 5, 10u)
                 .value()
-                .first()
+                .elements()
                 .data();
 
    // Test `unalign_xrescalloc_multi`.
-   p_alloc = allocator.unalign_xrescalloc_multi(p_alloc, 5, 10u).first().data();
+   p_alloc =
+      allocator.unalign_xrescalloc_multi(p_alloc, 5, 10u).elements().data();
 
    // Test `unalign_xrescalloc_multi_to`.
    p_alloc = allocator.unalign_xrescalloc_multi_to(allocator, p_alloc, 5, 10u)
-                .first()
+                .elements()
                 .data();
 
    // Test `inline_resalloc`.
@@ -3292,3 +3396,384 @@ $test(alloc_inline_sbo16) {
       cat::verify(bytes == sbo);
    }
 }
+
+namespace {
+// Reports its sizes through `allocation_bytes`, so that sized allocations
+// take that path. It fails every allocation while `fails` holds.
+class allocator_sized_hook
+    : public cat::allocator_interface<allocator_sized_hook> {
+ public:
+   static constexpr cat::ualign min_alignment = 16u;
+
+   bool fails = false;
+
+   [[nodiscard]]
+   auto
+   allocation_bytes(cat::ualign /*alignment*/, cat::idx bytes)
+      -> cat::scaredy_alloc<cat::idx> {
+      return cat::round_up_to_multiple_of(bytes, 32u);
+   }
+
+   [[nodiscard]]
+   auto
+   aligned_allocate(cat::ualign /*alignment*/, cat::idx bytes)
+      [[clang::lifetimebound]] -> void* _Nullable {
+      if (fails || bytes > m_arena.size()) {
+         return nullptr;
+      }
+      return m_arena.data();
+   }
+
+   [[nodiscard]]
+   auto
+   allocate(cat::idx bytes) [[clang::lifetimebound]] -> void* _Nullable {
+      return aligned_allocate(min_alignment, bytes);
+   }
+
+   void
+   deallocate(void const* _Nullable /*p_storage*/, cat::idx /*bytes*/) {
+   }
+
+ private:
+   alignas(64) cat::array<cat::byte, 256u> m_arena;
+};
+
+// Only has a `reallocate_feedback` hook, which reports failure either through a
+// `scaredy` or through a null pointer.
+template <bool returns_scaredy>
+class allocator_reallocate_feedback_only
+    : public cat::allocator_interface<
+         allocator_reallocate_feedback_only<returns_scaredy>> {
+ public:
+   static constexpr cat::ualign min_alignment =
+      cat::allocator_page::min_alignment;
+
+   cat::idx reallocations;
+
+   [[nodiscard]]
+   static auto
+   aligned_allocate(cat::ualign alignment, cat::idx bytes) -> void* _Nullable {
+      return cat::allocator_page::aligned_allocate(alignment, bytes);
+   }
+
+   [[nodiscard]]
+   static auto
+   allocate(cat::idx bytes) -> void* _Nullable {
+      return cat::allocator_page::allocate(bytes);
+   }
+
+   static void
+   deallocate(void const* _Nonnull p_storage, cat::idx bytes) {
+      cat::allocator_page::deallocate(p_storage, bytes);
+   }
+
+   [[nodiscard]]
+   auto
+   reallocate_feedback(cat::span<cat::byte> allocation, cat::idx new_bytes) {
+      ++reallocations;
+      cat::sized_allocation<void*> const moved =
+         cat::allocator_page::reallocate_feedback(allocation, new_bytes);
+      if constexpr (returns_scaredy) {
+         if (moved.get_ptr() == nullptr) {
+            return cat::scaredy_alloc<cat::sized_allocation<void*>>(
+               cat::allocator_errors::bad_alloc
+            );
+         }
+         return cat::scaredy_alloc<cat::sized_allocation<void*>>(moved);
+      } else {
+         return moved;
+      }
+   }
+};
+
+template <bool returns_scaredy>
+void
+check_reallocate_feedback_only() {
+   allocator_reallocate_feedback_only<returns_scaredy> allocator;
+   cat::span<int4> const elements =
+      allocator.template alloc_multi<int4>(2u).verify();
+   elements[0u] = 3;
+   elements[1u] = 5;
+
+   cat::span<int4> const grown =
+      allocator.realloc_multi(elements.data(), 2u, 4u).verify();
+   cat::verify(allocator.reallocations == 1u);
+   cat::verify(grown[0u] == 3);
+   cat::verify(grown[1u] == 5);
+   allocator.free_multi(grown);
+}
+}  // namespace
+
+$test(alloc_allocation_bytes_hook) {
+   allocator_sized_hook allocator;
+
+   auto [p_value, bytes] = allocator.salloc<int4>(1).verify();
+   cat::verify(*p_value == 1);
+   cat::verify(bytes == 32u);
+
+   auto [p_aligned, aligned_bytes] =
+      allocator.align_salloc<int4>(64u, 2).verify();
+   cat::verify(*p_aligned == 2);
+   cat::verify(aligned_bytes == 32u);
+
+   // The size is known, but the allocation itself fails.
+   allocator.fails = true;
+   auto const failed = allocator.salloc<int4>(1);
+   cat::verify(failed.is_empty());
+   cat::verify(failed.error() == cat::allocator_errors::bad_alloc);
+
+   auto const failed_aligned = allocator.align_salloc<int4>(64u, 1);
+   cat::verify(failed_aligned.is_empty());
+   cat::verify(failed_aligned.error() == cat::allocator_errors::bad_alloc);
+}
+
+$test(alloc_reallocate_feedback_only) {
+   check_reallocate_feedback_only<true>();
+   check_reallocate_feedback_only<false>();
+}
+
+$test(alloc_inline_handle_copy_and_move) {
+   cat::allocator_page page;
+
+   using trivial_handle = typeof(page.inline_alloc<int4, 16u>(0).verify());
+   static_assert(cat::is_trivially_copyable<trivial_handle>);
+
+   trivial_handle const inline_value = page.inline_alloc<int4, 16u>(7).verify();
+   trivial_handle copy = inline_value;
+   cat::verify(copy.is_inline());
+   cat::verify(copy.get_inline() == 7);
+   trivial_handle const moved = cat::move(copy);
+   cat::verify(moved.is_inline());
+   cat::verify(moved.get_inline() == 7);
+
+   // Handles are copied as raw bytes, so objects which are not trivially
+   // copyable are allocated by the allocator instead of inline.
+   static_assert(cat::is_trivially_copyable<
+                 typeof(page.inline_alloc<counted, 16u>(counted(0)).verify())>);
+   counted::live = 0;
+   auto heap_value = page.inline_alloc<counted, 16u>(counted(5)).verify();
+   cat::verify(!heap_value.is_inline());
+   cat::verify(counted::live == 1);
+   auto alias = heap_value;
+   cat::verify(
+      __builtin_addressof(page.get(alias))
+      == __builtin_addressof(page.get(heap_value))
+   );
+   cat::verify(page.get(alias).value == 5);
+   cat::verify(counted::live == 1);
+   page.free(heap_value);
+   cat::verify(counted::live == 0);
+
+   auto heap_multi = page.inline_alloc_multi<counted, 16u>(3u).verify();
+   cat::verify(!heap_multi.is_inline());
+   cat::verify(counted::live == 3);
+   page.free(heap_multi);
+   cat::verify(counted::live == 0);
+
+   // Uninitialized storage stays inline for any `T`, because its owner
+   // constructs and relocates the objects.
+   auto storage = page.inline_alloc_multi_uninit<counted, 16u>(3u).verify();
+   cat::verify(storage.is_inline());
+   cat::verify(counted::live == 0);
+   page.free_uninit(storage);
+}
+
+$test(alloc_inline_multi_handle_copy) {
+   cat::allocator_page page;
+   auto source = page.inline_alloc_multi<int4, 16u>(3u).verify();
+   cat::verify(source.is_inline());
+   for (idx i; i < 3u; ++i) {
+      source.get_inline_ptr()[i.raw] = int4(i.raw) + 1;
+   }
+
+   auto copied = source;
+   cat::verify(copied.is_inline());
+   cat::verify(copied.get_inline_ptr()[2u] == 3);
+
+   // Each copy has its own storage.
+   source.get_inline_ptr()[2u] = 9;
+   cat::verify(copied.get_inline_ptr()[2u] == 3);
+   page.free(source);
+   page.free(copied);
+}
+
+$test(alloc_inline_cfree_destroys) {
+   cat::allocator_page page;
+   counted::live = 0;
+
+   // The owner of uninitialized inline storage may construct objects in it.
+   auto storage = page.inline_alloc_multi_uninit<counted, 16u>(4u).verify();
+   cat::verify(storage.is_inline());
+   cat::verify(storage.size() == 4u);
+   for (idx i; i < 4u; ++i) {
+      new (storage.get_inline_ptr() + i.raw) counted(int4(i.raw) + 1);
+   }
+   cat::verify(counted::live == 4);
+   page.cfree(storage);
+   cat::verify(counted::live == 0);
+   cat::verify(
+      reinterpret_cast<cat::byte*>(storage.get_inline_ptr())[15u]
+      == cat::byte(0u)
+   );
+
+   auto heap_value = page.inline_alloc<counted, 16u>(counted(5)).verify();
+   cat::verify(counted::live == 1);
+   page.cfree(heap_value);
+   cat::verify(counted::live == 0);
+
+   auto trivial = page.inline_alloc<int4, 16u>(6).verify();
+   cat::verify(trivial.is_inline());
+   page.cfree(trivial);
+   cat::verify(trivial.get_inline() == 0);
+}
+
+$test(alloc_inline_free_destroys) {
+   cat::allocator_page page;
+   counted::live = 0;
+   auto storage = page.inline_alloc_multi_uninit<counted, 16u>(4u).verify();
+   for (idx i; i < 4u; ++i) {
+      new (storage.get_inline_ptr() + i.raw) counted;
+   }
+   cat::verify(counted::live == 4);
+   page.free(storage);
+   cat::verify(counted::live == 0);
+}
+
+// `counted` is not trivially relocatable, so these take the paths which move
+// each object and end the old one's lifetime.
+$test(alloc_realloc_relocates_objects) {
+   cat::allocator_page page;
+   counted::live = 0;
+
+   counted* const p_original = page.alloc<counted>(counted(3)).verify();
+   cat::verify(counted::live == 1);
+   counted* const p_moved = page.realloc(p_original).verify();
+   cat::verify(counted::live == 1);
+   cat::verify(p_moved->value == 3);
+
+   counted* const p_relocated = page.realloc_uninit(p_moved).verify();
+   cat::verify(counted::live == 1);
+   cat::verify(p_relocated->value == 3);
+   page.free(p_relocated);
+   cat::verify(counted::live == 0);
+
+   auto storage = page.inline_alloc_multi_uninit<counted, 16u>(4u).verify();
+   for (idx i; i < 4u; ++i) {
+      new (storage.get_inline_ptr() + i.raw) counted(int4(i.raw) + 1);
+   }
+   cat::verify(counted::live == 4);
+
+   // Too large to stay inline.
+   auto grown = page.inline_realloc_multi_uninit(storage, 8u).verify();
+   cat::verify(!grown.is_inline());
+   cat::verify(counted::live == 4);
+   cat::span<counted> const elements = page.get(grown);
+   for (idx i; i < 4u; ++i) {
+      cat::verify(elements[i].value == int4(i.raw) + 1);
+      elements[i].~counted();
+   }
+   cat::verify(counted::live == 0);
+   page.free_uninit(grown);
+}
+
+$test(alloc_inline_niche) {
+   cat::allocator_inplace<4u> allocator;
+   int4* const p_taken = allocator.alloc<int4>().verify();
+
+   // Too large to be inline, and the buffer is exhausted.
+   auto const scalar = allocator.inline_alloc<cat::array<int4, 4u>, 8u>();
+   cat::verify(scalar.is_empty());
+   cat::verify(scalar.error() == cat::allocator_errors::bad_alloc);
+
+   auto const sized = allocator.inline_salloc<cat::array<int4, 4u>, 8u>();
+   cat::verify(sized.is_empty());
+   cat::verify(sized.error() == cat::allocator_errors::bad_alloc);
+
+   // Every inline handle has the niche, whatever its `T`.
+   static_assert(
+      sizeof(typeof(allocator.inline_alloc<counted, 16u>()))
+      == sizeof(typeof(allocator.inline_xalloc<counted, 16u>()))
+   );
+   auto const non_trivial = allocator.inline_alloc<counted, 16u>();
+   cat::verify(non_trivial.is_empty());
+   cat::verify(non_trivial.error() == cat::allocator_errors::bad_alloc);
+
+   allocator.free(p_taken);
+}
+
+$test(alloc_sized_allocation_empty) {
+   cat::scaredy_alloc<cat::sized_allocation<int4*>> const empty =
+      cat::sized_allocation<int4*>{};
+   cat::verify(empty.is_empty());
+   cat::verify(empty.error() == cat::allocator_errors::bad_alloc);
+
+   cat::allocator_inplace<4u> allocator;
+   int4* const p_taken = allocator.alloc<int4>().verify();
+   auto const failed = allocator.salloc<int4>();
+   cat::verify(failed.is_empty());
+   cat::verify(failed.error() == cat::allocator_errors::bad_alloc);
+   allocator.free(p_taken);
+}
+
+static_assert(
+   cat::is_same<std::tuple_element_t<0u, cat::sized_allocation<int4*>>, int4*>
+);
+static_assert(
+   cat::is_same<std::tuple_element_t<1u, cat::multi_allocation<int4>>, cat::idx>
+);
+static_assert(std::tuple_size_v<cat::multi_allocation<int4>> == 2u);
+static_assert(std::tuple_size_v<cat::sized_allocation<int4*>> == 2u);
+
+$test(alloc_allocation_types_get) {
+   cat::array<int4, 2u> values = {3, 5};
+
+   cat::sized_allocation<int4*> const sized{values.data(), sizeof(int4)};
+   cat::verify(sized.get<0u>() == values.data());
+   cat::verify(sized.get<1u>() == sizeof(int4));
+
+   cat::multi_allocation<int4> const multi{values, sizeof(values)};
+   cat::verify(multi.get<0u>().data() == values.data());
+   cat::verify(multi.get<0u>().size() == 2u);
+   cat::verify(multi.get<1u>() == sizeof(values));
+
+   cat::allocator_page page;
+   auto inline_allocation = page.inline_salloc<int4, 16u>(9).verify();
+   // `.handle()` refers into the allocation, so it can be relocated in place.
+   cat::verify(
+      __builtin_addressof(inline_allocation.handle())
+      == __builtin_addressof(inline_allocation.handle())
+   );
+   inline_allocation.handle().get_inline() = 11;
+   cat::verify(inline_allocation.handle().get_inline() == 11);
+   cat::verify(inline_allocation.get<1u>() == 16u);
+   cat::verify(inline_allocation.get<0u>().get_inline() == 11);
+}
+
+#ifndef NDEBUG
+namespace {
+constinit cat::idx allocation_assert_hits{};
+
+void
+count_allocation_assert(cat::source_location const& /*unused*/) {
+   ++allocation_assert_hits;
+}
+}  // namespace
+
+$test(alloc_multi_allocation_asserts) {
+   cat::array<int4, 2u> values = {3, 5};
+   allocation_assert_hits = 0u;
+   {
+      cat::scoped_assert_handler const guard(&count_allocation_assert);
+      // Fewer bytes than the elements cover.
+      cat::multi_allocation<int4> const too_small{values, sizeof(int4)};
+   }
+   cat::verify(allocation_assert_hits == 1u);
+
+   allocation_assert_hits = 0u;
+   {
+      cat::scoped_assert_handler const guard(&count_allocation_assert);
+      cat::multi_allocation<int4> const null{cat::span<int4>(), 0u};
+   }
+   cat::verify(allocation_assert_hits == 1u);
+}
+#endif

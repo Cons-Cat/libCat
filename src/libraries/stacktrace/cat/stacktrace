@@ -124,7 +124,7 @@ class stacktrace
    current(
       allocator_dyn allocator [[clang::lifetimebound]], idx skip = 0u,
       idx max_depth = idx::max()
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<stacktrace>;
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<stacktrace>;
 
    [[nodiscard]]
    constexpr auto
@@ -176,7 +176,8 @@ class stacktrace
    // Deep-copy this trace through its own allocator.
    [[nodiscard]]
    constexpr auto
-   clone() const noexcept(!__has_feature(cxx_exceptions)) -> maybe<stacktrace> {
+   clone() const noexcept(!__has_feature(cxx_exceptions))
+      -> scaredy_alloc<stacktrace> {
       return stacktrace($prop(m_frames.clone()));
    }
 

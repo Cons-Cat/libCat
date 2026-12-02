@@ -417,7 +417,7 @@ vec_inplace : public container_interface<vec_inplace<T, inline_capacity>, T>,
       assert(last <= size());
       if constexpr (
          is_contiguous_iterable<Range>
-         && is_same<remove_cvref<decltype(*declval<Range&>().data())>, T>
+         && is_same<__typeof_unqual(*declval<Range&>().data()), T>
       ) {
          if (!is_pointer_in_range(range.data(), span(*this))) {
             constexpr bool is_move =

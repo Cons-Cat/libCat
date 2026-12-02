@@ -196,7 +196,7 @@ allocator_resizeable
  private:
    auto
    allocation_bytes(ualign /*alignment*/, idx /*requested_bytes*/) noexcept
-      -> maybe_non_zero<idx> {
+      -> scaredy_alloc<idx> {
       return node_bytes;
    }
 

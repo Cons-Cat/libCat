@@ -60,7 +60,7 @@ class [[clang::trivial_abi]] allocator_linear
  private:
    auto
    allocation_bytes(ualign alignment, idx allocation_bytes) noexcept
-      -> maybe_non_zero<idx> {
+      -> scaredy_alloc<idx> {
       uintptr<void> allocation =
          align_down(m_p_arena_current - allocation_bytes, alignment);
 
@@ -69,7 +69,7 @@ class [[clang::trivial_abi]] allocator_linear
       if (allocation >= m_p_arena_end) {
          return idx(m_p_arena_current - allocation);
       }
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
 
    // Try to allocate memory and bump the pointer down.
@@ -105,7 +105,7 @@ class [[clang::trivial_abi]] allocator_linear
    auto
    aligned_allocate_feedback(ualign alignment, idx allocation_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_sized_allocation<void*> {
+   ) -> scaredy_alloc<sized_allocation<void*>> {
       uintptr<void> allocation =
          align_down(m_p_arena_current - allocation_bytes, alignment);
 
@@ -113,16 +113,13 @@ class [[clang::trivial_abi]] allocator_linear
          uword bytes_allocated = m_p_arena_current - allocation;
          m_p_arena_current = allocation;
 
-         // TODO: We shouldn't require the `tuple{}` here, and it seems
-         // `tuple()` form doesn't work either. Likely a `tuple` constructor
-         // bug.
-         return maybe_sized_allocation<void*>(tuple{
+         return sized_allocation<void*>{
             // Return a pointer that is then used for in-place construction.
             static_cast<void*>(m_p_arena_current),
             narrow_cast<idx>(bytes_allocated).assert()
-         });
+         };
       }
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
 
    // In general, memory cannot be deallocated in a linear allocator, so this

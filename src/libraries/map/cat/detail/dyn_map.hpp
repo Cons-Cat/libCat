@@ -33,7 +33,7 @@ struct dyn_map_insert {
 template <typename Key, typename T>
 struct dyn_map_update {
    using signature = auto(allocator_dyn&, dyn_map_sink<Key>, dyn_map_sink<T>)
-      -> maybe<void>;
+      -> scaredy_alloc<void>;
 
    template <typename Map>
    [[gnu::always_inline, gnu::nodebug]]
@@ -41,7 +41,7 @@ struct dyn_map_update {
    do_invoke(
       Map& self, allocator_dyn& allocator, dyn_map_sink<Key> key,
       dyn_map_sink<T> value
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if constexpr (is_move_assignable<T>) {
          return self.update(allocator, move(key), move(value));
       } else {
@@ -134,7 +134,7 @@ class [[gsl::Pointer]] dyn_map {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    update(allocator_dyn allocator, Key const& key, Value&& value) const
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return m_map.template invoke<detail::dyn_map_update<Key, T>>(
          allocator, Key(key), T($fwd(value))
       );
@@ -145,7 +145,7 @@ class [[gsl::Pointer]] dyn_map {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    update(allocator_dyn allocator, Key&& key, Value&& value) const
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return m_map.template invoke<detail::dyn_map_update<Key, T>>(
          allocator, move(key), T($fwd(value))
       );

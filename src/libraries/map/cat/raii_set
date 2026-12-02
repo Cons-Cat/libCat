@@ -103,7 +103,7 @@ class
    // Deep-copy this `set` with its bound allocator.
    [[nodiscard]]
    constexpr auto
-   clone() const& -> maybe<basic_set>
+   clone() const& -> scaredy_alloc<basic_set>
       requires(is_copy_constructible<Key>)
    {
       return clone<Allocator>(this->m_allocator);
@@ -113,9 +113,8 @@ class
    template <is_allocator NewAllocator>
    [[nodiscard]]
    constexpr auto
-   clone(
-      allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags>>
+   clone(allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]) const& -> scaredy_alloc<
+      basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags>>
       requires(is_copy_constructible<Key>)
    {
       basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags> copy(
@@ -127,7 +126,7 @@ class
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   clone(allocator_dyn allocator [[clang::lifetimebound]]) const& -> maybe<
+   clone(allocator_dyn allocator [[clang::lifetimebound]]) const& -> scaredy_alloc<
       basic_set<Key, Hash, KeyEqual, Container, allocator_dyn, flags>>
       requires(is_copy_constructible<Key>)
    {
@@ -158,7 +157,7 @@ template <typename Key, is_allocator Allocator>
 [[nodiscard]]
 constexpr auto
 make_set(allocator_ref<Allocator> allocator [[clang::lifetimebound]])
-   -> maybe<detail::raii_default_set<Key, Allocator>> {
+   -> scaredy_alloc<detail::raii_default_set<Key, Allocator>> {
    return detail::raii_default_set<Key, Allocator>(allocator);
 }
 
@@ -166,7 +165,7 @@ template <typename Key>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_set(allocator_dyn allocator [[clang::lifetimebound]])
-   -> maybe<detail::raii_default_set<Key, allocator_dyn>> {
+   -> scaredy_alloc<detail::raii_default_set<Key, allocator_dyn>> {
    return raii::make_set<Key, allocator_dyn>(allocator);
 }
 
@@ -178,7 +177,7 @@ constexpr auto
 make_set(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<Key> keys
-) -> maybe<detail::raii_default_set<Key, Allocator>> {
+) -> scaredy_alloc<detail::raii_default_set<Key, Allocator>> {
    detail::raii_default_set<Key, Allocator> new_set(allocator);
    $prop(new_set.reserve(keys.size()));
    for (Key const& key : keys) {
@@ -195,7 +194,7 @@ template <typename Key>
 constexpr auto
 make_set(
    allocator_dyn allocator [[clang::lifetimebound]], initializer_list<Key> keys
-) -> maybe<detail::raii_default_set<Key, allocator_dyn>> {
+) -> scaredy_alloc<detail::raii_default_set<Key, allocator_dyn>> {
    return raii::make_set<Key, allocator_dyn>(allocator, keys);
 }
 
@@ -205,7 +204,7 @@ template <typename Key, is_allocator Allocator>
 constexpr auto
 make_set_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count
-) -> maybe<detail::raii_default_set<Key, Allocator>> {
+) -> scaredy_alloc<detail::raii_default_set<Key, Allocator>> {
    detail::raii_default_set<Key, Allocator> new_set(allocator);
    $prop(new_set.reserve(count));
    return new_set;
@@ -215,7 +214,7 @@ template <typename Key>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_set_reserved(allocator_dyn allocator [[clang::lifetimebound]], idx count)
-   -> maybe<detail::raii_default_set<Key, allocator_dyn>> {
+   -> scaredy_alloc<detail::raii_default_set<Key, allocator_dyn>> {
    return raii::make_set_reserved<Key, allocator_dyn>(allocator, count);
 }
 

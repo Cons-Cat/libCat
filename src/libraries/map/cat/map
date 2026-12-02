@@ -333,7 +333,7 @@ class [[gsl::Owner]] map_base {
    clone(
       this Self const& self,
       allocator_ref<Allocator> allocator [[clang::lifetimebound]]
-   ) -> maybe<Self>
+   ) -> scaredy_alloc<Self>
       requires(is_copy_constructible<Key> && is_copy_constructible<T>)
    {
       map_base const& source = self;
@@ -380,7 +380,7 @@ class [[gsl::Owner]] map_base {
    constexpr auto
    clone(
       this Self const& self, allocator_dyn allocator [[clang::lifetimebound]]
-   ) -> maybe<Self>
+   ) -> scaredy_alloc<Self>
       requires(is_copy_constructible<Key> && is_copy_constructible<T>)
    {
       return self.clone(allocator_ref<allocator_dyn>(allocator));
@@ -451,7 +451,7 @@ class [[gsl::Owner]] map_base {
    }
 
    // Insert an entry for `key` iff `key` has not been inserted previously,
-   // otherwise assign `value` to its value. The returned `maybe` is empty iff
+   // otherwise assign `value` to its value. The returned `scaredy` is empty iff
    // allocation failed.
 
    template <is_allocator Allocator, typename Value>
@@ -459,7 +459,7 @@ class [[gsl::Owner]] map_base {
    [[nodiscard]]
    constexpr auto
    update(allocator_ref<Allocator> allocator, Key const& key, Value&& value)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return update_impl(allocator, key, $fwd(value));
    }
 
@@ -468,7 +468,7 @@ class [[gsl::Owner]] map_base {
    [[nodiscard]]
    constexpr auto
    update(allocator_ref<Allocator> allocator, Key&& key, Value&& value)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return update_impl(allocator, move(key), $fwd(value));
    }
 
@@ -477,7 +477,7 @@ class [[gsl::Owner]] map_base {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    update(allocator_dyn allocator, Key const& key, Value&& value)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return update<allocator_dyn>(allocator, key, $fwd(value));
    }
 
@@ -485,7 +485,8 @@ class [[gsl::Owner]] map_base {
       requires(is_constructible<T, Value> && is_assignable<T&, Value>)
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   update(allocator_dyn allocator, Key&& key, Value&& value) -> maybe<void> {
+   update(allocator_dyn allocator, Key&& key, Value&& value)
+      -> scaredy_alloc<void> {
       return update<allocator_dyn>(allocator, move(key), $fwd(value));
    }
 
@@ -570,7 +571,8 @@ class [[gsl::Owner]] map_base {
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
-   rehash(allocator_ref<Allocator> allocator, idx slots) -> maybe<void> {
+   rehash(allocator_ref<Allocator> allocator, idx slots)
+      -> scaredy_alloc<void> {
       slots = max(slots, slots_for(m_size));
       idx const group_count = slots == 0u ? idx(0u) : group_count_for(slots);
 
@@ -591,7 +593,7 @@ class [[gsl::Owner]] map_base {
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   rehash(allocator_dyn allocator, idx slots) -> maybe<void> {
+   rehash(allocator_dyn allocator, idx slots) -> scaredy_alloc<void> {
       return rehash<allocator_dyn>(allocator, slots);
    }
 
@@ -599,13 +601,14 @@ class [[gsl::Owner]] map_base {
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
-   reserve(allocator_ref<Allocator> allocator, idx count) -> maybe<void> {
+   reserve(allocator_ref<Allocator> allocator, idx count)
+      -> scaredy_alloc<void> {
       return rehash(allocator, slots_for(count));
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   reserve(allocator_dyn allocator, idx count) -> maybe<void> {
+   reserve(allocator_dyn allocator, idx count) -> scaredy_alloc<void> {
       return reserve<allocator_dyn>(allocator, count);
    }
 
@@ -771,7 +774,12 @@ class [[gsl::Owner]] map_base {
       if (find(key, hash).is_found()) {
          return nullopt;
       }
-      return insert_new(allocator, hash, $fwd(key), $fwd(arguments)...);
+
+      // TODO: Distinguish an existing `key` from allocation failure.
+      $prop_as(
+         insert_new(allocator, hash, $fwd(key), $fwd(arguments)...), nullopt
+      );
+      return monostate;
    }
 
    // `KeyArgument` is `Key const&` or `Key`.
@@ -780,7 +788,7 @@ class [[gsl::Owner]] map_base {
    constexpr auto
    update_impl(
       allocator_ref<Allocator> allocator, KeyArgument&& key, Value&& value
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       uint8 const hash = m_hash(key);
       auto const found = find(key, hash);
       if (found.is_found()) {
@@ -832,7 +840,7 @@ class [[gsl::Owner]] map_base {
    insert_new(
       allocator_ref<Allocator> allocator, uint8 hash, KeyArgument&& key,
       Arguments&&... arguments
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if (m_size < m_max_load) {
          place(hash, $fwd(key), $fwd(arguments)...);
       } else {
@@ -877,7 +885,7 @@ class [[gsl::Owner]] map_base {
    static constexpr auto
    make_groups(
       allocator_ref<Allocator> allocator, Container& groups, idx group_count
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       $prop(groups.template resize<Allocator>(allocator, group_count));
       groups.back().metadata.set_lane(group_slots - 1u, sentinel);
       return monostate;
@@ -934,7 +942,7 @@ class [[gsl::Owner]] map_base {
    grow(
       allocator_ref<Allocator> allocator, uint8 hash, KeyArgument&& key,
       Arguments&&... arguments
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       // Make room for one more entry at the maximum load factor. The extra 1/61
       // of `m_size` keeps anti-drift from bringing the table back to its
       // current size.
@@ -1018,7 +1026,7 @@ constexpr auto
 make_map(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<tuple<Key, T>> entries
-) -> maybe<map<Key, T>> {
+) -> scaredy_alloc<map<Key, T>> {
    map<Key, T> new_map;
    $prop(new_map.reserve(allocator, entries.size()));
    detail::exception_defer guard([&] {
@@ -1041,7 +1049,7 @@ constexpr auto
 make_map(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<tuple<Key, T>> entries
-) -> maybe<map<Key, T>> {
+) -> scaredy_alloc<map<Key, T>> {
    return make_map<Key, T, allocator_dyn>(allocator, entries);
 }
 
@@ -1051,7 +1059,7 @@ template <typename Key, typename T, is_allocator Allocator>
 constexpr auto
 make_map_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count
-) -> maybe<map<Key, T>> {
+) -> scaredy_alloc<map<Key, T>> {
    map<Key, T> new_map;
    $prop(new_map.reserve(allocator, count));
    return new_map;
@@ -1061,7 +1069,7 @@ template <typename Key, typename T>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_map_reserved(allocator_dyn allocator [[clang::lifetimebound]], idx count)
-   -> maybe<map<Key, T>> {
+   -> scaredy_alloc<map<Key, T>> {
    return make_map_reserved<Key, T, allocator_dyn>(allocator, count);
 }
 

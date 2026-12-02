@@ -34,7 +34,7 @@ class [[clang::trivial_abi]] allocator_page
    static auto
    allocation_bytes(ualign alignment, idx allocation_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_non_zero<idx> {
+   ) -> scaredy_alloc<idx> {
       // Pages cannot be aligned by greater than 4 kibibytes.
       assert(alignment <= 4_uki);
       // Round `allocation_bytes` up to the nearest 4 kibibytes.
@@ -59,7 +59,7 @@ class [[clang::trivial_abi]] allocator_page
       );
       if (result.has_value()) {
          // mmap returns page-aligned memory. Tell the optimizer so the
-         // page-aligned guarantee survives across the `maybe_ptr` wrapping.
+         // page-aligned guarantee survives across the `scaredy_alloc` wrapping.
          return __builtin_assume_aligned(result.value(), page_size.raw);
       }
       return nullptr;
@@ -97,7 +97,7 @@ class [[clang::trivial_abi]] allocator_page
       !__has_feature(cxx_exceptions)
    ) -> sized_allocation<void*> {
       void* _Nullable p_result = allocate(allocation_bytes);
-      // Propagating nullptr is handled correctly by `maybe_sized_allocation`.
+      // Propagating nullptr is handled correctly by `scaredy_alloc`.
       return {p_result, round_up_to_multiple_of(allocation_bytes, page_size)};
    }
 
@@ -116,7 +116,7 @@ class [[clang::trivial_abi]] allocator_page
       ualign alignment, idx allocation_bytes
    ) noexcept(!__has_feature(cxx_exceptions)) -> sized_allocation<void*> {
       void* _Nullable p_result = aligned_allocate(alignment, allocation_bytes);
-      // Propagating nullptr is handled correctly by `maybe_sized_allocation`.
+      // Propagating nullptr is handled correctly by `scaredy_alloc`.
       return {p_result, round_up_to_multiple_of(allocation_bytes, page_size)};
    }
 
@@ -217,7 +217,7 @@ class [[clang::trivial_abi]] allocator_page
       scaredy result = nix::sys_mremap(
          allocation.data(), from_size, to_size, nix::mremap_flags::may_move
       );
-      // Propagating nullptr is handled correctly by `maybe_sized_allocation`.
+      // Propagating nullptr is handled correctly by `scaredy_alloc`.
       return {
          result.has_value()
             ? __builtin_assume_aligned(result.value(), page_size.raw)

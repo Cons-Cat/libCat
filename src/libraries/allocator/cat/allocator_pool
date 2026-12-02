@@ -67,7 +67,7 @@ allocator_pool : public allocator_interface<allocator_pool<max_node_bytes>> {
 
  private:
    auto
-   allocation_bytes(ualign, idx) noexcept -> maybe_non_zero<idx> {
+   allocation_bytes(ualign, idx) noexcept -> scaredy_alloc<idx> {
       return max_node_bytes;
    }
 

@@ -26,7 +26,7 @@ $test(allocator_pool) {
       auto* _ = allocator.alloc<int4>(10).verify();
    }
    // There should now be no remaining allocations, so this fails.
-   cat::maybe failed_allocation = allocator.alloc<int4>();
+   cat::scaredy failed_allocation = allocator.alloc<int4>();
    cat::verify(failed_allocation.is_empty());
 
    // Make an allocation after resetting.

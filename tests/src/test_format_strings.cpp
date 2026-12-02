@@ -290,7 +290,7 @@ $test(format_classes) {
    void* p_short = __builtin_bit_cast(void*, cat::uword(0x10u));
    cat::verify(cat::fmt(allocator, "{}", p_short).verify() == "0x10");
 
-   void* p_full = __builtin_bit_cast(void*, cat::uword(0xfedcba9876543210u));
+   void* p_full = __builtin_bit_cast(void*, cat::uword(0xfedcba98'76543210u));
    cat::verify(
       cat::fmt(allocator, "{}", p_full).verify() == "0xfedcba9876543210"
    );

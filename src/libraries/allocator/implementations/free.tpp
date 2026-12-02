@@ -26,6 +26,15 @@ allocator_interface<Derived>::free(T const& handle) {
          p_memory = __builtin_addressof(this->get(handle));
       }
 
+      if consteval {
+         if constexpr (T::is_multi_handle) {
+            delete[] p_memory;
+         } else {
+            delete p_memory;
+         }
+         return;
+      }
+
       if constexpr (is_destructible<value_type>) {
          for (idx i = 0u; i < handle.size(); ++i) {
             p_memory[i].~value_type();
@@ -36,9 +45,14 @@ allocator_interface<Derived>::free(T const& handle) {
       detail::release_allocator_storage(
          this->self(), static_cast<void const*>(p_memory), handle.raw_size()
       );
+   } else if constexpr (!is_trivially_destructible<value_type>) {
+      value_type* const p_memory = handle.get_inline_ptr();
+      for (idx i = 0u; i < handle.size(); ++i) {
+         p_memory[i].~value_type();
+      }
    }
    // If this is small-size optimized, storage lives in the handle and is
-   // released when the handle is destroyed, so this call is a no-op.
+   // released when the handle is destroyed, so only its objects are destroyed.
 }
 
 template <typename Derived>
@@ -123,7 +137,7 @@ allocator_interface<Derived>::cfree(T& handle) {
          p_memory[i].~value_type();
       }
       zero_memory_explicit(
-         static_cast<void*>(const_cast<value_type*>(p_memory)),
+         const_cast<void*>(static_cast<void const*>(p_memory)),
          handle.raw_size()
       );
 
@@ -132,9 +146,13 @@ allocator_interface<Derived>::cfree(T& handle) {
          this->self(), static_cast<void const*>(p_memory), handle.raw_size()
       );
    } else {
-      zero_memory_explicit(
-         __builtin_addressof(this->get(handle)), handle.raw_size()
-      );
+      auto* const p_memory = handle.get_inline_ptr();
+      if constexpr (!is_trivially_destructible<value_type>) {
+         for (idx i = 0u; i < handle.size(); ++i) {
+            p_memory[i].~value_type();
+         }
+      }
+      zero_memory_explicit(p_memory, handle.raw_size());
    }
 }
 

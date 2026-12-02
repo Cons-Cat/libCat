@@ -29,7 +29,7 @@ $test(allocator_inplace) {
    // `reset()` also releases the buffer.
    allocator.reset();
    cat::verify(allocator.bytes_used() == 0u);
-   cat::maybe handle_3 = allocator.alloc<int4>();
+   cat::scaredy handle_3 = allocator.alloc<int4>();
    cat::verify(handle_3.has_value());
 
    // An allocation larger than the buffer fails.

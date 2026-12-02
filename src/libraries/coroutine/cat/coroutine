@@ -359,7 +359,7 @@ template <typename Handle>
 auto
 allocate_frame(void* _Nonnull p_handle, idx frame_size) -> void* _Nullable {
    Handle& handle = *static_cast<Handle*>(p_handle);
-   maybe memory = handle.template align_alloc_multi<byte>(
+   scaredy memory = handle.template align_alloc_multi<byte>(
       __STDCPP_DEFAULT_NEW_ALIGNMENT__,
       frame_allocation_size<Handle>(frame_size)
    );

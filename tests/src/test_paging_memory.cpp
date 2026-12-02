@@ -90,7 +90,7 @@ $test(paging_memory_ctor_dtor_single) {
    cat::allocator_page allocator;
    reset_paging_counters();
 
-   cat::maybe testtype = allocator.alloc<test_page_type>();
+   cat::scaredy testtype = allocator.alloc<test_page_type>();
    allocator.free(testtype.value());
 
    cat::verify(paging_counter_ctor == 1);

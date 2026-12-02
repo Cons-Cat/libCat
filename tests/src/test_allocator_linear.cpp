@@ -11,21 +11,21 @@ namespace cat {
 [[gnu::used, gnu::noinline]]
 auto
 probe_alloc_int4(allocator_linear& a) -> int4* {
-   maybe m = a.alloc<int4>();
+   scaredy m = a.alloc<int4>();
    return m.has_value() ? m.value() : nullptr;
 }
 
 [[gnu::used, gnu::noinline]]
 auto
 probe_alloc_byte(allocator_linear& a) -> byte* {
-   maybe m = a.alloc<byte>();
+   scaredy m = a.alloc<byte>();
    return m.has_value() ? m.value() : nullptr;
 }
 
 [[gnu::used, gnu::noinline]]
 auto
 probe_alloc_multi_int4(allocator_linear& a, idx n) -> int4* {
-   maybe m = a.alloc_multi<int4>(n);
+   scaredy m = a.alloc_multi<int4>(n);
    return m.has_value() ? m.value().data() : nullptr;
 }
 }  // namespace cat
@@ -41,7 +41,7 @@ $test(allocator_linear) {
    // It should not be possible to allocate 7 times here, because 24 bytes can
    // only hold 6 `int4`s.
    for (int i = 0; i < 7; ++i) {
-      cat::maybe handle = allocator.alloc<int4>();
+      cat::scaredy handle = allocator.alloc<int4>();
       if (handle.is_empty()) {
          cat::verify(i == 6);
          break;
@@ -53,7 +53,7 @@ $test(allocator_linear) {
    // Invalidate all memory handles, and allocate again.
    allocator.reset();
    for (int4 i = 0; i < 4; ++i) {
-      cat::maybe handle = allocator.alloc<cat::byte>();
+      cat::scaredy handle = allocator.alloc<cat::byte>();
       cat::verify(handle.has_value());
    }
    // This allocated 16 bytes, which is 8-byte-aligned. Another `int` allocation
@@ -73,7 +73,7 @@ $test(allocator_linear) {
       auto memory = allocator.inline_alloc<int4>();
       cat::verify(memory.has_value());
    }
-   cat::maybe handle_3 = allocator.alloc<int4>();
+   cat::scaredy handle_3 = allocator.alloc<int4>();
    cat::verify(handle_3.has_value());
 
    // Test that allocations are reusable.
@@ -130,6 +130,6 @@ $test(allocator_linear_align_floor) {
    cat::verify(cat::is_aligned(values.data(), alignof(int8)));
    int8* p_value = allocator.align_alloc<int8>(1u).verify();
    cat::verify(cat::is_aligned(p_value, alignof(int8)));
-   int8* p_uninit = allocator.align_salloc_uninit<int8>(1u).verify().first();
+   int8* p_uninit = allocator.align_salloc_uninit<int8>(1u).verify().get_ptr();
    cat::verify(cat::is_aligned(p_uninit, alignof(int8)));
 }

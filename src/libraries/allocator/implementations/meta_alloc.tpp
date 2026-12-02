@@ -17,22 +17,22 @@ template <typename T, bool has_feedback>
 constexpr auto
 meta_alloc_unpoison_memory(
    conditional<
-      has_feedback, maybe_sized_allocation<void* _Nonnull>,
-      maybe_ptr<void>> const& maybe_memory,
+      has_feedback, scaredy_alloc<sized_allocation<void* _Nonnull>>,
+      scaredy_alloc<void*>> const& raw_memory,
    idx allocation_bytes
-) -> tuple<T* _Nonnull, idx> {
+) -> sized_allocation<T* _Nonnull> {
    T* _Nonnull p_allocation;
    idx prepared_bytes;
    if constexpr (has_feedback) {
-      // The `.first()` element of the `sized_allocation` tuple is a `void*`.
-      p_allocation = static_cast<T* _Nonnull>(maybe_memory.value().first());
-      prepared_bytes = maybe_memory.value().second();
+      // The `.get_ptr()` of the `sized_allocation` is a `void*`.
+      p_allocation = static_cast<T* _Nonnull>(raw_memory.value().get_ptr());
+      prepared_bytes = raw_memory.value().bytes();
    } else {
-      p_allocation = static_cast<T* _Nonnull>(maybe_memory.value());
+      p_allocation = static_cast<T* _Nonnull>(raw_memory.value());
       prepared_bytes = allocation_bytes;
    }
    unpoison_memory_region(p_allocation, prepared_bytes);
-   return tuple<T* _Nonnull, idx>{p_allocation, prepared_bytes};
+   return sized_allocation<T* _Nonnull>{p_allocation, prepared_bytes};
 }
 
 }  // namespace detail
@@ -48,8 +48,9 @@ struct allocator_interface<Derived>::meta_alloc_alias_types {
 
    using underlying_handle = mem_handle<T>;
 
-   using maybe_allocation = conditional<
-      has_feedback, maybe_sized_allocation<void* _Nonnull>, maybe_ptr<void>>;
+   using raw_allocation = conditional<
+      has_feedback, scaredy_alloc<sized_allocation<void* _Nonnull>>,
+      scaredy_alloc<void*>>;
 
    using handle_type = conditional<
       is_multiple,
@@ -69,19 +70,22 @@ struct allocator_interface<Derived>::meta_alloc_alias_types {
          conditional<
             has_feedback,
             conditional<
-               is_multiple, maybe<tuple<span<T>, idx>>,
-               maybe_sized_allocation<T* _Nonnull>>,
-            conditional<is_multiple, maybe_span<T>, maybe_ptr<T>>>,
+               is_multiple, scaredy_alloc<multi_allocation<T>>,
+               scaredy_alloc<sized_allocation<T*>>>,
+            conditional<
+               is_multiple, scaredy_alloc<span<T>>, scaredy_alloc<T*>>>,
          conditional<
-            has_feedback, maybe<tuple<handle_type, idx>>, maybe<handle_type>>>,
+            has_feedback, scaredy_alloc<sized_inline_allocation<handle_type>>,
+            scaredy_alloc<handle_type>>>,
       conditional<
          !is_inline,
          conditional<
             has_feedback,
             conditional<
-               is_multiple, tuple<span<T>, idx>, sized_allocation<T* _Nonnull>>,
+               is_multiple, multi_allocation<T>, sized_allocation<T* _Nonnull>>,
             conditional<is_multiple, span<T>, T* _Nonnull>>,
-         conditional<has_feedback, tuple<handle_type, idx>, handle_type>>>;
+         conditional<
+            has_feedback, sized_inline_allocation<handle_type>, handle_type>>>;
 };
 
 template <typename Derived>
@@ -122,7 +126,6 @@ allocator_interface<Derived>::meta_alloc_inline_stack_allocate(
          new (p_objects + constructed) T;
       }
       guard.commit();
-      stack_handle.set_inline_objects_live();
    } else {
       if constexpr (is_zeroed) {
          stack_handle.set_inline_storage(T{});
@@ -135,7 +138,7 @@ allocator_interface<Derived>::meta_alloc_inline_stack_allocate(
    // cannot fail.
    if constexpr (has_feedback) {
       return return_handle(
-         tuple<handle_type, idx>{move(stack_handle), inline_size}
+         sized_inline_allocation<handle_type>{move(stack_handle), inline_size}
       );
    } else {
       return return_handle(move(stack_handle));
@@ -147,50 +150,52 @@ template <typename Derived>
 constexpr auto
 allocator_interface<Derived>::meta_alloc_aligned_feedback(
    ualign allocation_alignment, idx allocation_bytes
-) -> maybe_sized_allocation<void* _Nonnull> {
-   maybe_sized_allocation<void* _Nonnull> maybe_memory;
+) -> scaredy_alloc<sized_allocation<void* _Nonnull>> {
+   scaredy_alloc<sized_allocation<void* _Nonnull>> raw_memory;
 
    if constexpr (has_aligned_allocate_feedback) {
-      maybe_memory = this->self().aligned_allocate_feedback(
+      raw_memory = this->self().aligned_allocate_feedback(
          allocation_alignment, allocation_bytes
       );
    } else {
       if constexpr (has_allocation_bytes) {
-         maybe actual_allocation_bytes = this->self().allocation_bytes(
+         scaredy const actual_allocation_bytes = this->self().allocation_bytes(
             allocation_alignment, allocation_bytes
          );
 
          if (actual_allocation_bytes.has_value()) {
-            maybe_ptr<void> const allocation = this->self().aligned_allocate(
-               allocation_alignment, actual_allocation_bytes.value()
-            );
+            scaredy_alloc<void*> const allocation =
+               this->self().aligned_allocate(
+                  allocation_alignment, actual_allocation_bytes.value()
+               );
 
-            maybe_memory = maybe_sized_allocation<void* _Nonnull>{
-               sized_allocation<void* _Nonnull>{
-                                                allocation.value(),
-                                                actual_allocation_bytes.value(),
-                                                }
-            };
+            if (allocation.has_value()) {
+               raw_memory = sized_allocation<void* _Nonnull>{
+                  allocation.value(), actual_allocation_bytes.value()
+               };
+            } else {
+               raw_memory = allocator_errors::bad_alloc;
+            }
          } else {
-            maybe_memory = nullopt;
+            raw_memory = allocator_errors::bad_alloc;
          }
       } else {
-         maybe temp_memory = this->self().aligned_allocate(
+         scaredy const temp_memory = this->self().aligned_allocate(
             allocation_alignment, allocation_bytes
          );
          if (temp_memory.has_value()) {
-            maybe_memory = maybe_sized_allocation<void* _Nonnull>{
+            raw_memory = scaredy_alloc<sized_allocation<void* _Nonnull>>{
                sized_allocation<void* _Nonnull>{
                                                 temp_memory.value(),
                                                 allocation_bytes, },
             };
          } else {
-            maybe_memory = nullopt;
+            raw_memory = allocator_errors::bad_alloc;
          }
       }
    }
 
-   return maybe_memory;
+   return raw_memory;
 }
 
 template <typename Derived>
@@ -198,23 +203,23 @@ template <typename Derived>
 constexpr auto
 allocator_interface<Derived>::meta_alloc_aligned(
    ualign allocation_alignment, idx allocation_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe_ptr<void> {
-   maybe_ptr<void> maybe_memory;
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void*> {
+   scaredy_alloc<void*> raw_memory;
 
    if constexpr (has_aligned_allocate) {
-      maybe_memory =
+      raw_memory =
          this->self().aligned_allocate(allocation_alignment, allocation_bytes);
    } else {
-      maybe_memory = this->self().allocate(allocation_bytes);
-      if (maybe_memory.has_value()) {
+      raw_memory = this->self().allocate(allocation_bytes);
+      if (raw_memory.has_value()) {
          assert(
-            cat::is_aligned(maybe_memory.value(), allocation_alignment),
+            cat::is_aligned(raw_memory.value(), allocation_alignment),
             "value_type is misaligned!"
          );
       }
    }
 
-   return maybe_memory;
+   return raw_memory;
 }
 
 template <typename Derived>
@@ -222,59 +227,63 @@ template <typename Derived>
 constexpr auto
 allocator_interface<Derived>::meta_alloc_unaligned_feedback(
    ualign allocation_alignment, idx allocation_bytes
-) -> maybe_sized_allocation<void* _Nonnull> {
-   maybe_sized_allocation<void* _Nonnull> maybe_memory;
+) -> scaredy_alloc<sized_allocation<void* _Nonnull>> {
+   scaredy_alloc<sized_allocation<void* _Nonnull>> raw_memory;
 
    if constexpr (has_allocate_feedback) {
-      maybe_memory = this->self().allocate_feedback(allocation_bytes);
+      raw_memory = this->self().allocate_feedback(allocation_bytes);
    } else {
       if constexpr (has_aligned_allocate_feedback) {
-         maybe_memory =
+         raw_memory =
             this->self().aligned_allocate_feedback(1u, allocation_bytes);
       } else if constexpr (has_allocation_bytes) {
-         maybe size = this->self().allocation_bytes(1u, allocation_bytes);
+         scaredy const size =
+            this->self().allocation_bytes(1u, allocation_bytes);
 
          if (size.has_value()) {
-            maybe_ptr<void> const allocation =
+            scaredy_alloc<void*> const allocation =
                this->self().allocate(allocation_bytes);
-            maybe_memory = maybe_sized_allocation<void* _Nonnull>(tuple{
-               allocation.value(),
-               size.value(),
-            });
+            if (allocation.has_value()) {
+               raw_memory = sized_allocation<void* _Nonnull>{
+                  allocation.value(), size.value()
+               };
+            } else {
+               raw_memory = allocator_errors::bad_alloc;
+            }
          } else {
-            maybe_memory = nullopt;
+            raw_memory = allocator_errors::bad_alloc;
          }
       } else {
          auto temp_memory = this->self().aligned_allocate(
             allocation_alignment, allocation_bytes
          );
          if (temp_memory.has_value()) {
-            maybe_memory = maybe_sized_allocation<void* _Nonnull>(
-               tuple{temp_memory.value(), allocation_bytes}
-            );
+            raw_memory = sized_allocation<void* _Nonnull>{
+               temp_memory.value(), allocation_bytes
+            };
          } else {
-            maybe_memory = nullopt;
+            raw_memory = allocator_errors::bad_alloc;
          }
       }
    }
 
-   return maybe_memory;
+   return raw_memory;
 }
 
 template <typename Derived>
 [[gnu::no_sanitize_address]]
 constexpr auto
 allocator_interface<Derived>::meta_alloc_unaligned(idx allocation_bytes)
-   -> maybe_ptr<void> {
-   maybe_ptr<void> maybe_memory;
+   -> scaredy_alloc<void*> {
+   scaredy_alloc<void*> raw_memory;
 
    if constexpr (has_allocate) {
-      maybe_memory = this->self().allocate(allocation_bytes);
+      raw_memory = this->self().allocate(allocation_bytes);
    } else {
-      maybe_memory = this->self().aligned_allocate(1u, allocation_bytes);
+      raw_memory = this->self().aligned_allocate(1u, allocation_bytes);
    }
 
-   return maybe_memory;
+   return raw_memory;
 }
 
 template <typename Derived>
@@ -284,8 +293,8 @@ template <
 [[gnu::no_sanitize_address]]
 constexpr auto
 allocator_interface<Derived>::meta_alloc_construct(
-   meta_alloc_raw_maybe_allocation<has_feedback> maybe_memory,
-   idx allocation_bytes, idx allocation_count, Args&&... arguments
+   meta_alloc_raw_allocation<has_feedback> raw_memory, idx allocation_bytes,
+   idx allocation_count, Args&&... arguments
 ) {
    constexpr bool is_inline = (inline_size != 0);
    using alias_types = meta_alloc_alias_types<
@@ -294,7 +303,7 @@ allocator_interface<Derived>::meta_alloc_construct(
 
    auto [p_allocation, prepared_bytes] =
       detail::meta_alloc_unpoison_memory<T, has_feedback>(
-         maybe_memory, allocation_bytes
+         raw_memory, allocation_bytes
       );
 
    // Zero-fill for the `calloc` family, unless the allocator already served the
@@ -335,7 +344,7 @@ allocator_interface<Derived>::meta_alloc_construct(
       }
       if constexpr (has_feedback) {
          return return_handle(
-            tuple<handle_type, idx>{move(handle), prepared_bytes}
+            sized_inline_allocation<handle_type>{move(handle), prepared_bytes}
          );
       } else {
          return return_handle(move(handle));
@@ -344,7 +353,9 @@ allocator_interface<Derived>::meta_alloc_construct(
       if constexpr (has_feedback) {
          if constexpr (is_multiple) {
             return return_handle(
-               tuple{span<T>(p_allocation, allocation_count), prepared_bytes}
+               multi_allocation<T>{
+                  span<T>(p_allocation, allocation_count), prepared_bytes
+               }
             );
          } else {
             return return_handle(
@@ -387,7 +398,9 @@ allocator_interface<Derived>::meta_uninit_alloc(
                handle.set_count(inline_size / sizeof(T));
             }
             if constexpr (has_feedback) {
-               return return_handle(tuple{move(handle), idx(inline_size)});
+               return return_handle(
+                  sized_inline_allocation{move(handle), idx(inline_size)}
+               );
             } else {
                return return_handle(move(handle));
             }
@@ -406,14 +419,18 @@ allocator_interface<Derived>::meta_uninit_alloc(
             handle.set_count(allocation_count);
          }
          if constexpr (has_feedback) {
-            return return_handle(tuple{move(handle), allocation_bytes});
+            return return_handle(
+               sized_inline_allocation{move(handle), allocation_bytes}
+            );
          } else {
             return return_handle(move(handle));
          }
       } else if constexpr (has_feedback) {
          if constexpr (is_multiple) {
             return return_handle(
-               tuple{span<T>(p_allocation, allocation_count), allocation_bytes}
+               multi_allocation<T>{
+                  span<T>(p_allocation, allocation_count), allocation_bytes
+               }
             );
          } else {
             return return_handle(
@@ -428,33 +445,33 @@ allocator_interface<Derived>::meta_uninit_alloc(
          }
       }
    } else {
-      meta_alloc_raw_maybe_allocation<has_feedback> maybe_memory;
+      meta_alloc_raw_allocation<has_feedback> raw_memory;
       bool const over_aligned =
          is_aligned && allocation_alignment > Derived::min_alignment;
       if constexpr (has_feedback) {
-         maybe_memory = over_aligned ? this->meta_alloc_aligned_feedback(
-                                          allocation_alignment, allocation_bytes
-                                       )
-                                     : this->meta_alloc_unaligned_feedback(
-                                          allocation_alignment, allocation_bytes
-                                       );
+         raw_memory = over_aligned ? this->meta_alloc_aligned_feedback(
+                                        allocation_alignment, allocation_bytes
+                                     )
+                                   : this->meta_alloc_unaligned_feedback(
+                                        allocation_alignment, allocation_bytes
+                                     );
       } else {
-         maybe_memory = over_aligned
-                           ? this->meta_alloc_aligned(
-                                allocation_alignment, allocation_bytes
-                             )
-                           : this->meta_alloc_unaligned(allocation_bytes);
+         raw_memory = over_aligned
+                         ? this->meta_alloc_aligned(
+                              allocation_alignment, allocation_bytes
+                           )
+                         : this->meta_alloc_unaligned(allocation_bytes);
       }
 
       if constexpr (is_fail_safe) {
-         if (maybe_memory.is_empty()) {
-            return return_handle(nullopt);
+         if (raw_memory.is_empty()) {
+            return return_handle(allocator_errors::bad_alloc);
          }
       }
 
       auto [p_allocation, prepared_bytes] =
          detail::meta_alloc_unpoison_memory<T, has_feedback>(
-            maybe_memory, allocation_bytes
+            raw_memory, allocation_bytes
          );
       if constexpr (is_inline) {
          typename alias_types::underlying_handle raw_handle{p_allocation};
@@ -468,14 +485,18 @@ allocator_interface<Derived>::meta_uninit_alloc(
             }
          }
          if constexpr (has_feedback) {
-            return return_handle(tuple{move(handle), prepared_bytes});
+            return return_handle(
+               sized_inline_allocation{move(handle), prepared_bytes}
+            );
          } else {
             return return_handle(move(handle));
          }
       } else if constexpr (has_feedback) {
          if constexpr (is_multiple) {
             return return_handle(
-               tuple{span<T>(p_allocation, allocation_count), prepared_bytes}
+               multi_allocation<T>{
+                  span<T>(p_allocation, allocation_count), prepared_bytes
+               }
             );
          } else {
             return return_handle(
@@ -495,7 +516,7 @@ allocator_interface<Derived>::meta_uninit_alloc(
 template <typename Derived>
 // When `inline_size != 0`, try an inline storage buffer before the allocator.
 //
-// `is_fail_safe` maps allocation failure to `maybe` results.
+// `is_fail_safe` maps allocation failure to `scaredy_alloc` results.
 //
 // `is_aligned` selects aligned allocation entry points.
 //
@@ -537,7 +558,9 @@ allocator_interface<Derived>::meta_alloc(
 
    idx const allocation_bytes = allocation_count * sizeof(T);
 
-   if constexpr (is_inline) {
+   // A handle is copied as raw bytes, so only objects which can be copied that
+   // way are constructed inline. Others are allocated by the allocator.
+   if constexpr (is_inline && is_trivially_copyable<T>) {
       if (allocation_bytes <= inline_size) {
          return this->template meta_alloc_inline_stack_allocate<
             T, is_fail_safe, is_aligned, is_multiple, is_zeroed, has_feedback,
@@ -581,7 +604,9 @@ allocator_interface<Derived>::meta_alloc(
          }
          if constexpr (has_feedback) {
             return return_handle(
-               tuple<handle_type, idx>{move(handle), prepared_bytes}
+               sized_inline_allocation<handle_type>{
+                  move(handle), prepared_bytes
+               }
             );
          } else {
             return return_handle(move(handle));
@@ -590,7 +615,7 @@ allocator_interface<Derived>::meta_alloc(
          if constexpr (has_feedback) {
             if constexpr (is_multiple) {
                return return_handle(
-                  tuple{
+                  multi_allocation<T>{
                      span<T>(p_allocation, allocation_count),
                      prepared_bytes,
                   }
@@ -609,27 +634,27 @@ allocator_interface<Derived>::meta_alloc(
          }
       }
    } else {
-      meta_alloc_raw_maybe_allocation<has_feedback> maybe_memory;
+      meta_alloc_raw_allocation<has_feedback> raw_memory;
 
       if constexpr (is_zeroed && has_zeroed_hook<is_aligned, has_feedback>) {
          // The `calloc` family looks for optional zeroed allocation
          // optimization hooks.
          if constexpr (is_aligned) {
             if constexpr (has_feedback) {
-               maybe_memory = this->self().aligned_allocate_zeroed_feedback(
+               raw_memory = this->self().aligned_allocate_zeroed_feedback(
                   allocation_alignment, allocation_bytes
                );
             } else {
-               maybe_memory = this->self().aligned_allocate_zeroed(
+               raw_memory = this->self().aligned_allocate_zeroed(
                   allocation_alignment, allocation_bytes
                );
             }
          } else {
             if constexpr (has_feedback) {
-               maybe_memory =
+               raw_memory =
                   this->self().allocate_zeroed_feedback(allocation_bytes);
             } else {
-               maybe_memory = this->self().allocate_zeroed(allocation_bytes);
+               raw_memory = this->self().allocate_zeroed(allocation_bytes);
             }
          }
       } else {
@@ -638,32 +663,32 @@ allocator_interface<Derived>::meta_alloc(
          bool const over_aligned =
             is_aligned && (allocation_alignment > Derived::min_alignment);
          if constexpr (has_feedback) {
-            maybe_memory = over_aligned
-                              ? this->meta_alloc_aligned_feedback(
-                                   allocation_alignment, allocation_bytes
-                                )
-                              : this->meta_alloc_unaligned_feedback(
-                                   allocation_alignment, allocation_bytes
-                                );
+            raw_memory = over_aligned
+                            ? this->meta_alloc_aligned_feedback(
+                                 allocation_alignment, allocation_bytes
+                              )
+                            : this->meta_alloc_unaligned_feedback(
+                                 allocation_alignment, allocation_bytes
+                              );
          } else {
-            maybe_memory = over_aligned
-                              ? this->meta_alloc_aligned(
-                                   allocation_alignment, allocation_bytes
-                                )
-                              : this->meta_alloc_unaligned(allocation_bytes);
+            raw_memory = over_aligned
+                            ? this->meta_alloc_aligned(
+                                 allocation_alignment, allocation_bytes
+                              )
+                            : this->meta_alloc_unaligned(allocation_bytes);
          }
       }
 
       if constexpr (is_fail_safe) {
-         if (maybe_memory.is_empty()) {
-            return return_handle(nullopt);
+         if (raw_memory.is_empty()) {
+            return return_handle(allocator_errors::bad_alloc);
          }
       }
 
       return this->template meta_alloc_construct<
          T, is_fail_safe, is_aligned, is_multiple, is_zeroed, has_feedback,
          inline_size>(
-         move(maybe_memory), allocation_bytes, allocation_count,
+         move(raw_memory), allocation_bytes, allocation_count,
          $fwd(arguments)...
       );
    }

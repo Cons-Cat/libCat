@@ -196,7 +196,7 @@ signal_guard_top() noexcept {
       // is presumed to be adequate.
       // TODO: Should consider this limit carefully.
       constexpr cat::idx max_frames = 64u;
-      cat::maybe const maybe_trace =
+      cat::scaredy const maybe_trace =
          cat::stacktrace::current(allocator, 0u, max_frames);
 
       if (maybe_trace.has_value()) {

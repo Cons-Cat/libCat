@@ -292,7 +292,7 @@ $test(set_allocation_failure) {
    sweep_allocation_failures(
       allocator,
       [&] {
-         cat::maybe<cat::set_big<int4>> copy = values.clone(allocator);
+         cat::scaredy_alloc<cat::set_big<int4>> copy = values.clone(allocator);
          if (!copy.has_value()) {
             return false;
          }

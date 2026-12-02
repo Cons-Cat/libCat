@@ -176,7 +176,7 @@ basic_file_path
 
    [[nodiscard]]
    constexpr auto
-   reserve(idx minimum_capacity) noexcept -> maybe<void>
+   reserve(idx minimum_capacity) noexcept -> scaredy_alloc<void>
       requires(!m_flags.vec.is_fixed_size)
    {
       return m_path.reserve(m_allocator, minimum_capacity);
@@ -184,7 +184,7 @@ basic_file_path
 
    [[nodiscard]]
    constexpr auto
-   resize(idx new_size) noexcept -> maybe<void> {
+   resize(idx new_size) noexcept -> scaredy_alloc<void> {
       return m_path.resize(m_allocator, new_size);
    }
 
@@ -203,7 +203,7 @@ basic_file_path
    [[nodiscard]]
    constexpr auto
    clone() const& noexcept(!__has_feature(cxx_exceptions))
-      -> maybe<basic_file_path> {
+      -> scaredy_alloc<basic_file_path> {
       return clone(m_allocator);
    }
 
@@ -212,21 +212,16 @@ basic_file_path
    constexpr auto
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_file_path<NewAllocator, os, flags>> {
-      auto path = m_path.clone(allocator);
-      if (path.is_empty()) {
-         return nullopt;
-      }
-
+   ) const& -> scaredy_alloc<basic_file_path<NewAllocator, os, flags>> {
       basic_file_path<NewAllocator, os, flags> result(allocator);
-      result.m_path = move(path).value();
+      result.m_path = $prop(m_path.clone(allocator));
       return result;
    }
 
    [[nodiscard]]
    constexpr auto
    clone(allocator_dyn allocator [[clang::lifetimebound]]) const& noexcept
-      -> maybe<basic_file_path<allocator_dyn, os, flags>> {
+      -> scaredy_alloc<basic_file_path<allocator_dyn, os, flags>> {
       return clone<allocator_dyn>(allocator);
    }
 
@@ -240,20 +235,20 @@ basic_file_path
    [[nodiscard]]
    constexpr auto
    append(Segment const& segment) noexcept(!__has_feature(cxx_exceptions))
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return m_path.append(m_allocator, segment);
    }
 
    template <detail::is_foreign_encoding_segment<os> Segment>
    constexpr auto
-   append(Segment const&) -> maybe<void> = delete (
+   append(Segment const&) -> scaredy_alloc<void> = delete (
       "A `cat::path_os::nt` path only joins `char16_t` strings, and other "
       "paths only join `char` strings!"
    );
 
    template <detail::is_foreign_os_path<os> Segment>
    constexpr auto
-   append(Segment const&) -> maybe<void> = delete (
+   append(Segment const&) -> scaredy_alloc<void> = delete (
       "A path cannot be joined with a path of a different `cat::path_os`! "
       "Join its `.view()` instead."
    );
@@ -329,7 +324,7 @@ make_file_path(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    Segment const& segment
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<
+   -> scaredy_alloc<
       basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>> {
    basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>
       result(allocator);
@@ -354,7 +349,7 @@ constexpr auto
 make_file_path(
    allocator_dyn allocator [[clang::lifetimebound]], Segment const& segment
 ) noexcept
-   -> maybe<basic_file_path<
+   -> scaredy_alloc<basic_file_path<
       allocator_dyn, detail::path_deduce_os<os, Segment>, flags>> {
    return raii::make_file_path<allocator_dyn, os, flags>(allocator, segment);
 }
@@ -366,7 +361,7 @@ template <
 constexpr auto
 make_file_path(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
-) noexcept -> maybe<basic_file_path<Allocator, os, flags>> {
+) noexcept -> scaredy_alloc<basic_file_path<Allocator, os, flags>> {
    return raii::make_file_path<Allocator, os, flags>(
       allocator, detail::path_view<os>{}
    );
@@ -378,7 +373,7 @@ template <
 [[nodiscard]]
 constexpr auto
 make_file_path(allocator_dyn allocator [[clang::lifetimebound]]) noexcept
-   -> maybe<basic_file_path<allocator_dyn, os, flags>> {
+   -> scaredy_alloc<basic_file_path<allocator_dyn, os, flags>> {
    return raii::make_file_path<allocator_dyn, os, flags>(allocator);
 }
 
@@ -391,7 +386,7 @@ make_file_path_lexically_normal(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    Segment const& segment
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<
+   -> scaredy_alloc<
       basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>> {
    constexpr path_os result_os = detail::path_deduce_os<os, Segment>;
    basic_file_path<Allocator, result_os, flags> result =
@@ -410,7 +405,7 @@ constexpr auto
 make_file_path_lexically_normal(
    allocator_dyn allocator [[clang::lifetimebound]], Segment const& segment
 ) noexcept
-   -> maybe<basic_file_path<
+   -> scaredy_alloc<basic_file_path<
       allocator_dyn, detail::path_deduce_os<os, Segment>, flags>> {
    return raii::make_file_path_lexically_normal<allocator_dyn, os, flags>(
       allocator, segment
@@ -425,7 +420,7 @@ constexpr auto
 operator/(
    basic_file_path<Allocator, os, flags> const& left, Segment const& right
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_file_path<Allocator, os, flags>> {
+   -> scaredy_alloc<basic_file_path<Allocator, os, flags>> {
    basic_file_path<Allocator, os, flags> result = $prop(left.clone());
    $prop(result.append(right));
    return result;
@@ -436,7 +431,7 @@ template <
    detail::is_foreign_encoding_segment<os> Segment>
 constexpr auto
 operator/(basic_file_path<Allocator, os, flags> const&, Segment const&)
-   -> maybe<basic_file_path<Allocator, os, flags>> = delete (
+   -> scaredy_alloc<basic_file_path<Allocator, os, flags>> = delete (
       "A `cat::path_os::nt` path only joins `char16_t` strings, and other "
       "paths only join `char` strings!"
    );
@@ -446,7 +441,7 @@ template <
    detail::is_foreign_os_path<os> Segment>
 constexpr auto
 operator/(basic_file_path<Allocator, os, flags> const&, Segment const&)
-   -> maybe<basic_file_path<Allocator, os, flags>> = delete (
+   -> scaredy_alloc<basic_file_path<Allocator, os, flags>> = delete (
       "A path cannot be joined with a path of a different `cat::path_os`! "
       "Join its `.view()` instead."
    );

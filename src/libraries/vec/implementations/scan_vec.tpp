@@ -74,19 +74,22 @@ vec_scan_comma_list(
    for (char const character : input) {
       count += idx(character == ',');
    }
-   $prop(reserve(count));
+   $prop_as(reserve(count), nullopt);
 
    idx start = 0u;
    while (true) {
       maybe<idx> const comma = find_list_comma(input, start);
       idx const end = comma.has_value() ? comma.value() : input.size();
 
-      $prop(push($prop(
-         scanner<T>{}.scan(
-            allocator,
-            trim_list_whitespace(input.substring(start, idx(end - start)))
-         )
-      )));
+      $prop_as(
+         push($prop(
+            scanner<T>{}.scan(
+               allocator,
+               trim_list_whitespace(input.substring(start, idx(end - start)))
+            )
+         )),
+         nullopt
+      );
 
       if (!comma.has_value()) {
          return monostate;

@@ -36,7 +36,7 @@ thread_local thread_dtor_page* _Nullable p_thread_dtors;
 [[nodiscard]]
 auto
 allocate_dtor_page() -> thread_dtor_page* _Nullable {
-   cat::maybe const p_page =
+   cat::scaredy const p_page =
       p_thread_dtors == nullptr
          ? first_allocator_page.calloc<thread_dtor_page>()
          : cat::allocator_page().calloc<thread_dtor_page>();
@@ -88,6 +88,7 @@ extern "C" auto
 __cxa_thread_atexit_impl(
    void (*_Nonnull p_invocable)(void* _Nullable), void* _Nullable p_arg,
    void* _Nullable  // TODO: We need the DSO handle for unloading DLLs.
+                    /*unused*/
 ) -> int {
    return register_thread_dtor(p_invocable, p_arg).value_or_niche().raw;
 }

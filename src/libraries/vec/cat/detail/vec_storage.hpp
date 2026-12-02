@@ -241,13 +241,15 @@ struct vec_storage : vec_bounds<T, flags> {
 // The members of a `vec`, plus the allocator handle holding its inline buffer.
 template <typename T, vec_flags flags>
 struct vec_storage<T, flags, true> : vec_bounds<T, flags> {
-   using handle_type = remove_cvref<
-      decltype(declval<allocator_ref<allocator_dyn>&>()
-                  .template inline_align_salloc_multi_uninit<
-                     T, flags.container.inline_storage_count
-                           * sizeof(T)>(flags.container.minimum_alignment, 1u)
-                  .value()
-                  .first())>;
+   using handle_type = __typeof_unqual(
+      declval<allocator_ref<allocator_dyn>&>()
+         .template inline_align_salloc_multi_uninit<
+            T, flags.container.inline_storage_count * sizeof(T)>(
+            flags.container.minimum_alignment, 1u
+         )
+         .value()
+         .handle()
+   );
 
    static constexpr bool is_inline = true;
 

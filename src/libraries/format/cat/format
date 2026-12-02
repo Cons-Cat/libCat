@@ -426,10 +426,10 @@ struct format_args {
 
 // Drain `chunk` into a type-erased output sink.
 using format_flush_fn = auto (*)(void* _Nonnull p_sink, str_view chunk)
-   -> maybe<void>;
+   -> scaredy_alloc<void>;
 
 using format_grow_fn = auto (*)(format_buffer& buffer, idx minimum_capacity)
-   -> maybe<void>;
+   -> scaredy_alloc<void>;
 
 struct format_buffer : container_interface<format_buffer, char>,
                        random_access_stepanov_iterable_interface<char> {
@@ -481,11 +481,11 @@ struct format_buffer : container_interface<format_buffer, char>,
 
    // Make room for `count` more contiguous chars.
    auto
-   make_room(idx count) -> maybe<void> {
+   make_room(idx count) -> scaredy_alloc<void> {
       if (count > idx(m_max_length - m_length)) {
          $prop(m_grow(*this, m_length + count));
          if (count > idx(m_max_length - m_length)) {
-            return nullopt;
+            return allocator_errors::bad_alloc;
          }
       }
       return monostate;
@@ -494,7 +494,7 @@ struct format_buffer : container_interface<format_buffer, char>,
    // Reserve room for `count` more chars and return a pointer to the write
    // position. Digits or bytes can be written directly, then committed.
    auto
-   prepare_append(idx count) [[clang::lifetimebound]] -> maybe<char*> {
+   prepare_append(idx count) [[clang::lifetimebound]] -> scaredy_alloc<char*> {
       $prop(make_room(count));
       return m_p_string + m_length.raw;
    }
@@ -505,7 +505,7 @@ struct format_buffer : container_interface<format_buffer, char>,
    }
 
    auto
-   push_back(char character) -> maybe<void> {
+   push_back(char character) -> scaredy_alloc<void> {
       $prop(make_room(1u));
       m_p_string[m_length.raw] = character;
       ++m_length;
@@ -513,7 +513,7 @@ struct format_buffer : container_interface<format_buffer, char>,
    }
 
    auto
-   append(str_view string) -> maybe<void> {
+   append(str_view string) -> scaredy_alloc<void> {
       char const* p_source = string.data();
       idx remaining = string.size();
 
@@ -524,7 +524,7 @@ struct format_buffer : container_interface<format_buffer, char>,
 
          idx const free_capacity = idx(m_max_length - m_length);
          if (free_capacity == 0u) {
-            return nullopt;
+            return allocator_errors::bad_alloc;
          }
 
          idx const count =
@@ -564,7 +564,7 @@ struct format_sink_buffer : format_buffer {
 #pragma clang diagnostic pop
 
    auto
-   flush() -> maybe<void> {
+   flush() -> scaredy_alloc<void> {
       if (m_length > 0u) {
          $prop(m_flush(m_p_sink, str_view(m_storage, m_length)));
          m_length = 0u;
@@ -580,7 +580,7 @@ struct format_sink_buffer : format_buffer {
 
  private:
    static auto
-   grow(format_buffer& buffer, idx /*unused*/) -> maybe<void> {
+   grow(format_buffer& buffer, idx /*unused*/) -> scaredy_alloc<void> {
       return static_cast<format_sink_buffer&>(buffer).flush();
    }
 };
@@ -607,7 +607,7 @@ struct format_memory_buffer : format_buffer {
 
  private:
    static auto
-   grow(format_buffer& buffer, idx minimum_capacity) -> maybe<void> {
+   grow(format_buffer& buffer, idx minimum_capacity) -> scaredy_alloc<void> {
       format_memory_buffer& self = static_cast<format_memory_buffer&>(buffer);
       idx const doubled_capacity = self.m_max_length * 2u;
       idx const new_capacity = minimum_capacity > doubled_capacity
@@ -654,7 +654,7 @@ struct format_container_buffer : format_buffer {
    // Trim `Container` to the chars written.
    [[nodiscard]]
    auto
-   finish() -> maybe<void> {
+   finish() -> scaredy_alloc<void> {
       return m_container.resize(m_allocator, m_length);
    }
 
@@ -663,7 +663,7 @@ struct format_container_buffer : format_buffer {
 
  private:
    static auto
-   grow(format_buffer& buffer, idx minimum_capacity) -> maybe<void> {
+   grow(format_buffer& buffer, idx minimum_capacity) -> scaredy_alloc<void> {
       format_container_buffer& self =
          static_cast<format_container_buffer&>(buffer);
 
@@ -746,7 +746,8 @@ append_arithmetic(format_context context, T value) -> scaredy_format<void> {
       return context.append(str_view(text.data(), text.size()));
    } else {
       format_buffer& buffer = context.buffer();
-      maybe<char*> tail = buffer.prepare_append(float_to_chars_max_size<T>());
+      scaredy_alloc<char*> tail =
+         buffer.prepare_append(float_to_chars_max_size<T>());
       if (tail.is_empty()) {
          return format_errors::out_of_memory;
       }
@@ -1047,7 +1048,8 @@ struct format_sink {
 // supports it.
 template <is_allocator Allocator, typename Outputter>
 auto
-flush_to_outputter(void* _Nonnull p_sink, str_view chunk) -> maybe<void> {
+flush_to_outputter(void* _Nonnull p_sink, str_view chunk)
+   -> scaredy_alloc<void> {
    format_sink<Allocator, Outputter>& sink =
       *static_cast<format_sink<Allocator, Outputter>*>(p_sink);
 
@@ -1084,7 +1086,7 @@ vfmt_to(
       scaredy_format<void> const result =
          vfmt_to_buffer(allocator, buffer, format, arguments);
 
-      maybe<void> const trimmed = buffer.finish();
+      scaredy_alloc<void> const trimmed = buffer.finish();
 
       if (result.is_empty()) {
          return result.error<format_errors>();

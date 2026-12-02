@@ -54,10 +54,10 @@ allocator_inplace : public allocator_interface<allocator_inplace<arena_bytes>> {
    // buffer past that padding.
    auto
    allocation_bytes(ualign alignment, idx allocation_bytes) noexcept
-      -> maybe_non_zero<idx> {
+      -> scaredy_alloc<idx> {
       if (m_is_allocated) {
          // Over-allocated.
-         return nullopt;
+         return allocator_errors::bad_alloc;
       }
 
       // Get padding from the buffer's base to the first `alignment`-aligned
@@ -70,7 +70,7 @@ allocator_inplace : public allocator_interface<allocator_inplace<arena_bytes>> {
       }
 
       // Not enough room for this alignment.
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
 
    [[gnu::malloc, clang::ownership_returns(libcat)]]

@@ -107,7 +107,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    make_node(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       Args&&... arguments
-   ) -> maybe<node_type* _Nonnull> {
+   ) -> scaredy_alloc<node_type* _Nonnull> {
       node_type* _Nullable const p_spare = m_storage.m_p_spare;
       if (p_spare != nullptr) {
          m_storage.m_p_spare = p_spare->p_next_node;
@@ -301,7 +301,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    append_new_node(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       node_type* _Nullable& p_tail, U&& value
-   ) -> maybe<iterator> {
+   ) -> scaredy_alloc<iterator> {
       node_type* p_node = $prop(this->make_node(allocator, $fwd(value)));
       p_node->p_next_node = nullptr;
 
@@ -322,7 +322,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    append_new_nodes(
       allocator_ref<Allocator> /*unused*/,
       [[maybe_unused]] node_type* _Nullable& p_tail
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return monostate;
    }
 
@@ -333,7 +333,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    append_new_nodes(
       allocator_ref<Allocator> allocator, node_type* _Nullable& p_tail,
       U&& value, Args&&... remaining
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       $prop(this->append_new_node(allocator, p_tail, $fwd(value)));
       return this->append_new_nodes(allocator, p_tail, $fwd(remaining)...);
    }
@@ -344,7 +344,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    constexpr auto
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_forward_list<T>> {
+   ) const& -> scaredy_alloc<basic_forward_list<T>> {
       basic_forward_list<T> new_list;
       node_type* p_tail = nullptr;
       node_type* p_node = m_storage.m_p_head;
@@ -359,7 +359,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
          ) {
             guard.commit();
             new_list.free(allocator);
-            return nullopt;
+            return allocator_errors::bad_alloc;
          }
          p_node = p_node->p_next_node;
       }
@@ -372,7 +372,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    constexpr auto
    clone(
       allocator_dyn allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_forward_list<T>> {
+   ) const& -> scaredy_alloc<basic_forward_list<T>> {
       return clone<allocator_dyn>(allocator);
    }
 
@@ -381,7 +381,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    [[nodiscard]]
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Iterable&& range)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       node_type* p_tail = m_storage.m_p_head;
       if (p_tail != nullptr) {
          while (p_tail->p_next_node != nullptr) {
@@ -389,15 +389,15 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
          }
       }
 
-      maybe<void> result = monostate;
+      scaredy_alloc<void> result = monostate;
 
       // Append each element.
       range | cat::for_each([&](auto&& value) {
          if (result.has_value()) {
-            maybe<iterator> const appended =
+            scaredy_alloc<iterator> const appended =
                this->append_new_node(allocator, p_tail, $fwd(value));
             if (appended.is_empty()) {
-               result = nullopt;
+               result = allocator_errors::bad_alloc;
             }
          }
       });
@@ -409,7 +409,8 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    template <is_iterable Iterable>
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   append_range(allocator_dyn allocator, Iterable&& range) -> maybe<void> {
+   append_range(allocator_dyn allocator, Iterable&& range)
+      -> scaredy_alloc<void> {
       return append_range<allocator_dyn>(allocator, $fwd(range));
    }
 
@@ -421,7 +422,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    push_front(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       U const& value
-   ) -> maybe<iterator> {
+   ) -> scaredy_alloc<iterator> {
       auto* _Nonnull p_node =
          $prop(this->make_node(allocator, static_cast<T>(value)));
       node_type& node = *p_node;
@@ -436,7 +437,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    push_front(allocator_dyn allocator [[clang::lifetimebound]], U const& value)
-      -> maybe<iterator> {
+      -> scaredy_alloc<iterator> {
       return push_front<allocator_dyn>(allocator, value);
    }
 
@@ -447,7 +448,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    constexpr auto
    push_front(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]], T&& value
-   ) -> maybe<iterator> {
+   ) -> scaredy_alloc<iterator> {
       auto* _Nonnull p_node = $prop(this->make_node(allocator, move(value)));
       node_type& node = *p_node;
       this->place_node_front(node);
@@ -459,7 +460,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    push_front(allocator_dyn allocator [[clang::lifetimebound]], T&& value)
-      -> maybe<iterator>
+      -> scaredy_alloc<iterator>
       requires(is_move_constructible<T>)
    {
       return push_front<allocator_dyn>(allocator, move(value));
@@ -470,7 +471,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
       typename... Remaining>
    constexpr auto
    push_front(allocator_ref<Allocator>, First&&, Second&&, Remaining&&...)
-      -> maybe<iterator> = delete (
+      -> scaredy_alloc<iterator> = delete (
          "`push_front()` is not variadic! Consider either `emplace_front()` "
          "to construct an element or `prepend_range()` to "
          "prepend a range."
@@ -483,7 +484,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    emplace_front(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       Args&&... arguments
-   ) -> maybe<iterator> {
+   ) -> scaredy_alloc<iterator> {
       auto* _Nonnull p_node =
          $prop(this->make_node(allocator, $fwd(arguments)...));
       node_type& node = *p_node;
@@ -498,7 +499,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    constexpr auto
    emplace_front(
       allocator_dyn allocator [[clang::lifetimebound]], Args&&... arguments
-   ) -> maybe<iterator> {
+   ) -> scaredy_alloc<iterator> {
       return emplace_front<allocator_dyn>(allocator, $fwd(arguments)...);
    }
 
@@ -637,7 +638,7 @@ template <typename T, is_allocator Allocator>
 [[nodiscard]]
 constexpr auto
 make_forward_list(allocator_ref<Allocator> /*unused*/)
-   -> maybe<basic_forward_list<T>> {
+   -> scaredy_alloc<basic_forward_list<T>> {
    return basic_forward_list<T>{};
 }
 
@@ -650,7 +651,7 @@ constexpr auto
 make_forward_list(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], U&& value,
    Args&&... remaining
-) -> maybe<basic_forward_list<T>> {
+) -> scaredy_alloc<basic_forward_list<T>> {
    basic_forward_list<T> new_list;
    detail::forward_list_node<T>* p_tail = nullptr;
 
@@ -682,7 +683,7 @@ constexpr auto
 make_forward_list_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<basic_forward_list<T>> {
+) -> scaredy_alloc<basic_forward_list<T>> {
    basic_forward_list<T> new_list;
    detail::forward_list_node<T>* p_tail = nullptr;
    for (idx i = 0u; i < count; ++i) {
@@ -698,7 +699,7 @@ constexpr auto
 make_forward_list_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<basic_forward_list<T>> {
+) -> scaredy_alloc<basic_forward_list<T>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    basic_forward_list<T> new_list;
@@ -718,7 +719,7 @@ constexpr auto
 make_forward_list_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<basic_forward_list<T>> {
+) -> scaredy_alloc<basic_forward_list<T>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<

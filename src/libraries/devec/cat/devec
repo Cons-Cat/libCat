@@ -204,7 +204,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    reserve(
       allocator_ref<Allocator> allocator, idx front_count, idx back_count
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       if (front_count <= m_front_capacity && back_count <= m_back_capacity) {
          return monostate;
       }
@@ -216,7 +216,7 @@ class [[gsl::Owner]] devec
          || new_back_capacity > max_size() - new_front_capacity
          || m_size > max_size() - new_front_capacity - new_back_capacity
       ) {
-         return nullopt;
+         return allocator_errors::bad_alloc;
       }
 
       auto fill = [](T* _Nonnull) {
@@ -234,7 +234,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    reserve(allocator_dyn allocator, idx front_count, idx back_count) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return reserve<allocator_dyn>(allocator, front_count, back_count);
    }
 
@@ -251,7 +251,7 @@ class [[gsl::Owner]] devec
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       Args&&... arguments
    ) noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]
-   -> maybe<T&> {
+   -> scaredy_alloc<T&> {
       if (m_back_capacity == 0u) [[unlikely]] {
          return grow_and_emplace<false>(allocator, $fwd(arguments)...);
       }
@@ -267,7 +267,7 @@ class [[gsl::Owner]] devec
    emplace_back(
       allocator_dyn allocator [[clang::lifetimebound]], Args&&... arguments
    ) noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]
-   -> maybe<T&> {
+   -> scaredy_alloc<T&> {
       return emplace_back<allocator_dyn>(allocator, $fwd(arguments)...);
    }
 
@@ -280,7 +280,7 @@ class [[gsl::Owner]] devec
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       Args&&... arguments
    ) noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]
-   -> maybe<T&> {
+   -> scaredy_alloc<T&> {
       if (m_front_capacity == 0u) [[unlikely]] {
          return grow_and_emplace<true>(allocator, $fwd(arguments)...);
       }
@@ -296,7 +296,7 @@ class [[gsl::Owner]] devec
    emplace_front(
       allocator_dyn allocator [[clang::lifetimebound]], Args&&... arguments
    ) noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]
-   -> maybe<T&> {
+   -> scaredy_alloc<T&> {
       return emplace_front<allocator_dyn>(allocator, $fwd(arguments)...);
    }
 
@@ -305,7 +305,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_back(allocator_ref<Allocator> allocator, T value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(takes_value_parameter)
    {
       return discard_reference(emplace_back(allocator, value));
@@ -315,7 +315,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_back(allocator_dyn allocator, T value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(takes_value_parameter)
    {
       return push_back<allocator_dyn>(allocator, value);
@@ -327,7 +327,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_back(allocator_ref<Allocator> allocator, T const& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter)
    {
       return discard_reference(emplace_back(allocator, value));
@@ -339,7 +339,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_back(allocator_ref<Allocator> allocator, T&& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter)
    {
       return discard_reference(emplace_back(allocator, move(value)));
@@ -349,7 +349,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_back(allocator_dyn allocator, T const& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter && is_copy_constructible<T>)
    {
       return push_back<allocator_dyn>(allocator, value);
@@ -359,7 +359,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_back(allocator_dyn allocator, T&& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter && is_move_constructible<T>)
    {
       return push_back<allocator_dyn>(allocator, move(value));
@@ -370,7 +370,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_front(allocator_ref<Allocator> allocator, T value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(takes_value_parameter)
    {
       return discard_reference(emplace_front(allocator, value));
@@ -380,7 +380,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_front(allocator_dyn allocator, T value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(takes_value_parameter)
    {
       return push_front<allocator_dyn>(allocator, value);
@@ -392,7 +392,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_front(allocator_ref<Allocator> allocator, T const& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter)
    {
       return discard_reference(emplace_front(allocator, value));
@@ -404,7 +404,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_front(allocator_ref<Allocator> allocator, T&& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter)
    {
       return discard_reference(emplace_front(allocator, move(value)));
@@ -414,7 +414,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_front(allocator_dyn allocator, T const& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter && is_copy_constructible<T>)
    {
       return push_front<allocator_dyn>(allocator, value);
@@ -424,7 +424,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    push_front(allocator_dyn allocator, T&& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!takes_value_parameter && is_move_constructible<T>)
    {
       return push_front<allocator_dyn>(allocator, move(value));
@@ -492,7 +492,7 @@ class [[gsl::Owner]] devec
       allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx position,
       Args&&... arguments
    ) noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]
-   -> maybe<T&> {
+   -> scaredy_alloc<T&> {
       assert(position <= m_size);
       if (position == m_size) {
          return emplace_back(allocator, $fwd(arguments)...);
@@ -507,20 +507,17 @@ class [[gsl::Owner]] devec
       T value($fwd(arguments)...);
       if (position < m_size - position) {
          // Shift the `position` elements before the gap one slot forwards.
-         if (emplace_front(allocator, move(m_p_data[0u])).is_empty()) {
-            return nullopt;
-         }
+         // `$prop_or` avoids copying the element that `$prop` would return.
+         $prop_or(emplace_front(allocator, move(m_p_data[0u])), monostate);
 
          shift_down(1u, 2u, idx(position - 1u));
       } else {
          // Shift the elements from `position` one slot backwards.
          idx const old_size = m_size;
-         if (
-            emplace_back(allocator, move(m_p_data[idx(old_size - 1u)]))
-               .is_empty()
-         ) {
-            return nullopt;
-         }
+         $prop_or(
+            emplace_back(allocator, move(m_p_data[idx(old_size - 1u)])),
+            monostate
+         );
 
          shift_up(position, idx(position + 1u), idx(old_size - 1u - position));
       }
@@ -541,7 +538,7 @@ class [[gsl::Owner]] devec
       allocator_dyn allocator [[clang::lifetimebound]], idx position,
       Args&&... arguments
    ) noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]
-   -> maybe<T&> {
+   -> scaredy_alloc<T&> {
       return emplace<allocator_dyn>(allocator, position, $fwd(arguments)...);
    }
 
@@ -552,7 +549,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    insert(
       allocator_ref<Allocator> allocator, idx position, T const& value
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       return discard_reference(emplace(allocator, position, value));
    }
 
@@ -563,7 +560,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    insert(allocator_ref<Allocator> allocator, idx position, T&& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return discard_reference(emplace(allocator, position, move(value)));
    }
 
@@ -572,7 +569,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    insert(allocator_dyn allocator, idx position, T const& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(is_copy_constructible<T> && is_assignable<T&, T&&>)
    {
       return insert<allocator_dyn>(allocator, position, value);
@@ -583,7 +580,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    insert(allocator_dyn allocator, idx position, T&& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(is_move_constructible<T> && is_assignable<T&, T&&>)
    {
       return insert<allocator_dyn>(allocator, position, move(value));
@@ -664,7 +661,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    resize(allocator_ref<Allocator> allocator, idx new_size) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if (new_size <= m_size) {
          destroy_back(idx(m_size - new_size));
          return monostate;
@@ -682,7 +679,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    resize(allocator_dyn allocator, idx new_size) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(is_default_constructible<T>)
    {
       return resize<allocator_dyn>(allocator, new_size);
@@ -695,7 +692,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    resize(
       allocator_ref<Allocator> allocator, idx new_size, T const& value
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       if (new_size <= m_size) {
          destroy_back(idx(m_size - new_size));
          return monostate;
@@ -713,7 +710,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    resize(allocator_dyn allocator, idx new_size, T const& value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(is_copy_constructible<T>)
    {
       return resize<allocator_dyn>(allocator, new_size, value);
@@ -729,7 +726,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Range&& range) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       idx const count = idx(range.size());
       if (count == 0u) {
          return monostate;
@@ -752,7 +749,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Iterable&& range) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if constexpr (has_size<Iterable>) {
          // Grow geometrically, so that appending ranges repeatedly is
          // amortized.
@@ -763,7 +760,7 @@ class [[gsl::Owner]] devec
       }
 
       // Append each element, stopping at the first failure.
-      maybe<void> result = monostate;
+      scaredy_alloc<void> result = monostate;
       cat::iterate(range).run_while([&](auto&& value) -> bool {
          result = discard_reference(emplace_back(allocator, $fwd(value)));
          return result.has_value();
@@ -778,7 +775,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    append_range(allocator_dyn allocator, Iterable&& range) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return append_range<allocator_dyn>(allocator, $fwd(range));
    }
 
@@ -792,7 +789,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    prepend_range(allocator_ref<Allocator> allocator, Range&& range) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       idx const count = idx(range.size());
       if (count == 0u) {
          return monostate;
@@ -829,7 +826,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    prepend_range(allocator_ref<Allocator> allocator, Iterable&& range) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if constexpr (has_size<Iterable>) {
          idx const count = idx(range.size());
          if (count > m_front_capacity) {
@@ -840,7 +837,7 @@ class [[gsl::Owner]] devec
       // Prepend each element, which reverses them, and then restore their
       // order.
       idx const old_size = m_size;
-      maybe<void> result = monostate;
+      scaredy_alloc<void> result = monostate;
       cat::iterate(range).run_while([&](auto&& value) -> bool {
          result = discard_reference(emplace_front(allocator, $fwd(value)));
          return result.has_value();
@@ -856,7 +853,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    prepend_range(allocator_dyn allocator, Iterable&& range) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return prepend_range<allocator_dyn>(allocator, $fwd(range));
    }
 
@@ -867,11 +864,12 @@ class [[gsl::Owner]] devec
    constexpr auto
    insert_range(
       allocator_ref<Allocator> allocator, idx position, Iterable&& range
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       assert(position <= m_size);
       idx const old_size = m_size;
       if (position < idx(old_size - position)) {
-         maybe<void> const result = prepend_range(allocator, $fwd(range));
+         scaredy_alloc<void> const result =
+            prepend_range(allocator, $fwd(range));
 
          // The first `position` old elements move in front of the new ones.
          idx const count = idx(m_size - old_size);
@@ -879,7 +877,7 @@ class [[gsl::Owner]] devec
          return result;
       }
 
-      maybe<void> const result = append_range(allocator, $fwd(range));
+      scaredy_alloc<void> const result = append_range(allocator, $fwd(range));
       rotate(position, old_size, m_size);
       return result;
    }
@@ -890,7 +888,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    insert_range(
       allocator_dyn allocator, idx position, Iterable&& range
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void>
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void>
       requires(is_move_constructible<T> && is_move_assignable<T>)
    {
       return insert_range<allocator_dyn>(allocator, position, $fwd(range));
@@ -902,7 +900,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    shrink_to_fit(allocator_ref<Allocator> allocator) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if (m_front_capacity == 0u && m_back_capacity == 0u) {
          return monostate;
       }
@@ -922,7 +920,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    shrink_to_fit(allocator_dyn allocator) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return shrink_to_fit<allocator_dyn>(allocator);
    }
 
@@ -932,7 +930,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    clone(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]]
-   ) const& noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec>
+   ) const& noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec>
       requires(is_copy_constructible<T>)
    {
       devec copy;
@@ -954,7 +952,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    clone(allocator_dyn allocator [[clang::lifetimebound]]) const& noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<devec>
+   ) -> scaredy_alloc<devec>
       requires(is_copy_constructible<T>)
    {
       return clone<allocator_dyn>(allocator);
@@ -1025,12 +1023,13 @@ class [[gsl::Owner]] devec
 
    [[nodiscard]]
    static constexpr auto
-   discard_reference(maybe<T&> const& result) noexcept -> maybe<void> {
+   discard_reference(scaredy_alloc<T&> const& result) noexcept
+      -> scaredy_alloc<void> {
       if (result.has_value()) {
          return monostate;
       }
 
-      return nullopt;
+      return allocator_errors::bad_alloc;
    }
 
    constexpr void
@@ -1109,7 +1108,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    construct_back_n(idx count, Fill& fill) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       T* _Nonnull const p_first = m_p_data + m_size;
 
       annotate_double_ended_contiguous_container(
@@ -1137,7 +1136,7 @@ class [[gsl::Owner]] devec
    constexpr auto
    construct_front_n(idx count, Fill& fill) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       T* _Nonnull const p_first = m_p_data - count;
       T* _Nonnull const p_end = m_p_data + m_size;
       annotate_double_ended_contiguous_container(
@@ -1364,7 +1363,7 @@ class [[gsl::Owner]] devec
    reallocate(
       allocator_ref<Allocator> allocator, idx minimum_capacity,
       idx front_capacity, idx gap_position, idx gap_count, Fill& fill
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       // Every caller bounds the capacity first.
       assert(minimum_capacity <= max_size());
 
@@ -1489,9 +1488,9 @@ class [[gsl::Owner]] devec
    constexpr auto
    grow_with(
       allocator_ref<Allocator> allocator, idx count, Fill& fill
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       if (count > max_size() - m_size) {
-         return nullopt;
+         return allocator_errors::bad_alloc;
       }
 
       idx const needed = m_size + count;
@@ -1530,7 +1529,7 @@ class [[gsl::Owner]] devec
    append_with(
       allocator_ref<Allocator> allocator, idx count, bool is_aliasing,
       Fill&& fill
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       if (count <= m_back_capacity) {
          return construct_back_n(count, fill);
       }
@@ -1554,7 +1553,7 @@ class [[gsl::Owner]] devec
    grow_and_emplace(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]],
       Args&&... arguments
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<T&> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<T&> {
       if constexpr (is_move_constructible<T>) {
          if (
             maybe<idx> const front = plan_slide<at_front>(1u); front.has_value()
@@ -1601,7 +1600,7 @@ constexpr auto
 make_devec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<T> values
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    devec<T> new_devec;
    $prop(new_devec.append_range(
       allocator, span<T const>(values.begin(), values.size())
@@ -1614,7 +1613,7 @@ template <typename T>
 constexpr auto
 make_devec(
    allocator_dyn allocator [[clang::lifetimebound]], initializer_list<T> values
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    return manual::make_devec<T, allocator_dyn>(allocator, values);
 }
 
@@ -1624,7 +1623,7 @@ constexpr auto
 make_devec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx front_count,
    idx back_count
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    devec<T> new_devec;
    $prop(new_devec.reserve(allocator, front_count, back_count));
    return new_devec;
@@ -1636,7 +1635,7 @@ constexpr auto
 make_devec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx front_count,
    idx back_count
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    return manual::make_devec_reserved<T, allocator_dyn>(
       allocator, front_count, back_count
    );
@@ -1648,7 +1647,7 @@ constexpr auto
 make_devec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    devec<T> new_devec;
    $prop(new_devec.resize(allocator, count, value));
    return new_devec;
@@ -1659,7 +1658,7 @@ template <typename T>
 constexpr auto
 make_devec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, T const& value
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    return manual::make_devec_filled<T, allocator_dyn>(allocator, count, value);
 }
 
@@ -1669,7 +1668,7 @@ constexpr auto
 make_devec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    devec<T> new_devec;
@@ -1686,7 +1685,7 @@ constexpr auto
 make_devec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -1704,7 +1703,7 @@ constexpr auto
 make_devec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    return manual::make_devec_filled_random<T, allocator_dyn>(
       allocator, count, $fwd(generator)
    );
@@ -1716,7 +1715,7 @@ constexpr auto
 make_devec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<devec<T>> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    return manual::make_devec_filled_random<T, allocator_dyn>(
       allocator, count, $fwd(generator), $fwd(distribution)
    );

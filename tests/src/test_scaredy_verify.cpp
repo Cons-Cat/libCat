@@ -276,6 +276,7 @@ static_assert(
 
 void
 maybe_deduced_from_scaredy() {
-   // expected-error@*:* {{implicit instantiation of undefined template 'cat::detail::maybe_deduced_from_scaredy<int>'}}
+   // expected-error@*:* {{implicit instantiation of undefined template
+   // 'cat::detail::maybe_deduced_from_scaredy<int>'}}
    cat::maybe deduced = cat::scaredy<int, err_code>(1);
 }

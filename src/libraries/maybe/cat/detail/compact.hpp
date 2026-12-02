@@ -103,10 +103,19 @@ struct compact<T, predicate, nullopt_value>
        return T{nullopt_value};
     }> {};
 
-template <typename T, auto predicate>
+// A `scaredy` of `T` holds a value iff `predicate` holds true for its storage.
+// Without `error_state`, its error is encoded over or beside the storage, which
+// requires `T` to be trivially copyable. With `error_state`, an error is stored
+// as the niche `error_state(error)`, which `error_of` decodes, so `T` may be
+// any type with a niche.
+template <
+   typename T, auto predicate, auto error_state = nullptr,
+   auto error_of = nullptr>
 struct compact_scaredy {
    using type = T;
    static constexpr auto predicate_function = predicate;
+   static constexpr auto error_state_function = error_state;
+   static constexpr auto error_of_function = error_of;
 
    consteval compact_scaredy() = default;
 };
@@ -162,5 +171,9 @@ inline constexpr bool is_monostate =
 
 template <typename T>
 struct default_compact_trait : identity_trait<T> {};
+
+// Specialize this to give `scaredy<T, Errors...>` compact storage.
+template <typename T, typename... Errors>
+struct default_scaredy_compact_trait : identity_trait<T> {};
 
 }  // namespace cat

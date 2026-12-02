@@ -81,13 +81,13 @@ template <is_allocator Allocator>
 auto
 alloc_mutex_runtime(
    allocator_ref<Allocator> allocator, idx thread_count
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void>;
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void>;
 
 [[nodiscard]]
 auto
 alloc_mutex_runtime(allocator_dyn allocator, idx thread_count) noexcept(
    !__has_feature(cxx_exceptions)
-) -> maybe<void>;
+) -> scaredy_alloc<void>;
 
 // Call only after all `cat::mutex` users are quiescent.
 template <is_allocator Allocator>

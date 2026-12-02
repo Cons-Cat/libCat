@@ -142,7 +142,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    clone(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]]
    ) const& noexcept(!__has_feature(cxx_exceptions))
-      -> maybe<basic_bitvec<flags>> {
+      -> scaredy_alloc<basic_bitvec<flags>> {
       basic_bitvec<flags> result;
       if constexpr (flags.is_fixed_size) {
          $prop(result.initialize_fixed(allocator, size()));
@@ -160,7 +160,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    clone(allocator_dyn allocator [[clang::lifetimebound]]) const& noexcept
-      -> maybe<basic_bitvec<flags>> {
+      -> scaredy_alloc<basic_bitvec<flags>> {
       return clone<allocator_dyn>(allocator);
    }
 
@@ -429,7 +429,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    initialize_fixed(
       allocator_ref<Allocator> allocator, idx bit_count, bit_value value = false
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void>
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void>
       requires(flags.is_fixed_size)
    {
       $prop(m_words.initialize_fixed(allocator, words_for_bits(bit_count)));
@@ -442,7 +442,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    initialize_fixed(
       allocator_dyn allocator, idx bit_count, bit_value value = false
-   ) noexcept -> maybe<void>
+   ) noexcept -> scaredy_alloc<void>
       requires(flags.is_fixed_size)
    {
       return initialize_fixed<allocator_dyn>(allocator, bit_count, value);
@@ -454,7 +454,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    reserve(allocator_ref<Allocator> allocator, idx bit_capacity) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return m_words.reserve(allocator, words_for_bits(bit_capacity));
@@ -463,7 +463,8 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    // Reserve storage through a type-erased allocator.
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   reserve(allocator_dyn allocator, idx bit_capacity) noexcept -> maybe<void>
+   reserve(allocator_dyn allocator, idx bit_capacity) noexcept
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return reserve<allocator_dyn>(allocator, bit_capacity);
@@ -475,7 +476,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    resize(
       allocator_ref<Allocator> allocator, idx bit_count, bit_value value = false
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       idx const old_size = m_bit_size;
@@ -504,7 +505,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    resize(
       allocator_dyn allocator, idx bit_count, bit_value value = false
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void>
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return resize<allocator_dyn>(allocator, bit_count, value);
@@ -514,7 +515,8 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
-   push_back(allocator_ref<Allocator> allocator, bit_value value) -> maybe<void>
+   push_back(allocator_ref<Allocator> allocator, bit_value value)
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       idx const bit_index = m_bit_size;
@@ -526,7 +528,8 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    // Append one bit through a type-erased allocator.
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   push_back(allocator_dyn allocator, bit_value value) noexcept -> maybe<void>
+   push_back(allocator_dyn allocator, bit_value value) noexcept
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return push_back<allocator_dyn>(allocator, value);
@@ -537,7 +540,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       typename... Remaining>
    constexpr auto
    push_back(allocator_ref<Allocator>, First&&, Second&&, Remaining&&...)
-      -> maybe<void>
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    = delete ("`push_back()` is not variadic! Consider either `emplace_back()` "
              "to construct an element or `append_range()` to "
@@ -545,7 +548,8 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
 
    template <typename First, typename Second, typename... Remaining>
    constexpr auto
-   push_back(allocator_dyn, First&&, Second&&, Remaining&&...) -> maybe<void>
+   push_back(allocator_dyn, First&&, Second&&, Remaining&&...)
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    = delete ("`push_back()` is not variadic! Consider either `emplace_back()` "
              "to construct an element or `append_range()` to "
@@ -560,7 +564,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    [[nodiscard]]
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Range&& range)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       idx const count = idx(range.size());
       if (count == 0u) {
          return monostate;
@@ -587,11 +591,11 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    [[nodiscard]]
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Iterable&& range)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       $prop(reserve(allocator, m_bit_size + idx(range.size())));
 
       // Append each bit.
-      maybe<void> result = monostate;
+      scaredy_alloc<void> result = monostate;
       auto append = [&](auto&& value) {
          if (result.is_empty()) {
             return;
@@ -616,9 +620,9 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    [[nodiscard]]
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Iterable&& range)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       // Append each bit.
-      maybe<void> result = monostate;
+      scaredy_alloc<void> result = monostate;
       auto append = [&](auto&& value) {
          if (result.is_empty()) {
             return;
@@ -638,7 +642,8 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    template <is_iterable Iterable>
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   append_range(allocator_dyn allocator, Iterable&& range) -> maybe<void>
+   append_range(allocator_dyn allocator, Iterable&& range)
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return append_range<allocator_dyn>(allocator, $fwd(range));
@@ -654,7 +659,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    insert_range(
       allocator_ref<Allocator> allocator, idx position, Range&& range
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       assert(position <= m_bit_size);
 
       idx const count = idx(range.size());
@@ -689,7 +694,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    insert_range(
       allocator_ref<Allocator> allocator, idx position, Iterable&& range
-   ) noexcept(false) -> maybe<void> {
+   ) noexcept(false) -> scaredy_alloc<void> {
       assert(position <= m_bit_size);
 
       idx const count = idx(range.size());
@@ -730,10 +735,10 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    insert_range(
       allocator_ref<Allocator> allocator, idx position, Iterable&& range
-   ) noexcept(false) -> maybe<void> {
+   ) noexcept(false) -> scaredy_alloc<void> {
       assert(position <= m_bit_size);
       idx insertion_position = position;
-      maybe<void> result = monostate;
+      scaredy_alloc<void> result = monostate;
 
       // Insert each bit and grow as needed.
       auto insert = [&](auto&& value) {
@@ -765,7 +770,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    insert_range(allocator_dyn allocator, idx position, Iterable&& range)
-      -> maybe<void>
+      -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return insert_range<allocator_dyn>(allocator, position, $fwd(range));
@@ -781,7 +786,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    replace_with_range(
       allocator_ref<Allocator> allocator, idx first, idx last, Range&& range
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       assert(first <= last);
       assert(last <= m_bit_size);
       idx const count = idx(range.size());
@@ -825,7 +830,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    replace_with_range(
       allocator_ref<Allocator> allocator, idx first, idx last, Iterable&& range
-   ) noexcept(false) -> maybe<void> {
+   ) noexcept(false) -> scaredy_alloc<void> {
       assert(first <= last);
       assert(last <= m_bit_size);
 
@@ -845,7 +850,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    constexpr auto
    replace_with_range(
       allocator_dyn allocator, idx first, idx last, Iterable&& range
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return replace_with_range<allocator_dyn>(
@@ -1076,7 +1081,7 @@ template <is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_bitvec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    bit_value value
-) -> maybe<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
+) -> scaredy_alloc<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
    basic_bitvec<container_flags::inline_storage(1u) | flags> result;
    if constexpr (flags.is_fixed_size) {
       $prop(result.initialize_fixed(allocator, count, value));
@@ -1092,7 +1097,8 @@ template <vec_flags flags = {}>
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       bit_value value
    ) noexcept(!__has_feature(cxx_exceptions))
-      -> maybe<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
+      -> scaredy_alloc<
+         basic_bitvec<container_flags::inline_storage(1u) | flags>> {
    return make_bitvec_filled<allocator_dyn, flags>(allocator, count, value);
 }
 
@@ -1100,7 +1106,7 @@ template <idx inline_count, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_bitvec_small_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    bit_value value
-) -> maybe<bitvec_small<inline_count, flags>> {
+) -> scaredy_alloc<bitvec_small<inline_count, flags>> {
    return make_bitvec_filled<
       Allocator,
       container_flags::inline_storage(div_ceil(inline_count, word_bits))
@@ -1112,7 +1118,7 @@ template <idx inline_count, vec_flags flags = {}>
    make_bitvec_small_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       bit_value value
-   ) noexcept -> maybe<bitvec_small<inline_count, flags>> {
+   ) noexcept -> scaredy_alloc<bitvec_small<inline_count, flags>> {
    return make_bitvec_small_filled<inline_count, allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1122,7 +1128,7 @@ template <is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_bitvec_big_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    bit_value value
-) -> maybe<bitvec_big<flags>> {
+) -> scaredy_alloc<bitvec_big<flags>> {
    return make_bitvec_filled<Allocator, vec_flags::initial_growth(4u) | flags>(
       allocator, count, value
    );
@@ -1133,7 +1139,7 @@ template <vec_flags flags = {}>
    make_bitvec_big_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       bit_value value
-   ) noexcept -> maybe<bitvec_big<flags>> {
+   ) noexcept -> scaredy_alloc<bitvec_big<flags>> {
    return make_bitvec_big_filled<allocator_dyn, flags>(allocator, count, value);
 }
 
@@ -1141,7 +1147,7 @@ template <is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_bitvec_fixed_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    bit_value value
-) -> maybe<bitvec_fixed<flags>> {
+) -> scaredy_alloc<bitvec_fixed<flags>> {
    return make_bitvec_filled<Allocator, vec_flags::fixed_size | flags>(
       allocator, count, value
    );
@@ -1152,7 +1158,8 @@ template <vec_flags flags = {}>
    make_bitvec_fixed_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       bit_value value
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<bitvec_fixed<flags>> {
+   ) noexcept(!__has_feature(cxx_exceptions))
+      -> scaredy_alloc<bitvec_fixed<flags>> {
    return make_bitvec_fixed_filled<allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1162,7 +1169,7 @@ template <idx inline_count, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_bitvec_small_fixed_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    bit_value value
-) -> maybe<bitvec_small_fixed<inline_count, flags>> {
+) -> scaredy_alloc<bitvec_small_fixed<inline_count, flags>> {
    return make_bitvec_small_filled<
       inline_count, Allocator, vec_flags::fixed_size | flags>(
       allocator, count, value
@@ -1174,7 +1181,7 @@ template <idx inline_count, vec_flags flags = {}>
    make_bitvec_small_fixed_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       bit_value value
-   ) noexcept -> maybe<bitvec_small_fixed<inline_count, flags>> {
+   ) noexcept -> scaredy_alloc<bitvec_small_fixed<inline_count, flags>> {
    return make_bitvec_small_fixed_filled<inline_count, allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1184,7 +1191,7 @@ template <is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_bitvec_big_fixed_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    bit_value value
-) -> maybe<bitvec_big_fixed<flags>> {
+) -> scaredy_alloc<bitvec_big_fixed<flags>> {
    return make_bitvec_big_filled<Allocator, vec_flags::fixed_size | flags>(
       allocator, count, value
    );
@@ -1195,7 +1202,7 @@ template <vec_flags flags = {}>
    make_bitvec_big_fixed_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       bit_value value
-   ) noexcept -> maybe<bitvec_big_fixed<flags>> {
+   ) noexcept -> scaredy_alloc<bitvec_big_fixed<flags>> {
    return make_bitvec_big_fixed_filled<allocator_dyn, flags>(
       allocator, count, value
    );
@@ -1206,7 +1213,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
+) -> scaredy_alloc<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    basic_bitvec<container_flags::inline_storage(1u) | flags> result;
    if constexpr (flags.is_fixed_size) {
@@ -1224,7 +1231,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
+) -> scaredy_alloc<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1244,7 +1251,9 @@ template <vec_flags flags = {}, is_random_generator Generator>
    make_bitvec_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
+   )
+      -> scaredy_alloc<
+         basic_bitvec<container_flags::inline_storage(1u) | flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_filled_random<allocator_dyn, flags>(
       allocator, count, $fwd(generator)
@@ -1257,7 +1266,9 @@ template <
    make_bitvec_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<basic_bitvec<container_flags::inline_storage(1u) | flags>> {
+   )
+      -> scaredy_alloc<
+         basic_bitvec<container_flags::inline_storage(1u) | flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1273,7 +1284,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_small_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<bitvec_small<inline_count, flags>> {
+) -> scaredy_alloc<bitvec_small<inline_count, flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_filled_random<
       Allocator,
@@ -1287,7 +1298,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_small_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<bitvec_small<inline_count, flags>> {
+) -> scaredy_alloc<bitvec_small<inline_count, flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1303,7 +1314,7 @@ template <idx inline_count, vec_flags flags = {}, is_random_generator Generator>
    make_bitvec_small_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<bitvec_small<inline_count, flags>> {
+   ) -> scaredy_alloc<bitvec_small<inline_count, flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_small_filled_random<inline_count, allocator_dyn, flags>(
       allocator, count, $fwd(generator)
@@ -1317,7 +1328,7 @@ template <
    make_bitvec_small_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<bitvec_small<inline_count, flags>> {
+   ) -> scaredy_alloc<bitvec_small<inline_count, flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1332,7 +1343,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_big_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<bitvec_big<flags>> {
+) -> scaredy_alloc<bitvec_big<flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_filled_random<
       Allocator, vec_flags::initial_growth(4u) | flags>(
@@ -1346,7 +1357,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_big_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<bitvec_big<flags>> {
+) -> scaredy_alloc<bitvec_big<flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1361,7 +1372,7 @@ template <vec_flags flags = {}, is_random_generator Generator>
    make_bitvec_big_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<bitvec_big<flags>> {
+   ) -> scaredy_alloc<bitvec_big<flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_big_filled_random<allocator_dyn, flags>(
       allocator, count, $fwd(generator)
@@ -1374,7 +1385,7 @@ template <
    make_bitvec_big_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<bitvec_big<flags>> {
+   ) -> scaredy_alloc<bitvec_big<flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1389,7 +1400,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<bitvec_fixed<flags>> {
+) -> scaredy_alloc<bitvec_fixed<flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_filled_random<Allocator, vec_flags::fixed_size | flags>(
       allocator, count, $fwd(generator)
@@ -1402,7 +1413,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<bitvec_fixed<flags>> {
+) -> scaredy_alloc<bitvec_fixed<flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1417,7 +1428,7 @@ template <vec_flags flags = {}, is_random_generator Generator>
    make_bitvec_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<bitvec_fixed<flags>> {
+   ) -> scaredy_alloc<bitvec_fixed<flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_fixed_filled_random<allocator_dyn, flags>(
       allocator, count, $fwd(generator)
@@ -1430,7 +1441,7 @@ template <
    make_bitvec_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<bitvec_fixed<flags>> {
+   ) -> scaredy_alloc<bitvec_fixed<flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1446,7 +1457,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_small_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<bitvec_small_fixed<inline_count, flags>> {
+) -> scaredy_alloc<bitvec_small_fixed<inline_count, flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_small_filled_random<
       inline_count, Allocator, vec_flags::fixed_size | flags>(
@@ -1460,7 +1471,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_small_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<bitvec_small_fixed<inline_count, flags>> {
+) -> scaredy_alloc<bitvec_small_fixed<inline_count, flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1475,7 +1486,7 @@ template <idx inline_count, vec_flags flags = {}, is_random_generator Generator>
    make_bitvec_small_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<bitvec_small_fixed<inline_count, flags>> {
+   ) -> scaredy_alloc<bitvec_small_fixed<inline_count, flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_small_fixed_filled_random<
       inline_count, allocator_dyn, flags>(allocator, count, $fwd(generator));
@@ -1488,7 +1499,7 @@ template <
    make_bitvec_small_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<bitvec_small_fixed<inline_count, flags>> {
+   ) -> scaredy_alloc<bitvec_small_fixed<inline_count, flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1504,7 +1515,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_big_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<bitvec_big_fixed<flags>> {
+) -> scaredy_alloc<bitvec_big_fixed<flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_big_filled_random<
       Allocator, vec_flags::fixed_size | flags>(
@@ -1518,7 +1529,7 @@ template <
 [[nodiscard]] constexpr auto make_bitvec_big_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<bitvec_big_fixed<flags>> {
+) -> scaredy_alloc<bitvec_big_fixed<flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>
@@ -1533,7 +1544,7 @@ template <vec_flags flags = {}, is_random_generator Generator>
    make_bitvec_big_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<bitvec_big_fixed<flags>> {
+   ) -> scaredy_alloc<bitvec_big_fixed<flags>> {
    static_assert(is_assignable<bool&, decltype(declval<Generator&>()())>);
    return make_bitvec_big_fixed_filled_random<allocator_dyn, flags>(
       allocator, count, $fwd(generator)
@@ -1546,7 +1557,7 @@ template <
    make_bitvec_big_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<bitvec_big_fixed<flags>> {
+   ) -> scaredy_alloc<bitvec_big_fixed<flags>> {
    static_assert(
       is_assignable<
          bool&, decltype(declval<Distribution&>()(declval<Generator&>()))>

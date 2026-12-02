@@ -152,7 +152,7 @@ dangling_raii_devec_allocator_empty_dyn(cat::span<cat::byte> arena)
 
 auto
 dangling_raii_devec_allocator_list(cat::span<cat::byte> arena)
-   -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
+   -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+2 1+ {{local variable 'linear'}}
    return cat::raii::make_devec<cat::uint8, cat::allocator_linear>(
@@ -162,7 +162,7 @@ dangling_raii_devec_allocator_list(cat::span<cat::byte> arena)
 
 auto
 dangling_raii_devec_allocator_reserved(cat::span<cat::byte> arena)
-   -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
+   -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+2 1+ {{local variable 'linear'}}
    return cat::raii::make_devec_reserved<cat::uint8, cat::allocator_linear>(
@@ -172,7 +172,7 @@ dangling_raii_devec_allocator_reserved(cat::span<cat::byte> arena)
 
 auto
 dangling_raii_devec_allocator_filled(cat::span<cat::byte> arena)
-   -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
+   -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+2 1+ {{local variable 'linear'}}
    return cat::raii::make_devec_filled<cat::uint8, cat::allocator_linear>(
@@ -182,7 +182,7 @@ dangling_raii_devec_allocator_filled(cat::span<cat::byte> arena)
 
 auto
 dangling_raii_devec_allocator_filled_dyn(cat::span<cat::byte> arena)
-   -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_dyn>> {
+   -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_dyn>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+2 1+ {{local variable 'linear'}}
    return cat::raii::make_devec_filled(
@@ -192,7 +192,7 @@ dangling_raii_devec_allocator_filled_dyn(cat::span<cat::byte> arena)
 
 auto
 dangling_raii_devec_allocator_filled_random(cat::span<cat::byte> arena)
-   -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
+   -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    cat::xoshiro_engine<cat::uint8> engine(1u);
    // expected-warning@+2 1+ {{local variable 'linear'}}
@@ -203,7 +203,7 @@ dangling_raii_devec_allocator_filled_random(cat::span<cat::byte> arena)
 auto
 dangling_raii_devec_allocator_filled_random_distribution(
    cat::span<cat::byte> arena
-) -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
+) -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    cat::xoshiro_engine<cat::uint8> engine(1u);
    cat::uniform_int_distribution<cat::uint8> distribution(0u, 7u);
@@ -216,7 +216,7 @@ auto
 dangling_raii_devec_allocator_clone(
    cat::span<cat::byte> arena,
    cat::raii::devec<cat::uint8, cat::allocator_linear> const& source
-) -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
+) -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_linear>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+1 1+ {{local variable 'linear'}}
    return source.clone(cat::allocator_ref<cat::allocator_linear>(linear));
@@ -226,7 +226,7 @@ auto
 dangling_raii_devec_allocator_clone_dyn(
    cat::span<cat::byte> arena,
    cat::raii::devec<cat::uint8, cat::allocator_linear> const& source
-) -> cat::maybe<cat::raii::devec<cat::uint8, cat::allocator_dyn>> {
+) -> cat::scaredy_alloc<cat::raii::devec<cat::uint8, cat::allocator_dyn>> {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+1 1+ {{local variable 'linear'}}
    return source.clone(cat::allocator_dyn(linear));

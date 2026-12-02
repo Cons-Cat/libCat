@@ -75,7 +75,7 @@ class basic_allocator_musl
 
    auto
    allocation_bytes(ualign alignment, idx requested_bytes) noexcept
-      -> maybe_non_zero<idx>;
+      -> scaredy_alloc<idx>;
 
    [[gnu::malloc, clang::ownership_returns(libcat)]]
    auto
@@ -91,12 +91,12 @@ class basic_allocator_musl
    auto
    allocate_feedback(idx requested_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_sized_allocation<void*>;
+   ) -> scaredy_alloc<sized_allocation<void*>>;
 
    auto
    aligned_allocate_feedback(ualign alignment, idx requested_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_sized_allocation<void*>;
+   ) -> scaredy_alloc<sized_allocation<void*>>;
 
    [[gnu::malloc, clang::ownership_returns(libcat)]]
    auto
@@ -106,7 +106,7 @@ class basic_allocator_musl
    auto
    allocate_zeroed_feedback(idx requested_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_sized_allocation<void*>;
+   ) -> scaredy_alloc<sized_allocation<void*>>;
 
    [[gnu::malloc, clang::ownership_returns(libcat)]]
    auto
@@ -117,7 +117,8 @@ class basic_allocator_musl
    auto
    aligned_allocate_zeroed_feedback(
       ualign alignment, idx requested_bytes
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe_sized_allocation<void*>;
+   ) noexcept(!__has_feature(cxx_exceptions))
+      -> scaredy_alloc<sized_allocation<void*>>;
 
    [[clang::ownership_takes(libcat, 2)]]
    void
@@ -175,7 +176,7 @@ class basic_allocator_musl
    auto
    reallocate_feedback(span<byte> allocation, idx new_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_sized_allocation<void*>;
+   ) -> scaredy_alloc<sized_allocation<void*>>;
 
  public:
    static constexpr ualign min_alignment = 16u;

@@ -649,7 +649,7 @@ class
    constexpr auto
    reserve(allocator_ref<Allocator> allocator, idx minimum_capacity) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void>
+   ) -> scaredy_alloc<void>
       requires(!flags.vec.is_fixed_size)
    {
       return m_core.reserve(
@@ -661,7 +661,7 @@ class
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    reserve(allocator_dyn allocator, idx minimum_capacity) noexcept
-      -> maybe<void>
+      -> scaredy_alloc<void>
       requires(!flags.vec.is_fixed_size)
    {
       return reserve<allocator_dyn>(allocator, minimum_capacity);
@@ -671,13 +671,14 @@ class
    [[nodiscard]]
    constexpr auto
    resize(allocator_ref<Allocator> allocator, idx new_size) noexcept
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return resize(allocator, new_size, CharT{'\0'});
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   resize(allocator_dyn allocator, idx new_size) noexcept -> maybe<void> {
+   resize(allocator_dyn allocator, idx new_size) noexcept
+      -> scaredy_alloc<void> {
       return resize<allocator_dyn>(allocator, new_size);
    }
 
@@ -686,7 +687,7 @@ class
    constexpr auto
    resize(
       allocator_ref<Allocator> allocator, idx new_size, CharT value
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       if constexpr (!flags.str.is_null_terminated) {
          return m_core.resize(allocator, new_size, value);
       } else {
@@ -703,20 +704,21 @@ class
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    resize(allocator_dyn allocator, idx new_size, CharT value) noexcept
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return resize<allocator_dyn>(allocator, new_size, value);
    }
 
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
-   shrink_to_fit(allocator_ref<Allocator> allocator) noexcept -> maybe<void> {
+   shrink_to_fit(allocator_ref<Allocator> allocator) noexcept
+      -> scaredy_alloc<void> {
       return m_core.shrink_to_fit(allocator);
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   shrink_to_fit(allocator_dyn allocator) noexcept -> maybe<void> {
+   shrink_to_fit(allocator_dyn allocator) noexcept -> scaredy_alloc<void> {
       return shrink_to_fit<allocator_dyn>(allocator);
    }
 
@@ -725,7 +727,7 @@ class
    constexpr auto
    push_back(allocator_ref<Allocator> allocator, CharT value) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       if constexpr (!flags.str.is_null_terminated) {
          return m_core.push_back(allocator, value);
       } else {
@@ -744,7 +746,8 @@ class
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   push_back(allocator_dyn allocator, CharT value) noexcept -> maybe<void> {
+   push_back(allocator_dyn allocator, CharT value) noexcept
+      -> scaredy_alloc<void> {
       return push_back<allocator_dyn>(allocator, value);
    }
 
@@ -754,7 +757,7 @@ class
    constexpr auto
    push_back(
       allocator_ref<Allocator>, First&&, Second&&, Remaining&&...
-   ) noexcept -> maybe<void> =
+   ) noexcept -> scaredy_alloc<void> =
       delete ("`push_back()` is not variadic! Consider either `emplace_back()` "
               "to construct an element or `append_range()` to "
               "append a range.");
@@ -762,7 +765,7 @@ class
    template <typename First, typename Second, typename... Remaining>
    constexpr auto
    push_back(allocator_dyn, First&&, Second&&, Remaining&&...) noexcept
-      -> maybe<void> = delete (
+      -> scaredy_alloc<void> = delete (
          "`push_back()` is not variadic! Consider either `emplace_back()` "
          "to construct an element or `append_range()` to "
          "append a range."
@@ -818,7 +821,7 @@ class
    constexpr auto
    append(
       allocator_ref<Allocator> allocator, basic_str_span<CharT const> string
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       if constexpr (!flags.str.is_null_terminated) {
          return m_core.append_range(allocator, string);
       } else {
@@ -846,7 +849,7 @@ class
    append(
       allocator_ref<Allocator> allocator,
       basic_str_span<CharT const, str_flags::null_terminated> string
-   ) noexcept -> maybe<void> {
+   ) noexcept -> scaredy_alloc<void> {
       return append(allocator, basic_str_span<CharT const>(string));
    }
 
@@ -856,9 +859,10 @@ class
    constexpr auto
    append(
       allocator_ref<Allocator> allocator, OtherChar const (&string)[extent]
-   ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+   ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
       basic_str_inplace<CharT, idx(extent - 1u)> converted;
-      $prop(converted.append(string));
+      // `converted` holds exactly `string`, so this cannot fail.
+      auto _ = converted.append(string);
       return append(allocator, basic_str_span<CharT const>(converted));
    }
 
@@ -867,13 +871,14 @@ class
                && !encoding_compatible_char<CharT, OtherChar>)
    constexpr auto
    append(allocator_ref<Allocator>, OtherChar const (&)[extent]) noexcept
-      -> maybe<void> = delete ("Cannot copy between different character "
-                               "encodings! Transcode the string first.");
+      -> scaredy_alloc<void> =
+         delete ("Cannot copy between different character "
+                 "encodings! Transcode the string first.");
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    append(allocator_dyn allocator, basic_str_span<CharT const> string) noexcept
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return append<allocator_dyn>(allocator, string);
    }
 
@@ -882,7 +887,7 @@ class
    append(
       allocator_dyn allocator,
       basic_str_span<CharT const, str_flags::null_terminated> string
-   ) noexcept -> maybe<void> {
+   ) noexcept -> scaredy_alloc<void> {
       return append<allocator_dyn>(allocator, string);
    }
 
@@ -891,7 +896,7 @@ class
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    append(allocator_dyn allocator, OtherChar const (&string)[extent]) noexcept
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return append<allocator_dyn>(allocator, string);
    }
 
@@ -899,16 +904,16 @@ class
       requires(is_string_char<OtherChar>
                && !encoding_compatible_char<CharT, OtherChar>)
    constexpr auto
-   append(allocator_dyn, OtherChar const (&)[extent])
-      -> maybe<void> = delete ("Cannot copy between different character "
-                               "encodings! Transcode the string first.");
+   append(allocator_dyn, OtherChar const (&)[extent]) -> scaredy_alloc<void> =
+      delete ("Cannot copy between different character "
+              "encodings! Transcode the string first.");
 
    // Append every element of `range`.
    template <is_allocator Allocator, is_iterable Iterable>
    [[nodiscard]]
    constexpr auto
    append_range(allocator_ref<Allocator> allocator, Iterable&& range)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       if constexpr (!flags.str.is_null_terminated) {
          return m_core.append_range(allocator, $fwd(range));
       } else {
@@ -924,7 +929,8 @@ class
    template <is_iterable Iterable>
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   append_range(allocator_dyn allocator, Iterable&& range) -> maybe<void> {
+   append_range(allocator_dyn allocator, Iterable&& range)
+      -> scaredy_alloc<void> {
       return append_range<allocator_dyn>(allocator, $fwd(range));
    }
 
@@ -934,7 +940,7 @@ class
    constexpr auto
    insert_range(
       allocator_ref<Allocator> allocator, idx position, Iterable&& range
-   ) noexcept(false) -> maybe<void> {
+   ) noexcept(false) -> scaredy_alloc<void> {
       if constexpr (flags.str.is_null_terminated) {
          cat::assert(position <= content_size());
       }
@@ -953,7 +959,7 @@ class
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    insert_range(allocator_dyn allocator, idx position, Iterable&& range)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       return insert_range<allocator_dyn>(allocator, position, $fwd(range));
    }
 
@@ -963,7 +969,7 @@ class
    constexpr auto
    replace_with_range(
       allocator_ref<Allocator> allocator, idx first, idx last, Iterable&& range
-   ) noexcept(false) -> maybe<void> {
+   ) noexcept(false) -> scaredy_alloc<void> {
       if constexpr (flags.str.is_null_terminated) {
          cat::assert(first <= last);
          cat::assert(last <= content_size());
@@ -981,7 +987,7 @@ class
    constexpr auto
    replace_with_range(
       allocator_dyn allocator, idx first, idx last, Iterable&& range
-   ) -> maybe<void> {
+   ) -> scaredy_alloc<void> {
       return replace_with_range<allocator_dyn>(
          allocator, first, last, $fwd(range)
       );
@@ -992,7 +998,8 @@ class
    constexpr auto
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& noexcept(!__has_feature(cxx_exceptions)) -> maybe<basic_str_vec> {
+   ) const& noexcept(!__has_feature(cxx_exceptions))
+      -> scaredy_alloc<basic_str_vec> {
       basic_str_vec new_string;
       new_string.m_core = $prop(m_core.clone(allocator));
       return new_string;
@@ -1001,7 +1008,7 @@ class
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    clone(allocator_dyn allocator [[clang::lifetimebound]]) const& noexcept
-      -> maybe<basic_str_vec> {
+      -> scaredy_alloc<basic_str_vec> {
       return clone<allocator_dyn>(allocator);
    }
 
@@ -1082,7 +1089,7 @@ constexpr auto
 append_str_vec_parts(
    basic_str_vec<CharT, flags>& string, allocator_ref<Allocator> allocator,
    First const& first, Rest const&... rest
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
    basic_str_span<CharT const> const view = basic_str_span(first);
    $prop(string.append(allocator, view));
    if constexpr (sizeof...(Rest) == 0u) {
@@ -1101,7 +1108,7 @@ make_basic_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    Strings const&... strings
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<CharT, flags>> {
+   -> scaredy_alloc<basic_str_vec<CharT, flags>> {
    basic_str_vec<CharT, flags> new_string;
    idx content_size = 0u;
    ((content_size +=
@@ -1132,7 +1139,8 @@ constexpr auto
 make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], str_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<char, container_flags::inline_storage(22u) | flags> new_string;
    $prop(new_string.reserve(
       allocator, max(string.size(), new_string.flags.vec.initial_growth_count)
@@ -1147,7 +1155,8 @@ constexpr auto
 make_str_vec(
    allocator_dyn allocator [[clang::lifetimebound]], str_view string
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    return make_str_vec<allocator_dyn, flags>(allocator, string);
 }
 
@@ -1158,7 +1167,7 @@ constexpr auto
 make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], str_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1179,7 +1188,7 @@ constexpr auto
 make_zstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], str_view string
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1193,7 +1202,7 @@ constexpr auto
 make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>
       new_string;
@@ -1210,7 +1219,7 @@ constexpr auto
 make_wstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    return make_wstr_vec<allocator_dyn, flags>(allocator, string);
 }
@@ -1222,7 +1231,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1243,7 +1252,7 @@ constexpr auto
 make_wzstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1259,7 +1268,8 @@ make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    return detail::make_basic_str_vec<
       char, container_flags::inline_storage(22u) | flags, Allocator>(
       allocator, first, second, strings...
@@ -1275,7 +1285,8 @@ make_str_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    return detail::make_basic_str_vec<
       char, container_flags::inline_storage(22u) | flags, allocator_dyn>(
       allocator, first, second, strings...
@@ -1291,7 +1302,7 @@ make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1310,7 +1321,7 @@ make_zstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1329,7 +1340,7 @@ make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    return detail::make_basic_str_vec<
       wchar_t, container_flags::inline_storage(22u) | flags, Allocator>(
@@ -1346,7 +1357,7 @@ make_wstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    return detail::make_basic_str_vec<
       wchar_t, container_flags::inline_storage(22u) | flags, allocator_dyn>(
@@ -1363,7 +1374,7 @@ make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    First const& first, Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1382,7 +1393,7 @@ make_wzstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]], First const& first,
    Second const& second, Strings const&... strings
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1400,7 +1411,8 @@ make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<char> values
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<char, container_flags::inline_storage(22u) | flags> new_string;
    $prop(new_string.reserve(
       allocator, max(values.size(), new_string.flags.vec.initial_growth_count)
@@ -1416,7 +1428,8 @@ make_str_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<char> values
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    return make_str_vec<allocator_dyn, flags>(allocator, values);
 }
 
@@ -1428,7 +1441,7 @@ make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<char> values
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1450,7 +1463,7 @@ make_zstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<char> values
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1465,7 +1478,7 @@ make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>
       new_string;
@@ -1483,7 +1496,7 @@ make_wstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    return make_wstr_vec<allocator_dyn, flags>(allocator, values);
 }
@@ -1496,7 +1509,7 @@ make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1518,7 +1531,7 @@ make_wzstr_vec(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1532,7 +1545,8 @@ constexpr auto
 make_str_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<char, container_flags::inline_storage(22u) | flags> new_string;
    $prop(new_string.reserve(
       allocator, max(capacity, new_string.flags.vec.initial_growth_count)
@@ -1546,7 +1560,8 @@ constexpr auto
 make_str_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    return make_str_vec_reserved<allocator_dyn, flags>(allocator, capacity);
 }
 
@@ -1557,7 +1572,7 @@ constexpr auto
 make_zstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1578,7 +1593,7 @@ constexpr auto
 make_zstr_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1592,7 +1607,7 @@ constexpr auto
 make_wstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>
       new_string;
@@ -1608,7 +1623,7 @@ constexpr auto
 make_wstr_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    return make_wstr_vec_reserved<allocator_dyn, flags>(allocator, capacity);
 }
@@ -1620,7 +1635,7 @@ constexpr auto
 make_wzstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1641,7 +1656,7 @@ constexpr auto
 make_wzstr_vec_reserved(
    allocator_dyn allocator [[clang::lifetimebound]], idx capacity
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1656,7 +1671,8 @@ make_str_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    char value
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<char, container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_str_vec_reserved<Allocator, flags>(allocator, count)));
@@ -1672,7 +1688,8 @@ constexpr auto
 make_str_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, char value
 ) noexcept
-   -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    return make_str_vec_filled<allocator_dyn, flags>(allocator, count, value);
 }
 
@@ -1684,7 +1701,7 @@ make_zstr_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    char value
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1703,7 +1720,7 @@ constexpr auto
 make_zstr_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, char value
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1718,7 +1735,7 @@ make_wstr_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    wchar_t value
 ) noexcept(!__has_feature(cxx_exceptions))
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>
       new_string =
@@ -1735,7 +1752,7 @@ constexpr auto
 make_wstr_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, wchar_t value
 ) noexcept
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    return make_wstr_vec_filled<allocator_dyn, flags>(allocator, count, value);
 }
@@ -1748,7 +1765,7 @@ make_wzstr_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    wchar_t value
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1767,7 +1784,7 @@ constexpr auto
 make_wzstr_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, wchar_t value
 ) noexcept
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -1783,7 +1800,9 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+)
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    basic_str_vec<char, container_flags::inline_storage(22u) | flags>
@@ -1802,7 +1821,9 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+)
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    return make_str_vec_filled_random<allocator_dyn, flags>(
@@ -1818,7 +1839,9 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+)
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1840,7 +1863,9 @@ constexpr auto
 make_str_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
+)
+   -> scaredy_alloc<
+      basic_str_vec<char, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
       is_assignable<
@@ -1860,7 +1885,7 @@ make_zstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1885,7 +1910,7 @@ make_zstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1905,7 +1930,7 @@ make_zstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1933,7 +1958,7 @@ make_zstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       char, str_flags::null_terminated
                | container_flags::inline_storage(22u)
                | flags>> {
@@ -1956,7 +1981,7 @@ make_wstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 )
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
@@ -1977,7 +2002,7 @@ make_wstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 )
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
@@ -1995,7 +2020,7 @@ make_wstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 )
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
@@ -2019,7 +2044,7 @@ make_wstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 )
-   -> maybe<
+   -> scaredy_alloc<
       basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>> {
    static_assert(!flags.vec.is_fixed_size);
    static_assert(
@@ -2040,7 +2065,7 @@ make_wzstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -2065,7 +2090,7 @@ make_wzstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -2085,7 +2110,7 @@ make_wzstr_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {
@@ -2113,7 +2138,7 @@ make_wzstr_vec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 )
-   -> maybe<basic_str_vec<
+   -> scaredy_alloc<basic_str_vec<
       wchar_t, str_flags::null_terminated
                   | container_flags::inline_storage(22u)
                   | flags>> {

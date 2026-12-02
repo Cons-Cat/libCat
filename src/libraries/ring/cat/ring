@@ -47,7 +47,7 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
    // context.
    auto
    copy_to_new_storage(is_allocator auto& allocator, iword new_capacity)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       // TODO: `.resalloc_multi()`.
       T* _Nonnull p_new =
          $prop(allocator.template alloc_multi<T>(new_capacity));
@@ -78,7 +78,7 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
    reserved(
       [[maybe_unused]] is_allocator auto& allocator [[clang::lifetimebound]],
       [[maybe_unused]] iword capacity
-   ) -> maybe<ring<T>> {
+   ) -> scaredy_alloc<ring<T>> {
    }
 
    template <typename U>
@@ -88,13 +88,13 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
    filled(
       [[maybe_unused]] is_allocator auto& allocator [[clang::lifetimebound]],
       [[maybe_unused]] iword capacity, [[maybe_unused]] T value
-   ) -> maybe<ring<T>> {
+   ) -> scaredy_alloc<ring<T>> {
    }
 
    [[nodiscard]]
    auto
    reserve(is_allocator auto& allocator, iword new_capacity) noexcept(false)
-      -> maybe<void> {
+      -> scaredy_alloc<void> {
       // The capacity of a `ring` must be a power of two.
       cat::assert(has_single_bit(new_capacity));
 
@@ -129,7 +129,7 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
 
    [[nodiscard]]
    auto
-   resize(is_allocator auto& allocator, iword new_size) -> maybe<void> {
+   resize(is_allocator auto& allocator, iword new_size) -> scaredy_alloc<void> {
       if (new_size > this->current_capacity) {
          $prop(this->reserve(allocator, new_size));
 
@@ -151,7 +151,7 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
    [[nodiscard]]
    auto
    clone([[maybe_unused]] is_allocator auto& allocator [[clang::lifetimebound]])
-      -> maybe<ring<T>> {
+      -> scaredy_alloc<ring<T>> {
    }
 
    // Returns `nullptr` when this `ring` is default-constructed or moved-from.

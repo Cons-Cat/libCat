@@ -39,7 +39,7 @@ is_plausible_instruction(void* p_instruction) -> bool {
 auto
 stacktrace::current(
    allocator_dyn allocator [[clang::lifetimebound]], idx skip, idx max_depth
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<stacktrace> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<stacktrace> {
    stacktrace trace(allocator);
    if (max_depth == 0u) {
       return move(trace);

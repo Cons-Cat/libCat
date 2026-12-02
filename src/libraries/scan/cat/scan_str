@@ -187,7 +187,7 @@ struct scanner<raii::basic_str_vec<char, flags, Allocator>> {
       str_view input
    ) const -> maybe<raii::basic_str_vec<char, flags, Allocator>> {
       raii::basic_str_vec<char, flags, Allocator> result(allocator);
-      $prop(result.reserve(input.size()));
+      $prop_as(result.reserve(input.size()), nullopt);
       $prop(detail::scan_quotable_string(input, [&](char character) {
          return result.push_back(character);
       }));

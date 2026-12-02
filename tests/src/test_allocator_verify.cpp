@@ -41,7 +41,7 @@ valid_musl_allocation() -> int4* {
 }
 
 auto
-valid_null_allocation() -> cat::maybe_ptr<int4> {
+valid_null_allocation() -> cat::scaredy_alloc<int4*> {
    auto null = cat::make_allocator_null();
    return null.alloc<int4>(1);
 }
@@ -61,6 +61,18 @@ auto
 valid_ref_borrow(cat::allocator_linear& linear [[clang::lifetimebound]])
    -> cat::allocator_ref<cat::allocator_linear> {
    return cat::allocator_ref<cat::allocator_linear>(linear);
+}
+
+auto
+valid_page_sized_allocation() -> int4* {
+   cat::allocator_page page = cat::make_allocator_page();
+   return page.salloc<int4>(1).verify().get_ptr();
+}
+
+auto
+valid_page_multi_allocation() -> cat::span<int4> {
+   cat::allocator_page page = cat::make_allocator_page();
+   return page.salloc_multi<int4>(2u).verify().elements();
 }
 
 // Negative cases: an arena allocator outlives its arena.
@@ -112,4 +124,80 @@ dangling_named(cat::span<cat::byte> arena) {
    cat::allocator_linear linear = cat::make_allocator_linear(arena);
    // expected-warning@+1 2 {{local variable 'linear'}}
    return cat::allocator_named<cat::allocator_linear>(linear, "named");
+}
+
+// Negative cases: `scaredy_alloc`.
+
+auto
+dangling_sized_allocation() -> cat::sized_allocation<int4*> {
+   int4 local = 1;
+   // expected-warning@+1 {{local variable 'local' is returned}}
+   cat::sized_allocation<int4*> allocation{&local, sizeof(int4)};
+   return allocation;
+}
+
+auto
+dangling_multi_allocation() -> cat::multi_allocation<int4> {
+   cat::array<int4, 2u> local;
+   // expected-warning@+1 {{local variable 'local' is returned}}
+   cat::multi_allocation<int4> allocation{local, sizeof(local)};
+   return allocation;
+}
+
+auto
+dangling_scaredy_alloc_direct() -> cat::scaredy_alloc<int4*> {
+   int4 local = 1;
+   // expected-warning@+1 {{local variable 'local' is returned}}
+   cat::scaredy_alloc<int4*> allocation = &local;
+   return allocation;
+}
+
+auto
+dangling_scaredy_alloc_value() -> int4* {
+   int4 local = 1;
+   // expected-warning@+1 {{local variable 'local' is returned}}
+   cat::scaredy_alloc<int4*> allocation = &local;
+   return allocation.value();
+}
+
+auto
+dangling_scaredy_alloc_verify() -> int4* {
+   int4 local = 1;
+   // expected-warning@+1 {{local variable 'local' is returned}}
+   cat::scaredy_alloc<int4*> allocation = &local;
+   return allocation.verify();
+}
+
+auto
+dangling_scaredy_alloc_get_ptr() -> int4* {
+   int4 local = 1;
+   // expected-warning@+1 2 {{local variable 'local'}}
+   return cat::scaredy_alloc<int4*>(&local).get_ptr();
+}
+
+auto
+dangling_scaredy_alloc_assert() -> int4* {
+   int4 local = 1;
+   // expected-warning@+1 {{local variable 'local' is returned}}
+   cat::scaredy_alloc<int4*> allocation = &local;
+   return allocation.assert();
+}
+
+auto
+dangling_scaredy_alloc_temporary_verify() -> int4* {
+   int4 local = 1;
+   // expected-warning@+1 2 {{local variable 'local'}}
+   return cat::scaredy_alloc<int4*>(&local).verify();
+}
+
+void
+use_after_scope_scaredy_alloc() {
+   int4* p_escaped = nullptr;
+   {
+      int4 local = 1;
+      // expected-warning@+1 {{local variable 'local' does not live long}}
+      cat::scaredy_alloc<int4*> allocation = &local;
+      p_escaped = allocation.get_ptr();
+   }
+   *p_escaped = 2;
 }

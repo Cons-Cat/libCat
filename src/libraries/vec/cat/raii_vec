@@ -94,7 +94,8 @@ using vec_big_fixed = basic_vec<
 }  // namespace cat::raii
 
 namespace cat::detail {
-// `maybe<raii::vec>` reuses the core's niche, with an unused `allocator_null`.
+// `scaredy_alloc<raii::vec>` reuses the core's niche, with an unused
+// `allocator_null`.
 template <typename T, vec_flags flags>
 constexpr auto
 raii_vec_has_value(
@@ -263,7 +264,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // Try to allocate storage for at least `minimum_capacity` number of `T`s.
    [[nodiscard]]
    constexpr auto
-   reserve(idx minimum_capacity) -> maybe<void>
+   reserve(idx minimum_capacity) -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return m_core.reserve(m_allocator, minimum_capacity);
@@ -272,7 +273,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // Try to change the size of this `vec`.
    [[nodiscard]]
    constexpr auto
-   resize(idx size) -> maybe<void>
+   resize(idx size) -> scaredy_alloc<void>
       requires(is_default_constructible<T> && !flags.is_fixed_size)
    {
       return m_core.resize(m_allocator, size);
@@ -282,7 +283,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // elements from `value`.
    [[nodiscard]]
    constexpr auto
-   resize(idx size, T const& value) -> maybe<void>
+   resize(idx size, T const& value) -> scaredy_alloc<void>
       requires(is_copy_constructible<T> && !flags.is_fixed_size)
    {
       return m_core.resize(m_allocator, size, value);
@@ -291,13 +292,13 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // De-allocate excess storage.
    [[nodiscard]]
    constexpr auto
-   shrink_to_fit() -> maybe<void> {
+   shrink_to_fit() -> scaredy_alloc<void> {
       return m_core.shrink_to_fit(m_allocator);
    }
 
    [[nodiscard]]
    constexpr auto
-   push_back(T const& value) -> maybe<void>
+   push_back(T const& value) -> scaredy_alloc<void>
       requires(is_copy_constructible<T> && !flags.is_fixed_size)
    {
       return m_core.push_back(m_allocator, value);
@@ -305,7 +306,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
 
    [[nodiscard]]
    constexpr auto
-   push_back(T&& value) -> maybe<void>
+   push_back(T&& value) -> scaredy_alloc<void>
       requires(is_move_constructible<T> && !flags.is_fixed_size)
    {
       return m_core.push_back(m_allocator, move(value));
@@ -313,7 +314,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
 
    template <typename First, typename Second, typename... Remaining>
    constexpr auto
-   push_back(First&&, Second&&, Remaining&&...) -> maybe<void> =
+   push_back(First&&, Second&&, Remaining&&...) -> scaredy_alloc<void> =
       delete ("`push_back()` is not variadic! Consider either `emplace_back()` "
               "to construct an element or `append_range()` to "
               "append a range.");
@@ -322,7 +323,8 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
       requires(is_constructible<T, Args...> && !flags.is_fixed_size)
    [[nodiscard]]
    constexpr auto
-   emplace_back(Args&&... arguments) [[clang::lifetimebound]] -> maybe<T&> {
+   emplace_back(Args&&... arguments) [[clang::lifetimebound]]
+   -> scaredy_alloc<T&> {
       return m_core.emplace_back(m_allocator, $fwd(arguments)...);
    }
 
@@ -368,7 +370,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    template <is_iterable Range>
    [[nodiscard]]
    constexpr auto
-   append_range(Range&& range) -> maybe<void>
+   append_range(Range&& range) -> scaredy_alloc<void>
       requires(!flags.is_fixed_size)
    {
       return m_core.append_range(m_allocator, $fwd(range));
@@ -378,7 +380,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    template <is_iterable Range>
    [[nodiscard]]
    constexpr auto
-   insert_range(idx position, Range&& range) -> maybe<void>
+   insert_range(idx position, Range&& range) -> scaredy_alloc<void>
       requires(is_assignable<T&, T&&> && !flags.is_fixed_size)
    {
       return m_core.insert_range(m_allocator, position, $fwd(range));
@@ -388,7 +390,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    template <is_iterable Range>
    [[nodiscard]]
    constexpr auto
-   replace_with_range(idx first, idx last, Range&& range) -> maybe<void>
+   replace_with_range(idx first, idx last, Range&& range) -> scaredy_alloc<void>
       requires(is_assignable<T&, T&&> && !flags.is_fixed_size)
    {
       return m_core.replace_with_range(m_allocator, first, last, $fwd(range));
@@ -405,7 +407,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // Deep-copy the contents of this `vec`.
    [[nodiscard]]
    constexpr auto
-   clone() const& -> maybe<basic_vec> {
+   clone() const& -> scaredy_alloc<basic_vec> {
       return clone(m_allocator);
    }
 
@@ -415,7 +417,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    constexpr auto
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_vec<T, NewAllocator, flags>> {
+   ) const& -> scaredy_alloc<basic_vec<T, NewAllocator, flags>> {
       basic_vec<T, NewAllocator, flags> new_vector(allocator);
       if constexpr (flags.is_fixed_size) {
          $prop(
@@ -436,7 +438,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    constexpr auto
    clone(
       allocator_dyn allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_vec<T, allocator_dyn, flags>> {
+   ) const& -> scaredy_alloc<basic_vec<T, allocator_dyn, flags>> {
       basic_vec<T, allocator_dyn, flags> new_vector(allocator);
       if constexpr (flags.is_fixed_size) {
          $prop(
@@ -481,18 +483,18 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    template <typename U, is_allocator OtherAllocator, vec_flags other_flags>
    friend constexpr auto
       make_vec(allocator_ref<OtherAllocator>, initializer_list<U>)
-         -> maybe<raii::vec<U, OtherAllocator, other_flags>>;
+         -> scaredy_alloc<raii::vec<U, OtherAllocator, other_flags>>;
 
    template <typename U, is_allocator OtherAllocator, vec_flags other_flags>
    friend constexpr auto make_vec_reserved(allocator_ref<OtherAllocator>, idx)
-      -> maybe<raii::vec<U, OtherAllocator, other_flags>>;
+      -> scaredy_alloc<raii::vec<U, OtherAllocator, other_flags>>;
 
    template <
       typename U, is_allocator OtherAllocator, vec_flags other_flags,
       is_random_generator Generator>
    friend constexpr auto
    make_vec_filled_random(allocator_ref<OtherAllocator>, idx, Generator&&)
-      -> maybe<raii::vec<U, OtherAllocator, other_flags>>;
+      -> scaredy_alloc<raii::vec<U, OtherAllocator, other_flags>>;
 
    template <
       typename U, is_allocator OtherAllocator, vec_flags other_flags,
@@ -500,12 +502,12 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    friend constexpr auto
    make_vec_filled_random(
       allocator_ref<OtherAllocator>, idx, Generator&&, Distribution&&
-   ) -> maybe<raii::vec<U, OtherAllocator, other_flags>>;
+   ) -> scaredy_alloc<raii::vec<U, OtherAllocator, other_flags>>;
 
    // Allocate and default-construct `fixed_size` elements.
    [[nodiscard]]
    constexpr auto
-   initialize_fixed(idx fixed_size) -> maybe<void>
+   initialize_fixed(idx fixed_size) -> scaredy_alloc<void>
       requires(flags.is_fixed_size && is_default_constructible<T>)
    {
       return m_core.initialize_fixed(m_allocator, fixed_size);
@@ -519,14 +521,14 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
 template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto
    make_vec(allocator_ref<Allocator> allocator [[clang::lifetimebound]])
-      -> maybe<raii::vec<T, Allocator, flags>> {
+      -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
    return raii::vec<T, Allocator, flags>(allocator);
 }
 
 template <typename T, vec_flags flags = {}>
 [[nodiscard, gnu::always_inline, gnu::nodebug]] constexpr auto
    make_vec(allocator_dyn allocator [[clang::lifetimebound]])
-      -> maybe<raii::vec<T, allocator_dyn, flags>> {
+      -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
    return raii::vec<T, allocator_dyn, flags>(allocator);
 }
 
@@ -534,7 +536,7 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<T> values
-) -> maybe<raii::vec<T, Allocator, flags>> {
+) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
    raii::vec<T, Allocator, flags> new_vector(allocator);
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(values.size()));
@@ -556,14 +558,14 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 template <typename T, vec_flags flags = {}>
 [[nodiscard, gnu::always_inline, gnu::nodebug]] constexpr auto make_vec(
    allocator_dyn allocator [[clang::lifetimebound]], initializer_list<T> values
-) -> maybe<raii::vec<T, allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
    return raii::make_vec<T, allocator_dyn, flags>(allocator, values);
 }
 
 template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
-) -> maybe<raii::vec<T, Allocator, flags>> {
+) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
    raii::vec<T, Allocator, flags> new_vector(allocator);
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(capacity));
@@ -577,7 +579,7 @@ template <typename T, vec_flags flags = {}>
 [[nodiscard, gnu::always_inline, gnu::nodebug]] constexpr auto
    make_vec_reserved(
       allocator_dyn allocator [[clang::lifetimebound]], idx capacity
-   ) -> maybe<raii::vec<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
    return raii::make_vec_reserved<T, allocator_dyn, flags>(allocator, capacity);
 }
 
@@ -585,7 +587,7 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<raii::vec<T, Allocator, flags>> {
+) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
    raii::vec<T, Allocator, flags> new_vector =
       $prop((raii::make_vec_reserved<T, Allocator, flags>(allocator, count)));
    // TODO: Call a vectorized fill memory function.
@@ -603,7 +605,7 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 template <typename T, vec_flags flags = {}>
 [[nodiscard, gnu::always_inline, gnu::nodebug]] constexpr auto make_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, T const& value
-) -> maybe<raii::vec<T, allocator_dyn, flags>> {
+) -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
    raii::vec<T, allocator_dyn, flags> new_vector =
       $prop((raii::make_vec_reserved<T, flags>(allocator, count)));
    // TODO: Call a vectorized fill memory function.
@@ -623,7 +625,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_small_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<vec_small<T, Allocator, inline_count, flags>> {
+) -> scaredy_alloc<vec_small<T, Allocator, inline_count, flags>> {
    return raii::make_vec_filled<
       T, Allocator, container_flags::inline_storage(inline_count) | flags>(
       allocator, count, value
@@ -635,7 +637,7 @@ template <typename T, idx inline_count, vec_flags flags = {}>
    make_vec_small_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       T const& value
-   ) -> maybe<vec_small<T, allocator_dyn, inline_count, flags>> {
+   ) -> scaredy_alloc<vec_small<T, allocator_dyn, inline_count, flags>> {
    return raii::make_vec_small_filled<T, inline_count, allocator_dyn, flags>(
       allocator, count, value
    );
@@ -645,7 +647,7 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_big_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<vec_big<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_big<T, Allocator, flags>> {
    return raii::make_vec_filled<
       T, Allocator, vec_flags::initial_growth(4u) | flags>(
       allocator, count, value
@@ -657,7 +659,7 @@ template <typename T, vec_flags flags = {}>
    make_vec_big_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       T const& value
-   ) -> maybe<vec_big<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_big<T, allocator_dyn, flags>> {
    return raii::make_vec_big_filled<T, allocator_dyn, flags>(
       allocator, count, value
    );
@@ -667,7 +669,7 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_fixed_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<vec_fixed<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_fixed<T, Allocator, flags>> {
    return raii::make_vec_filled<T, Allocator, vec_flags::fixed_size | flags>(
       allocator, count, value
    );
@@ -678,7 +680,7 @@ template <typename T, vec_flags flags = {}>
    make_vec_fixed_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       T const& value
-   ) -> maybe<vec_fixed<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_fixed<T, allocator_dyn, flags>> {
    return raii::make_vec_fixed_filled<T, allocator_dyn, flags>(
       allocator, count, value
    );
@@ -689,7 +691,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_small_fixed_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<vec_small_fixed<T, Allocator, inline_count, flags>> {
+) -> scaredy_alloc<vec_small_fixed<T, Allocator, inline_count, flags>> {
    return raii::make_vec_small_filled<
       T, inline_count, Allocator, vec_flags::fixed_size | flags>(
       allocator, count, value
@@ -701,7 +703,7 @@ template <typename T, idx inline_count, vec_flags flags = {}>
    make_vec_small_fixed_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       T const& value
-   ) -> maybe<vec_small_fixed<T, allocator_dyn, inline_count, flags>> {
+   ) -> scaredy_alloc<vec_small_fixed<T, allocator_dyn, inline_count, flags>> {
    return raii::make_vec_small_fixed_filled<
       T, inline_count, allocator_dyn, flags>(allocator, count, value);
 }
@@ -710,7 +712,7 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_big_fixed_filled(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
-) -> maybe<vec_big_fixed<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_big_fixed<T, Allocator, flags>> {
    return raii::make_vec_big_filled<
       T, Allocator, vec_flags::fixed_size | flags>(allocator, count, value);
 }
@@ -720,7 +722,7 @@ template <typename T, vec_flags flags = {}>
    make_vec_big_fixed_filled(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       T const& value
-   ) -> maybe<vec_big_fixed<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_big_fixed<T, allocator_dyn, flags>> {
    return raii::make_vec_big_fixed_filled<T, allocator_dyn, flags>(
       allocator, count, value
    );
@@ -732,7 +734,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<raii::vec<T, Allocator, flags>> {
+) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    raii::vec<T, Allocator, flags> new_vector(allocator);
@@ -751,7 +753,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<raii::vec<T, Allocator, flags>> {
+) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -772,7 +774,7 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
    make_vec_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<raii::vec<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_filled_random<T, allocator_dyn, flags>(
@@ -787,7 +789,7 @@ template <
    make_vec_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<raii::vec<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -804,7 +806,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_small_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<vec_small<T, Allocator, inline_count, flags>> {
+) -> scaredy_alloc<vec_small<T, Allocator, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_filled_random<
@@ -819,7 +821,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_small_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<vec_small<T, Allocator, inline_count, flags>> {
+) -> scaredy_alloc<vec_small<T, Allocator, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -839,7 +841,7 @@ template <
    make_vec_small_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<vec_small<T, allocator_dyn, inline_count, flags>> {
+   ) -> scaredy_alloc<vec_small<T, allocator_dyn, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_small_filled_random<
@@ -853,7 +855,7 @@ template <
    make_vec_small_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<vec_small<T, allocator_dyn, inline_count, flags>> {
+   ) -> scaredy_alloc<vec_small<T, allocator_dyn, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -871,7 +873,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_big_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<vec_big<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_big<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_filled_random<
@@ -886,7 +888,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_big_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<vec_big<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_big<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -902,7 +904,7 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
    make_vec_big_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<vec_big<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_big<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_big_filled_random<T, allocator_dyn, flags>(
@@ -917,7 +919,7 @@ template <
    make_vec_big_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<vec_big<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_big<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -934,7 +936,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<vec_fixed<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_fixed<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_filled_random<
@@ -949,7 +951,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<vec_fixed<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_fixed<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -965,7 +967,7 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
    make_vec_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<vec_fixed<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_fixed<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_fixed_filled_random<T, allocator_dyn, flags>(
@@ -980,7 +982,7 @@ template <
    make_vec_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<vec_fixed<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_fixed<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -997,7 +999,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_small_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<vec_small_fixed<T, Allocator, inline_count, flags>> {
+) -> scaredy_alloc<vec_small_fixed<T, Allocator, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_small_filled_random<
@@ -1012,7 +1014,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_small_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<vec_small_fixed<T, Allocator, inline_count, flags>> {
+) -> scaredy_alloc<vec_small_fixed<T, Allocator, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -1031,7 +1033,7 @@ template <
    make_vec_small_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<vec_small_fixed<T, allocator_dyn, inline_count, flags>> {
+   ) -> scaredy_alloc<vec_small_fixed<T, allocator_dyn, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_small_fixed_filled_random<
@@ -1045,7 +1047,7 @@ template <
    make_vec_small_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<vec_small_fixed<T, allocator_dyn, inline_count, flags>> {
+   ) -> scaredy_alloc<vec_small_fixed<T, allocator_dyn, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -1063,7 +1065,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_big_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
-) -> maybe<vec_big_fixed<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_big_fixed<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_big_filled_random<
@@ -1078,7 +1080,7 @@ template <
 [[nodiscard]] constexpr auto make_vec_big_fixed_filled_random(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
-) -> maybe<vec_big_fixed<T, Allocator, flags>> {
+) -> scaredy_alloc<vec_big_fixed<T, Allocator, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<
@@ -1094,7 +1096,7 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
    make_vec_big_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator
-   ) -> maybe<vec_big_fixed<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_big_fixed<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    return raii::make_vec_big_fixed_filled_random<T, allocator_dyn, flags>(
@@ -1109,7 +1111,7 @@ template <
    make_vec_big_fixed_filled_random(
       allocator_dyn allocator [[clang::lifetimebound]], idx count,
       Generator&& generator, Distribution&& distribution
-   ) -> maybe<vec_big_fixed<T, allocator_dyn, flags>> {
+   ) -> scaredy_alloc<vec_big_fixed<T, allocator_dyn, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
       is_assignable<

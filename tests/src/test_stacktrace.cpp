@@ -103,7 +103,7 @@ auto
 // NOLINTNEXTLINE
 deep_maybe_trace(
    cat::allocator_dyn allocator [[clang::lifetimebound]], idx remaining
-) -> cat::maybe<cat::stacktrace> {
+) -> cat::scaredy_alloc<cat::stacktrace> {
    if (remaining == 0u) {
       return cat::stacktrace::current(allocator);
    }

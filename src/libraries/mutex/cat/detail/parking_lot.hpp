@@ -203,7 +203,7 @@ template <is_allocator Allocator>
 auto
 allocate_hash_table(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx thread_count
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<hash_table*> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<hash_table*> {
    assert(thread_count > 0);
 
    idx const size = bit_ceil(thread_count * load_factor);
@@ -280,7 +280,7 @@ template <is_allocator Allocator>
 auto
 alloc_mutex_runtime(
    allocator_ref<Allocator> allocator, idx thread_count
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
+) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<void> {
    if (detail::mutex_parking_lot::p_hash_table.order_acquire() != nullptr) {
       return monostate;
    }
@@ -313,7 +313,7 @@ alloc_mutex_runtime(
 inline auto
 alloc_mutex_runtime(allocator_dyn allocator, idx thread_count) noexcept(
    !__has_feature(cxx_exceptions)
-) -> maybe<void> {
+) -> scaredy_alloc<void> {
    return alloc_mutex_runtime<allocator_dyn>(allocator, thread_count);
 }
 

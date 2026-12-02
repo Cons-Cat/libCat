@@ -51,6 +51,16 @@ $test(str_vec_maybe_niche) {
       == sizeof(cat::raii::wzstr_vec<>)
    );
 
+   static_assert(
+      sizeof(cat::scaredy_alloc<cat::str_vec>) == sizeof(cat::str_vec)
+   );
+   static_assert(
+      sizeof(cat::scaredy_alloc<cat::raii::str_vec<>>)
+      == sizeof(cat::raii::str_vec<>)
+   );
+   cat::scaredy_alloc<cat::str_vec> failed = cat::allocator_errors::bad_alloc;
+   cat::verify(failed.is_empty());
+
    cat::maybe<cat::str_vec> manual_empty;
    cat::maybe<cat::wstr_vec> manual_wide_empty;
    cat::maybe<cat::raii::str_vec<>> raii_empty;

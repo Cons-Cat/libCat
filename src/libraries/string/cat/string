@@ -2,6 +2,7 @@
 // vim: set ft=cpp:
 #pragma once
 
+#include "detail/print.hpp"
 #include "detail/str_literal.hpp"
 #include "detail/str_span.hpp"
 
@@ -73,24 +74,6 @@ bcmp(
 ) noexcept -> int;
 
 namespace cat {
-
-auto
-print(str_view string) -> maybe<idx>;
-
-auto
-println(str_view string) -> maybe<idx>;
-
-auto
-println() -> maybe<idx>;
-
-auto
-eprint(str_view string) -> maybe<idx>;
-
-auto
-eprintln(str_view string) -> maybe<idx>;
-
-auto
-eprintln() -> maybe<idx>;
 
 // TODO: Investigate zero-overhead `println` of literals again.
 

@@ -16,6 +16,11 @@ verify_bitvec_niche() {
    static_assert(sizeof(cat::maybe<Vector>) == sizeof(Vector));
    cat::maybe<Vector> empty;
    cat::verify(empty.is_empty());
+
+   static_assert(sizeof(cat::scaredy_alloc<Vector>) == sizeof(Vector));
+   cat::scaredy_alloc<Vector> failed = cat::allocator_errors::bad_alloc;
+   cat::verify(failed.is_empty());
+   cat::verify(failed.error() == cat::allocator_errors::bad_alloc);
 }
 
 template <typename Vector>

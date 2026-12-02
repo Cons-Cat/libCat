@@ -254,6 +254,19 @@ verify_vec_niche() {
    // Moving the niche reads its size and capacity.
    cat::maybe<Vector> moved = cat::move(empty);
    cat::verify(moved.is_empty());
+
+   // A `scaredy_alloc` stores its error in the same niche.
+   static_assert(sizeof(cat::scaredy_alloc<Vector>) == sizeof(Vector));
+   cat::scaredy_alloc<Vector> failed = cat::allocator_errors::bad_alloc;
+   cat::verify(failed.is_empty());
+   cat::verify(failed.error() == cat::allocator_errors::bad_alloc);
+   cat::scaredy_alloc<Vector> moved_failure = cat::move(failed);
+   cat::verify(moved_failure.is_empty());
+
+   if constexpr (cat::is_default_constructible<Vector>) {
+      cat::scaredy_alloc<Vector> engaged = Vector();
+      cat::verify(engaged.has_value());
+   }
 }
 
 template <typename Vector>
@@ -2878,7 +2891,8 @@ $test(vec_allocation_failure_sweeps) {
    sweep_allocation_failures(
       allocator,
       [&] {
-         cat::maybe<cat::vec_big<counted>> copy = source.clone(allocator);
+         cat::scaredy_alloc<cat::vec_big<counted>> copy =
+            source.clone(allocator);
          if (!copy.has_value()) {
             return false;
          }

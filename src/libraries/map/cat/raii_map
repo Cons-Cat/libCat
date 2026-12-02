@@ -94,13 +94,13 @@ raii_map_base {
 
    [[nodiscard]]
    constexpr auto
-   rehash(idx slots) -> maybe<void> {
+   rehash(idx slots) -> scaredy_alloc<void> {
       return m_core.rehash(m_allocator, slots);
    }
 
    [[nodiscard]]
    constexpr auto
-   reserve(idx count) -> maybe<void> {
+   reserve(idx count) -> scaredy_alloc<void> {
       return m_core.reserve(m_allocator, count);
    }
 
@@ -263,7 +263,7 @@ class
       requires(is_constructible<T, Value> && is_assignable<T&, Value>)
    [[nodiscard]]
    constexpr auto
-   update(Key const& key, Value&& value) -> maybe<void> {
+   update(Key const& key, Value&& value) -> scaredy_alloc<void> {
       return this->m_core.update(this->m_allocator, key, $fwd(value));
    }
 
@@ -271,14 +271,14 @@ class
       requires(is_constructible<T, Value> && is_assignable<T&, Value>)
    [[nodiscard]]
    constexpr auto
-   update(Key&& key, Value&& value) -> maybe<void> {
+   update(Key&& key, Value&& value) -> scaredy_alloc<void> {
       return this->m_core.update(this->m_allocator, move(key), $fwd(value));
    }
 
    // Deep-copy this `map` with its bound allocator.
    [[nodiscard]]
    constexpr auto
-   clone() const& -> maybe<basic_map>
+   clone() const& -> scaredy_alloc<basic_map>
       requires(is_copy_constructible<Key> && is_copy_constructible<T>)
    {
       return clone<Allocator>(this->m_allocator);
@@ -288,9 +288,8 @@ class
    template <is_allocator NewAllocator>
    [[nodiscard]]
    constexpr auto
-   clone(
-      allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
-   ) const& -> maybe<basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags>>
+   clone(allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]) const& -> scaredy_alloc<
+      basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags>>
       requires(is_copy_constructible<Key> && is_copy_constructible<T>)
    {
       basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags> copy(
@@ -302,7 +301,7 @@ class
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   clone(allocator_dyn allocator [[clang::lifetimebound]]) const& -> maybe<
+   clone(allocator_dyn allocator [[clang::lifetimebound]]) const& -> scaredy_alloc<
       basic_map<Key, T, Hash, KeyEqual, Container, allocator_dyn, flags>>
       requires(is_copy_constructible<Key> && is_copy_constructible<T>)
    {
@@ -334,7 +333,7 @@ template <typename Key, typename T, is_allocator Allocator>
 [[nodiscard]]
 constexpr auto
 make_map(allocator_ref<Allocator> allocator [[clang::lifetimebound]])
-   -> maybe<detail::raii_default_map<Key, T, Allocator>> {
+   -> scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> {
    return detail::raii_default_map<Key, T, Allocator>(allocator);
 }
 
@@ -342,7 +341,7 @@ template <typename Key, typename T>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_map(allocator_dyn allocator [[clang::lifetimebound]])
-   -> maybe<detail::raii_default_map<Key, T, allocator_dyn>> {
+   -> scaredy_alloc<detail::raii_default_map<Key, T, allocator_dyn>> {
    return raii::make_map<Key, T, allocator_dyn>(allocator);
 }
 
@@ -354,7 +353,7 @@ constexpr auto
 make_map(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<tuple<Key, T>> entries
-) -> maybe<detail::raii_default_map<Key, T, Allocator>> {
+) -> scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> {
    detail::raii_default_map<Key, T, Allocator> new_map(allocator);
    $prop(new_map.reserve(entries.size()));
    for (tuple<Key, T> const& entry : entries) {
@@ -372,7 +371,7 @@ constexpr auto
 make_map(
    allocator_dyn allocator [[clang::lifetimebound]],
    initializer_list<tuple<Key, T>> entries
-) -> maybe<detail::raii_default_map<Key, T, allocator_dyn>> {
+) -> scaredy_alloc<detail::raii_default_map<Key, T, allocator_dyn>> {
    return raii::make_map<Key, T, allocator_dyn>(allocator, entries);
 }
 
@@ -383,7 +382,7 @@ template <typename Key, typename T, is_allocator Allocator>
 constexpr auto
 make_map_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count
-) -> maybe<detail::raii_default_map<Key, T, Allocator>> {
+) -> scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> {
    detail::raii_default_map<Key, T, Allocator> new_map(allocator);
    $prop(new_map.reserve(count));
    return new_map;
@@ -393,7 +392,7 @@ template <typename Key, typename T>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 make_map_reserved(allocator_dyn allocator [[clang::lifetimebound]], idx count)
-   -> maybe<detail::raii_default_map<Key, T, allocator_dyn>> {
+   -> scaredy_alloc<detail::raii_default_map<Key, T, allocator_dyn>> {
    return raii::make_map_reserved<Key, T, allocator_dyn>(allocator, count);
 }
 

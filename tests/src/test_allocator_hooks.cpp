@@ -220,10 +220,10 @@ $test(allocator_pool_equality) {
 $test(allocator_huge_page_rounds_to_two_mebibytes) {
    cat::allocator_huge_page allocator;
 
-   cat::maybe const one_byte = allocator.allocation_bytes(1u, 1u);
-   cat::maybe const one_page =
+   cat::scaredy const one_byte = allocator.allocation_bytes(1u, 1u);
+   cat::scaredy const one_page =
       allocator.allocation_bytes(1u, cat::huge_page_size);
-   cat::maybe const page_and_byte =
+   cat::scaredy const page_and_byte =
       allocator.allocation_bytes(1u, cat::huge_page_size + 1u);
 
    cat::verify(one_byte.value() == cat::huge_page_size);
@@ -403,7 +403,7 @@ $test(allocator_ref_folds_when_wrapping_empty_allocator) {
    page_ref.free(page);
 
    cat::allocator_ref<cat::allocator_null> null_ref;
-   cat::maybe<int4*> result = null_ref.alloc<int4>();
+   auto result = null_ref.alloc<int4>();
    cat::verify(result.is_empty());
 }
 

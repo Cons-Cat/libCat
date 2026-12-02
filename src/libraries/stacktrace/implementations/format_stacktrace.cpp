@@ -937,7 +937,7 @@ namespace cat::detail {
 auto
 load_symbolizer() -> symbolizer* _Nullable {
    allocator_page allocator;
-   maybe const p_symbolizer = allocator.alloc<symbolizer>();
+   scaredy const p_symbolizer = allocator.alloc<symbolizer>();
    if (p_symbolizer.is_empty()) {
       return nullptr;
    }

@@ -27,7 +27,7 @@ class [[clang::trivial_abi]] allocator_huge_page
    static auto
    allocation_bytes(ualign alignment, idx requested_bytes) noexcept(
       !__has_feature(cxx_exceptions)
-   ) -> maybe_non_zero<idx> {
+   ) -> scaredy_alloc<idx> {
       assert(alignment <= huge_page_size);
       return round_up_to_multiple_of(requested_bytes, huge_page_size);
    }
