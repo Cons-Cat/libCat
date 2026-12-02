@@ -3,6 +3,7 @@
 // `<cat/span>`. Run with `just test safety`.
 
 #include <cat/array>
+#include <cat/linux>
 #include <cat/span>
 
 using namespace cat::literals;
@@ -41,6 +42,22 @@ dangling_span_direct() -> cat::span<int4> {
    // expected-warning@+1 {{local variable 'local_array' is returned}}
    cat::span<int4> span = local_array;
    return span;
+}
+
+// `nix::io_vector` is a `span` of bytes.
+// TODO: It's weird to test `io_vector` in this file, should it move elsewhere?
+auto
+dangling_io_vector_length() -> nix::io_vector {
+   cat::byte local[4]{};  // NOLINT
+   // expected-warning@+1 2 {{local variable 'local'}}
+   return nix::io_vector(local, 4u);
+}
+
+auto
+dangling_io_vector_range() -> nix::io_vector {
+   cat::byte local[4]{};  // NOLINT
+   // expected-warning@+1 4 {{local variable 'local'}}
+   return nix::io_vector(local, local + 4);
 }
 
 auto

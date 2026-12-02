@@ -144,7 +144,9 @@ class
 
    constexpr basic_str_span(basic_str_span const& string) = default;
 
-   constexpr basic_str_span(CharT* _Nonnull p_string, idx in_length) noexcept
+   constexpr basic_str_span(
+      CharT* _Nonnull p_string [[clang::lifetimebound]], idx in_length
+   ) noexcept
        : span<CharT>(p_string, in_length) {
    }
 

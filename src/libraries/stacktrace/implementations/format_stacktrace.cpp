@@ -299,8 +299,9 @@ contains_runtime_address(
 
 [[nodiscard]]
 auto
-bounded_string(char const* _Nonnull p_string, cat::idx maximum_size)
-   -> cat::str_view {
+bounded_string(
+   char const* _Nonnull p_string [[clang::lifetimebound]], cat::idx maximum_size
+) -> cat::str_view {
    cat::idx length = 0u;
    while (length < maximum_size && p_string[length] != '\0') {
       ++length;

@@ -64,6 +64,27 @@ dangling_str_vec_front() -> auto& {
    return local.front();
 }
 
+auto
+dangling_str_view_of_pointer() -> cat::str_view {
+   char local[4] = "abc";  // NOLINT
+   // expected-warning@+1 1+ {{local variable 'local'}}
+   return cat::str_view(local, 3u);
+}
+
+auto
+dangling_str_span_of_pointer() -> cat::str_span {
+   char local[4] = "abc";  // NOLINT
+   // expected-warning@+1 1+ {{local variable 'local'}}
+   return cat::str_span(local, 3u);
+}
+
+auto
+dangling_zstr_view_of_pointer() -> cat::zstr_view {
+   char local[4] = "abc";  // NOLINT
+   // expected-warning@+1 1+ {{local variable 'local'}}
+   return cat::zstr_view(local, 3u);
+}
+
 void
 use_after_scope_str_vec() {
    char const* p_escaped = nullptr;

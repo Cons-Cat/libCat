@@ -1692,14 +1692,15 @@ struct io_vector : cat::span<cat::byte> {
 
    // Construct from any reasonable pointer type.
    constexpr io_vector(
-      cat::byte* _Nonnull p_in_data, cat::idx in_length
+      cat::byte* _Nonnull p_in_data [[clang::lifetimebound]], cat::idx in_length
    ) noexcept
        : cat::span<cat::byte>(p_in_data, in_length) {
    }
 
    // Construct from any reasonable pointer type.
    constexpr io_vector(
-      cat::byte* _Nonnull p_start, cat::byte* _Nonnull p_end
+      cat::byte* _Nonnull p_start [[clang::lifetimebound]],
+      cat::byte* _Nonnull p_end [[clang::lifetimebound]]
    ) noexcept
        : cat::span<cat::byte>(
             p_start,

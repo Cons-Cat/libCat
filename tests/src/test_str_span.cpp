@@ -27,7 +27,7 @@ struct widened {
       }
    }
 
-   operator cat::basic_str_span<CharT const>() const {
+   operator cat::basic_str_span<CharT const>() const [[clang::lifetimebound]] {
       return {data, size};
    }
 };

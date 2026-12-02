@@ -107,6 +107,20 @@ dangling_bit_ptr() -> cat::bit_ptr<uint1> {
 }
 
 auto
+dangling_bit_ptr_from_offset() -> cat::bit_ptr<uint1::raw_type> {
+   uint1::raw_type word = 0u;
+   // expected-warning@+1 2 {{local variable 'word'}}
+   return cat::make_bit_ptr_from_offset(&word, 3);
+}
+
+auto
+dangling_bit_ptr_from_mask() -> cat::bit_ptr<uint1::raw_type> {
+   uint1::raw_type word = 0u;
+   // expected-warning@+1 2 {{local variable 'word'}}
+   return cat::make_bit_ptr_from_mask(&word, 4u);
+}
+
+auto
 dangling_bit_ptr_dereference() -> cat::bit_reference<uint1> {
    uint1 word = 0u;
    // expected-warning@+1 {{local variable 'word' is returned}}

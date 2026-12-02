@@ -19,12 +19,12 @@ bit_ptr : public plus_interface<bit_ptr<Storage>>,
    template <is_unsigned_integral FriendStorage, is_unsigned_integral Mask>
    friend constexpr auto
    make_bit_ptr_from_mask(
-      FriendStorage* _Nonnull p_storage, Mask mask
+      FriendStorage* _Nonnull p_storage [[clang::lifetimebound]], Mask mask
    ) noexcept(!__has_feature(cxx_exceptions)) -> bit_ptr<FriendStorage>;
    template <is_unsigned_integral FriendStorage, is_arithmetic Offset>
    friend constexpr auto
    make_bit_ptr_from_offset(
-      FriendStorage* _Nonnull p_storage, Offset offset
+      FriendStorage* _Nonnull p_storage [[clang::lifetimebound]], Offset offset
    ) noexcept(!__has_feature(cxx_exceptions)) -> bit_ptr<FriendStorage>;
 
  public:
@@ -177,7 +177,9 @@ bit_ptr : public plus_interface<bit_ptr<Storage>>,
    }
 
  private:
-   constexpr bit_ptr(Storage* _Nonnull p_storage, idx bit_offset) noexcept
+   constexpr bit_ptr(
+      Storage* _Nonnull p_storage [[clang::lifetimebound]], idx bit_offset
+   ) noexcept
        : m_p_storage(p_storage + (bit_offset / storage_bits)),
          m_bit_position(bit_offset % storage_bits) {
    }
@@ -191,9 +193,9 @@ bit_ptr(Storage* _Nullable) -> bit_ptr<Storage>;
 
 template <is_unsigned_integral Storage, is_unsigned_integral Mask>
 constexpr auto
-make_bit_ptr_from_mask(Storage* _Nonnull p_storage, Mask mask) noexcept(
-   !__has_feature(cxx_exceptions)
-) -> bit_ptr<Storage> {
+make_bit_ptr_from_mask(
+   Storage* _Nonnull p_storage [[clang::lifetimebound]], Mask mask
+) noexcept(!__has_feature(cxx_exceptions)) -> bit_ptr<Storage> {
    Storage const storage_mask = Storage(mask);
    assert(has_single_bit(storage_mask));
    return bit_ptr<Storage>(p_storage, countr_zero(storage_mask));
@@ -201,9 +203,9 @@ make_bit_ptr_from_mask(Storage* _Nonnull p_storage, Mask mask) noexcept(
 
 template <is_unsigned_integral Storage, is_arithmetic Offset>
 constexpr auto
-make_bit_ptr_from_offset(Storage* _Nonnull p_storage, Offset offset) noexcept(
-   !__has_feature(cxx_exceptions)
-) -> bit_ptr<Storage> {
+make_bit_ptr_from_offset(
+   Storage* _Nonnull p_storage [[clang::lifetimebound]], Offset offset
+) noexcept(!__has_feature(cxx_exceptions)) -> bit_ptr<Storage> {
    assert(offset >= 0);
    return bit_ptr<Storage>(p_storage, idx(offset));
 }

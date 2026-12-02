@@ -130,15 +130,16 @@ path_segment_view(Segment const& segment [[clang::lifetimebound]]) noexcept
 template <is_path_char CharT, idx extent>
 [[nodiscard]]
 constexpr auto
-path_segment_view(CharT const (&segment)[extent]) noexcept
-   -> basic_str_span<CharT const> {
+path_segment_view(
+   CharT const (&segment [[clang::lifetimebound]])[extent]
+) noexcept -> basic_str_span<CharT const> {
    return {segment, idx(extent - 1u)};
 }
 
 template <is_path_char CharT, idx extent>
 [[nodiscard]]
 constexpr auto
-path_segment_view(CharT (&segment)[extent]) noexcept
+path_segment_view(CharT (&segment [[clang::lifetimebound]])[extent]) noexcept
    -> basic_str_span<CharT const> {
    return {segment, idx(extent - 1u)};
 }

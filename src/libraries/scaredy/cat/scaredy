@@ -1260,7 +1260,7 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
    // Reject binding a reference to a temporary.
    template <typename U>
       requires(!errors_list::template has_type<remove_cvref<U>>
-               && __reference_constructs_from_temporary(T&, U &&))
+               && __reference_constructs_from_temporary(T&, U))
    constexpr scaredy(U&&) =
       delete ("`cat::scaredy<T&>` cannot bind to a temporary!");
 
@@ -1268,6 +1268,23 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
       requires(errors_list::template has_type<remove_cvref<Error>>)
    constexpr scaredy(Error&& error) : m_pointer($fwd(error)) {
    }
+
+   constexpr scaredy(scaredy const&) = default;
+   constexpr scaredy(scaredy&&) = default;
+
+   // Rebinding assignment operators require l-values.
+   constexpr auto
+   operator=(scaredy const&) & -> scaredy& = default;
+   constexpr auto
+   operator=(scaredy&&) & -> scaredy& = default;
+
+   // `scaredy<T&>` is often used as a return type that may be assigned to at
+   // its call-site. That's a footgun in cases like `map[key] = 1`.
+   template <typename U>
+   auto
+   operator=(U&&) && -> scaredy& =
+      delete ("Rebinding a `scaredy<T&>` to an r-value immediately dangles! "
+              "Give the operand storage instead.");
 
    [[nodiscard]]
    constexpr auto
@@ -1284,20 +1301,26 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
    // Asserts engagement.
    [[nodiscard]]
    constexpr auto
-   value() const noexcept(!__has_feature(cxx_exceptions)) -> T& {
-      return *m_pointer.value();
+   value(this scaredy self [[clang::lifetimebound]]) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> T& {
+      return *self.m_pointer.value();
    }
 
    [[nodiscard]]
    constexpr auto
-   get_ptr() const noexcept -> T* _Nullable {
-      return m_pointer.get_ptr();
+   get_ptr(this scaredy self [[clang::lifetimebound]]) noexcept
+      -> T* _Nullable {
+      return self.m_pointer.get_ptr();
    }
 
    [[nodiscard]]
    constexpr auto
-   value_or(T& fallback [[clang::lifetimebound]]) const noexcept -> T& {
-      return *m_pointer.value_or(__builtin_addressof(fallback));
+   value_or(
+      this scaredy self [[clang::lifetimebound]],
+      T& fallback [[clang::lifetimebound]]
+   ) noexcept -> T& {
+      return *self.m_pointer.value_or(__builtin_addressof(fallback));
    }
 
    template <typename Error>
@@ -1328,32 +1351,36 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
 
    constexpr auto
    assert(
+      this scaredy self [[clang::lifetimebound]],
       source_location const& callsite = source_location::current()
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
-      return *m_pointer.assert(callsite);
+   ) noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *self.m_pointer.assert(callsite);
    }
 
    constexpr auto
    assert(
+      this scaredy self [[clang::lifetimebound]],
       void (*_Nonnull p_assert_handler)(source_location const&),
       source_location const& callsite = source_location::current()
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
-      return *m_pointer.assert(p_assert_handler, callsite);
+   ) noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *self.m_pointer.assert(p_assert_handler, callsite);
    }
 
    constexpr auto
    verify(
+      this scaredy self [[clang::lifetimebound]],
       source_location const& callsite = source_location::current()
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
-      return *m_pointer.verify(callsite);
+   ) noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *self.m_pointer.verify(callsite);
    }
 
    constexpr auto
    verify(
+      this scaredy self [[clang::lifetimebound]],
       void (*_Nonnull p_assert_handler)(source_location const&),
       source_location const& callsite = source_location::current()
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> T& {
-      return *m_pointer.verify(p_assert_handler, callsite);
+   ) noexcept(!__has_feature(cxx_exceptions)) -> T& {
+      return *self.m_pointer.verify(p_assert_handler, callsite);
    }
 
  private:

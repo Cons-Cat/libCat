@@ -1094,15 +1094,15 @@ swap(bit_reference<Storage> left, bit_reference<Storage> right) noexcept;
 
 template <is_unsigned_integral Storage, is_unsigned_integral Mask>
 constexpr auto
-make_bit_ptr_from_mask(Storage* _Nonnull p_storage, Mask mask) noexcept(
-   !__has_feature(cxx_exceptions)
-) -> bit_ptr<Storage>;
+make_bit_ptr_from_mask(
+   Storage* _Nonnull p_storage [[clang::lifetimebound]], Mask mask
+) noexcept(!__has_feature(cxx_exceptions)) -> bit_ptr<Storage>;
 
 template <is_unsigned_integral Storage, is_arithmetic Offset>
 constexpr auto
-make_bit_ptr_from_offset(Storage* _Nonnull p_storage, Offset offset) noexcept(
-   !__has_feature(cxx_exceptions)
-) -> bit_ptr<Storage>;
+make_bit_ptr_from_offset(
+   Storage* _Nonnull p_storage [[clang::lifetimebound]], Offset offset
+) noexcept(!__has_feature(cxx_exceptions)) -> bit_ptr<Storage>;
 
 namespace detail {
 constexpr auto
