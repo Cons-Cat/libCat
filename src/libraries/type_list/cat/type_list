@@ -67,27 +67,6 @@ class type_list {
                            : recurse_for_count<T, count, Remaining...>();
    }
 
-   template <typename... Empty>
-      requires(sizeof...(Empty) == 0)
-   static consteval auto
-   recurse_for_unique() noexcept -> bool {
-      // When the `type_list` is empty, short-circuit to `true`.
-      return true;
-   }
-
-   template <typename U>
-   static consteval auto
-   recurse_for_unique() noexcept -> bool {
-      return true;
-   }
-
-   template <typename U, typename... Remaining>
-      requires(sizeof...(Remaining) > 0)
-   static consteval auto
-   recurse_for_unique() noexcept -> bool {
-      return is_unique<U> ? recurse_for_unique<Remaining...>() : false;
-   }
-
  public:
    // Produce an alias to the type stored at an index in this type list.
    template <idx index>
@@ -153,7 +132,8 @@ class type_list {
    static constexpr bool is_unique = (count_type<T> == 1);
 
    // Evaluate `true` if every type in this type list is unique.
-   static constexpr bool is_unique_list = recurse_for_unique<Types...>();
+   static constexpr bool is_unique_list =
+      type_list<__builtin_dedup_pack<Types...>...>::size() == sizeof...(Types);
 
    // Evaluate `true` if every type in this type list is a reference type.
    // Vacuously `true` for an empty list.

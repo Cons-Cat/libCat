@@ -28,6 +28,8 @@ $test(typelist) {
    static_assert(types::is_unique_list);
    static_assert(!types2::is_unique_list);
    static_assert(cat::type_list<>::is_unique_list);
+   static_assert(!cat::type_list<int, char, int>::is_unique_list);
+   static_assert(cat::type_list<int, int const, int&>::is_unique_list);
    static_assert(types2::count_type<int> == 2);
 
    using concat_types = types::concat_types<types2>;
