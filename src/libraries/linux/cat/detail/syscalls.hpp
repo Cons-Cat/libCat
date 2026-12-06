@@ -682,6 +682,138 @@ enum class [[clang::flag_enum]] mlock2_flags : unsigned int {
    on_fault = 1,  // MLOCK_ONFAULT
 };
 
+// `request_id` argument to `sys_prctl()`, with every option up to the Linux 7.3
+// UAPI headers. Presumably, this list does not name all future Linux `prctl`
+// requests.
+enum class [[clang::enum_extensibility(open)]] prctl_request : int {
+   set_parent_death_signal = 1,  // PR_SET_PDEATHSIG
+   get_parent_death_signal = 2,  // PR_GET_PDEATHSIG
+   get_dumpable = 3,             // PR_GET_DUMPABLE
+   set_dumpable = 4,             // PR_SET_DUMPABLE
+
+   // Only available to PA-RISC / PowerPC / RISC-V / SuperH.
+   get_unaligned_access = 5,  // PR_GET_UNALIGN
+   set_unaligned_access = 6,  // PR_SET_UNALIGN
+
+   get_keep_capabilities = 7,  // PR_GET_KEEPCAPS
+   set_keep_capabilities = 8,  // PR_SET_KEEPCAPS
+
+   // No longer implemented by any architecture.
+   get_floating_point_emulation = 9,   // PR_GET_FPEMU
+   set_floating_point_emulation = 10,  // PR_SET_FPEMU
+
+   // Only available to PowerPC.
+   get_floating_point_exceptions = 11,  // PR_GET_FPEXC
+   set_floating_point_exceptions = 12,  // PR_SET_FPEXC
+
+   get_timing = 13,  // PR_GET_TIMING
+   set_timing = 14,  // PR_SET_TIMING
+   set_name = 15,    // PR_SET_NAME
+   get_name = 16,    // PR_GET_NAME
+
+   // Only available to PowerPC.
+   get_endian = 19,  // PR_GET_ENDIAN
+   set_endian = 20,  // PR_SET_ENDIAN
+
+   get_secure_computing = 21,          // PR_GET_SECCOMP
+   set_secure_computing = 22,          // PR_SET_SECCOMP
+   read_capability_bounding_set = 23,  // PR_CAPBSET_READ
+   drop_capability_bounding_set = 24,  // PR_CAPBSET_DROP
+
+   // Only available to x86-64 / AArch64.
+   get_time_stamp_counter = 25,  // PR_GET_TSC
+   set_time_stamp_counter = 26,  // PR_SET_TSC
+
+   get_secure_bits = 27,                      // PR_GET_SECUREBITS
+   set_secure_bits = 28,                      // PR_SET_SECUREBITS
+   set_timer_slack = 29,                      // PR_SET_TIMERSLACK
+   get_timer_slack = 30,                      // PR_GET_TIMERSLACK
+   disable_task_performance_events = 31,      // PR_TASK_PERF_EVENTS_DISABLE
+   enable_task_performance_events = 32,       // PR_TASK_PERF_EVENTS_ENABLE
+   set_machine_check_kill = 33,               // PR_MCE_KILL
+   get_machine_check_kill = 34,               // PR_MCE_KILL_GET
+   set_memory_map = 35,                       // PR_SET_MM
+   set_child_subreaper = 36,                  // PR_SET_CHILD_SUBREAPER
+   get_child_subreaper = 37,                  // PR_GET_CHILD_SUBREAPER
+   set_no_new_privileges = 38,                // PR_SET_NO_NEW_PRIVS
+   get_no_new_privileges = 39,                // PR_GET_NO_NEW_PRIVS
+   get_thread_id_address = 40,                // PR_GET_TID_ADDRESS
+   set_transparent_huge_pages_disabled = 41,  // PR_SET_THP_DISABLE
+   get_transparent_huge_pages_disabled = 42,  // PR_GET_THP_DISABLE
+
+   // No longer implemented by any architecture.
+   enable_mpx_management = 43,   // PR_MPX_ENABLE_MANAGEMENT
+   disable_mpx_management = 44,  // PR_MPX_DISABLE_MANAGEMENT
+
+   // Only available to MIPS.
+   set_floating_point_mode = 45,  // PR_SET_FP_MODE
+   get_floating_point_mode = 46,  // PR_GET_FP_MODE
+
+   ambient_capabilities = 47,  // PR_CAP_AMBIENT
+
+   // Only available to AArch64.
+   set_scalable_vector_length = 50,  // PR_SVE_SET_VL
+   get_scalable_vector_length = 51,  // PR_SVE_GET_VL
+
+   // Only available to x86-64 / AArch64 / PowerPC.
+   get_speculation_control = 52,  // PR_GET_SPECULATION_CTRL
+
+   // Only available to x86-64 / AArch64.
+   set_speculation_control = 53,  // PR_SET_SPECULATION_CTRL
+
+   // Only available to AArch64.
+   reset_pointer_authentication_keys = 54,  // PR_PAC_RESET_KEYS
+
+   // Only available to AArch64 / RISC-V.
+   set_tagged_address_control = 55,  // PR_SET_TAGGED_ADDR_CTRL
+   get_tagged_address_control = 56,  // PR_GET_TAGGED_ADDR_CTRL
+
+   set_io_flusher = 57,             // PR_SET_IO_FLUSHER
+   get_io_flusher = 58,             // PR_GET_IO_FLUSHER
+   set_syscall_user_dispatch = 59,  // PR_SET_SYSCALL_USER_DISPATCH
+
+   // Only available to AArch64.
+   set_enabled_pointer_authentication_keys = 60,  // PR_PAC_SET_ENABLED_KEYS
+   get_enabled_pointer_authentication_keys = 61,  // PR_PAC_GET_ENABLED_KEYS
+
+   core_scheduling = 62,  // PR_SCHED_CORE
+
+   // Only available to AArch64.
+   set_scalable_matrix_vector_length = 63,  // PR_SME_SET_VL
+   get_scalable_matrix_vector_length = 64,  // PR_SME_GET_VL
+
+   set_memory_deny_write_execute = 65,  // PR_SET_MDWE
+   get_memory_deny_write_execute = 66,  // PR_GET_MDWE
+   set_memory_merge = 67,               // PR_SET_MEMORY_MERGE
+   get_memory_merge = 68,               // PR_GET_MEMORY_MERGE
+
+   // Only available to RISC-V.
+   set_vector_control = 69,                   // PR_RISCV_V_SET_CONTROL
+   get_vector_control = 70,                   // PR_RISCV_V_GET_CONTROL
+   set_instruction_cache_flush_context = 71,  // PR_RISCV_SET_ICACHE_FLUSH_CTX
+
+   // Only available to PowerPC.
+   get_dynamic_execution_control = 72,  // PR_PPC_GET_DEXCR
+   set_dynamic_execution_control = 73,  // PR_PPC_SET_DEXCR
+
+   // Only available to AArch64 / RISC-V.
+   get_shadow_stack_status = 74,   // PR_GET_SHADOW_STACK_STATUS
+   set_shadow_stack_status = 75,   // PR_SET_SHADOW_STACK_STATUS
+   lock_shadow_stack_status = 76,  // PR_LOCK_SHADOW_STACK_STATUS
+
+   timer_create_restore_ids = 77,              // PR_TIMER_CREATE_RESTORE_IDS
+   futex_hash = 78,                            // PR_FUTEX_HASH
+   restartable_sequence_slice_extension = 79,  // PR_RSEQ_SLICE_EXTENSION
+
+   // Only available to RISC-V.
+   get_control_flow_integrity = 80,  // PR_GET_CFI
+   set_control_flow_integrity = 81,  // PR_SET_CFI
+
+   get_auxiliary_vector = 0x41555856,     // PR_GET_AUXV
+   set_virtual_memory_area = 0x53564d41,  // PR_SET_VMA
+   set_ptracer = 0x59616d61,              // PR_SET_PTRACER
+};
+
 // `mask` bits for `sys_statx()` selecting which fields the kernel must fill
 // in the output `statx_data`.
 enum class [[clang::flag_enum]] statx_mask : unsigned int {
@@ -2485,14 +2617,28 @@ sys_munlock(void const* _Nonnull p_address, cat::uword length) noexcept
 }
 
 // Syscall 151. Lock all pages currently mapped (`mlockall_flags::current`),
-// all future mappings (`mlockall_flags::future`), or both. `on_fault` is a
-// Linux 4.4+ extension.
+// all future mappings (`mlockall_flags::future`), or both.
 auto
 sys_mlockall(mlockall_flags flags) noexcept -> scaredy_nix<void>;
 
 // Syscall 152. Reverse the effect of `sys_mlockall()`.
 auto
 sys_munlockall() noexcept -> scaredy_nix<void>;
+
+// Syscall 157. Read or change an attribute of the calling process or thread.
+template <typename... Arguments>
+   requires(sizeof...(Arguments) <= 4u)
+[[gnu::always_inline]]
+inline auto
+sys_prctl(prctl_request request_id, Arguments... arguments) noexcept
+   -> scaredy_nix<cat::int4> {
+   if constexpr (sizeof...(Arguments) == 4u) {
+      // https://filippo.io/linux-syscall-table/
+      return syscall_volatile<cat::int4>(157, request_id, arguments...);
+   } else {
+      return sys_prctl(request_id, arguments..., cat::uword(0u));
+   }
+}
 
 // Syscall 160.
 auto

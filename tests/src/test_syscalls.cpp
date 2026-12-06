@@ -914,6 +914,20 @@ $test(syscall_resource) {
       .verify();
 }
 
+$test(syscall_prctl) {
+   cat::int4 const dumpable =
+      nix::sys_prctl(nix::prctl_request::get_dumpable).verify();
+
+   auto _ = nix::sys_prctl(nix::prctl_request::set_dumpable, 0u).verify();
+   cat::verify(nix::sys_prctl(nix::prctl_request::get_dumpable).verify() == 0);
+
+   // Restore it, so later crashes in this process still dump core.
+   auto _ = nix::sys_prctl(nix::prctl_request::set_dumpable, dumpable).verify();
+   cat::verify(
+      nix::sys_prctl(nix::prctl_request::get_dumpable).verify() == dumpable
+   );
+}
+
 $test(syscall_scheduling) {
    nix::scheduling_policy const policy =
       nix::sys_sched_getscheduler(nix::process_id{0}).verify();

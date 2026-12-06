@@ -119,7 +119,11 @@ void
 crash_with_fatal_signal_handler(nix::file_descriptor output) {
    nix::sys_dup2(output, nix::stderr).verify();
 
-   // A non-null address, so UBSan does not intercept the store.
+   // Suppress the core dump, so outside crash-reporters don't flag the
+   // following expected crash.
+   auto _ = nix::sys_prctl(nix::prctl_request::set_dumpable, 0u).verify();
+
+   // Segfault here.
    int* volatile p_bad = __builtin_bit_cast(int*, cat::uword(8u));
    *p_bad = 0;
 }
