@@ -101,7 +101,7 @@ dangling_raii_file_path_allocator_dyn(cat::span<cat::byte> arena) -> auto {
 
 using linear_raii_file_path =
    __typeof_unqual(cat::raii::make_file_path<cat::allocator_linear>(
-                      cat::declval<cat::allocator_linear&>()
+      cat::declval<cat::allocator_linear&>()
    )
                       .value());
 

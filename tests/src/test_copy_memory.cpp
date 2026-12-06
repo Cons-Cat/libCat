@@ -743,13 +743,12 @@ is_guarded_size(cat::idx bytes) -> bool {
 
 auto
 map_guarded_page() -> cat::byte* _Nonnull {
-   cat::byte* const p_mapping =
-      nix::sys_mmap(
-         nullptr, 3u * cat::page_size, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* const p_mapping = nix::sys_mmap(
+      nullptr, 3u * cat::page_size, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                                   .verify();
    nix::sys_mprotect(
       p_mapping, cat::page_size, nix::memory_protection_flags::none
    )

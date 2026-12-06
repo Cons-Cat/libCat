@@ -188,7 +188,7 @@ dangling_raii_list_allocator_filled_random_distribution(
 
 using linear_raii_list =
    __typeof_unqual(cat::raii::make_list<cat::uint8, cat::allocator_linear>(
-                      cat::declval<cat::allocator_linear&>()
+      cat::declval<cat::allocator_linear&>()
    )
                       .value());
 

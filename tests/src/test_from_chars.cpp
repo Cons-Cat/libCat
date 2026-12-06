@@ -265,13 +265,12 @@ $test(from_chars_runtime) {
 
 $test(from_chars_page_boundary) {
    // Reading past the first page segfaults.
-   cat::byte* p_pages =
-      nix::sys_mmap(
-         nullptr, 2u * cat::page_size, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* p_pages = nix::sys_mmap(
+      nullptr, 2u * cat::page_size, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                           .verify();
    nix::sys_mprotect(
       p_pages + cat::page_size, cat::page_size,
       nix::memory_protection_flags::none

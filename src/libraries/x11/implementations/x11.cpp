@@ -549,13 +549,12 @@ x11::manual::connection::connect(
          nix::utsname host{};
          if (read.has_value() && nix::sys_uname(host).has_value()) {
             char const* p_host_name = host.nodename.data();
-            authority =
-               find_authorization(
-                  cat::span<cat::byte const>(m_p_receive, read.value()),
-                  cat::str_view(p_host_name, cat::string_length(p_host_name)),
-                  name.display
-               )
-                  .value_or(authorization{});
+            authority = find_authorization(
+               cat::span<cat::byte const>(m_p_receive, read.value()),
+               cat::str_view(p_host_name, cat::string_length(p_host_name)),
+               name.display
+            )
+                           .value_or(authorization{});
          }
       }
    }

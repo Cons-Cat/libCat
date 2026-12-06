@@ -191,7 +191,7 @@ $test(x11_authorization) {
    cat::verify(!x11::find_authorization(bytes, "cat", 9u).has_value());
    // A truncated file finds nothing past the truncation.
    cat::verify(!x11::find_authorization(
-                   cat::span<cat::byte const>(bytes.data(), 70u), "cat", 7u
+      cat::span<cat::byte const>(bytes.data(), 70u), "cat", 7u
    )
                    .has_value());
 }

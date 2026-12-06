@@ -224,11 +224,10 @@ $test(stacktrace_formatting) {
          ? cat::fmt(allocator, "test_stacktrace.cpp:{}", captured.inner_line)
               .verify()
          : cat::fmt(allocator, "<missing-file>").verify();
-   cat::str_vec const expected =
-      cat::fmt(
-         allocator, "{}#1 {} cat_test_capture_one_frame()\n", header, location
-      )
-         .verify();
+   cat::str_vec const expected = cat::fmt(
+      allocator, "{}#1 {} cat_test_capture_one_frame()\n", header, location
+   )
+                                    .verify();
    cat::verify(formatted == expected);
 
    cat::str_vec const contextual =
@@ -241,12 +240,11 @@ $test(stacktrace_formatting) {
    if (has_line_info) {
       // Clang records this path relative to the source tree only when the
       // build directory is inside it, and otherwise as an absolute path.
-      cat::str_vec const source =
-         cat::fmt(
-            allocator, "tests/src/test_stacktrace.cpp\", line {}, in ",
-            captured.inner_line
-         )
-            .verify();
+      cat::str_vec const source = cat::fmt(
+         allocator, "tests/src/test_stacktrace.cpp\", line {}, in ",
+         captured.inner_line
+      )
+                                     .verify();
       cat::verify(contextual.find("Source \"").has_value());
       cat::verify(contextual.find(source).has_value());
       cat::verify(contextual
@@ -302,17 +300,16 @@ $test(stacktrace_formatting_three_frames) {
       return cat::fmt(allocator, "test_stacktrace.cpp:{}", line).verify();
    };
 
-   cat::str_vec const expected =
-      cat::fmt(
-         allocator,
-         "Stack trace:\n"
-         "#1 {} cat_test_frame_inner()\n"
-         "#2 {} cat_test_frame_middle()\n"
-         "#3 {} cat_test_frame_outer()\n",
-         location(captured.inner_line), location(captured.middle_line),
-         location(captured.outer_line)
-      )
-         .verify();
+   cat::str_vec const expected = cat::fmt(
+      allocator,
+      "Stack trace:\n"
+      "#1 {} cat_test_frame_inner()\n"
+      "#2 {} cat_test_frame_middle()\n"
+      "#3 {} cat_test_frame_outer()\n",
+      location(captured.inner_line), location(captured.middle_line),
+      location(captured.outer_line)
+   )
+                                    .verify();
    cat::verify(formatted == expected);
 }
 
@@ -342,16 +339,15 @@ $test(stacktrace_formatting_inlined_calls) {
       return;
    }
 
-   cat::str_vec const expected =
-      cat::fmt(
-         allocator,
-         "Stack trace:\n"
-         "#1 test_stacktrace.cpp:{} cat_test_inlined_inner() [inlined]\n"
-         "   test_stacktrace.cpp:{} cat_test_inlined_middle() [inlined]\n"
-         "   test_stacktrace.cpp:{} cat_test_inlined_outer()\n",
-         captured.inner_line, captured.middle_line, captured.outer_line
-      )
-         .verify();
+   cat::str_vec const expected = cat::fmt(
+      allocator,
+      "Stack trace:\n"
+      "#1 test_stacktrace.cpp:{} cat_test_inlined_inner() [inlined]\n"
+      "   test_stacktrace.cpp:{} cat_test_inlined_middle() [inlined]\n"
+      "   test_stacktrace.cpp:{} cat_test_inlined_outer()\n",
+      captured.inner_line, captured.middle_line, captured.outer_line
+   )
+                                    .verify();
    cat::verify(formatted == expected);
 
    cat::str_vec const contextual =
@@ -392,15 +388,14 @@ $test(stacktrace_formatting_dropped_frames) {
       return cat::fmt(allocator, "test_stacktrace.cpp:{}", line).verify();
    };
 
-   cat::str_vec const expected =
-      cat::fmt(
-         allocator,
-         "Stack trace:\n"
-         "#1 {} cat_test_frame_middle()\n"
-         "#2 {} cat_test_frame_outer()\n",
-         location(captured.middle_line), location(captured.outer_line)
-      )
-         .verify();
+   cat::str_vec const expected = cat::fmt(
+      allocator,
+      "Stack trace:\n"
+      "#1 {} cat_test_frame_middle()\n"
+      "#2 {} cat_test_frame_outer()\n",
+      location(captured.middle_line), location(captured.outer_line)
+   )
+                                    .verify();
    cat::verify(formatted == expected);
 
    // Dropping every frame leaves only the header.
@@ -520,11 +515,11 @@ $test(stacktrace_drop_while_frames) {
    cat::verify(
       after_inner
       == cat::fmt(
-            allocator,
-            "Stack trace:\n"
-            "#1 {} cat_test_frame_middle()\n"
-            "#2 {} cat_test_frame_outer()\n",
-            location(captured.middle_line), location(captured.outer_line)
+         allocator,
+         "Stack trace:\n"
+         "#1 {} cat_test_frame_middle()\n"
+         "#2 {} cat_test_frame_outer()\n",
+         location(captured.middle_line), location(captured.outer_line)
       )
             .verify()
    );
@@ -537,8 +532,8 @@ $test(stacktrace_drop_while_frames) {
          );
       })
       == cat::fmt(
-            allocator, "Stack trace:\n#1 {} cat_test_frame_outer()\n",
-            location(captured.outer_line)
+         allocator, "Stack trace:\n#1 {} cat_test_frame_outer()\n",
+         location(captured.outer_line)
       )
             .verify()
    );

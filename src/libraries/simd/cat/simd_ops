@@ -356,8 +356,8 @@ simd_abi_apply_compress(
                           simd_abi::compress<
                              typename simd_abi_map_vector<T, Abi>::scalar_type,
                              typename simd_abi_map_vector<T, Abi>::abi_type>>(
-                          simd_abi_map_vector<T, Abi>(input.raw),
-                          simd_abi_map_mask<T, Abi>(selector.raw)
+      simd_abi_map_vector<T, Abi>(input.raw),
+      simd_abi_map_mask<T, Abi>(selector.raw)
    )
                           .raw);
 }
@@ -374,9 +374,9 @@ simd_abi_apply_expand(
                           simd_abi::expand<
                              typename simd_abi_map_vector<T, Abi>::scalar_type,
                              typename simd_abi_map_vector<T, Abi>::abi_type>>(
-                          simd_abi_map_vector<T, Abi>(packed_values.raw),
-                          simd_abi_map_mask<T, Abi>(selector.raw),
-                          simd_abi_map_vector<T, Abi>(background.raw)
+      simd_abi_map_vector<T, Abi>(packed_values.raw),
+      simd_abi_map_mask<T, Abi>(selector.raw),
+      simd_abi_map_vector<T, Abi>(background.raw)
    )
                           .raw);
 }

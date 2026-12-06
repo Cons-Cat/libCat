@@ -313,7 +313,8 @@ class piecewise_constant_distribution {
             target
          );
          Float const previous =
-            interval == 0u ? Float(0.f) : parameters.m_cumulative[idx(interval - 1u)];
+            interval == 0u ? Float(0.f)
+                           : parameters.m_cumulative[idx(interval - 1u)];
          Float const lower = parameters.m_boundaries[interval];
          Float const upper = parameters.m_boundaries[interval + 1u];
          Float result =

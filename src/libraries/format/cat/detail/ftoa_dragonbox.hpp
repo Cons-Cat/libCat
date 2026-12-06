@@ -2703,7 +2703,7 @@ small_divisor_case_label:
       } else if (r == deltai) {
          // Compare the fractional parts.
          if (!compute_mul_parity(
-                 two_fc - (shorter_interval ? 1 : 2), cache, beta
+                two_fc - (shorter_interval ? 1 : 2), cache, beta
              )
                  .parity) {
             goto small_divisor_case_label;

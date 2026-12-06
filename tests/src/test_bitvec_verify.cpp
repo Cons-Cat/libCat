@@ -194,12 +194,11 @@ dangling_raii_bitvec_allocator_big_fixed_filled_random(
    );
 }
 
-using linear_raii_bitvec = __typeof_unqual(
-   cat::raii::make_bitvec_filled<cat::allocator_linear>(
+using linear_raii_bitvec =
+   __typeof_unqual(cat::raii::make_bitvec_filled<cat::allocator_linear>(
       cat::declval<cat::allocator_linear&>(), 1u, cat::bit_value(true)
    )
-      .value()
-);
+                      .value());
 
 auto
 dangling_raii_bitvec_allocator_clone(

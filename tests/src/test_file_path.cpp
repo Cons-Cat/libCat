@@ -396,7 +396,7 @@ $test(path_current_absolute_and_unique) {
    cat::verify(relative_base == expected);
 
    auto absolute_input = cat::make_file_path_absolute(
-                            "/already/absolute", "/ignored", g_tests_alloc
+      "/already/absolute", "/ignored", g_tests_alloc
    )
                             .verify();
    cat::verify(absolute_input == "/already/absolute");
@@ -532,7 +532,7 @@ static_assert(nt_root(u"//?/C:/x", u"//?/C:", u"/", true));
 
 $test(path_nt_decomposition) {
    auto drive = cat::raii::make_file_path<cat::path_os::nt>(
-                   g_tests_alloc, u"C:\\alpha/beta\\\\file.tar.gz"
+      g_tests_alloc, u"C:\\alpha/beta\\\\file.tar.gz"
    )
                    .verify();
    static_assert(cat::is_same<__typeof_unqual(drive), nt_path>);
@@ -576,7 +576,7 @@ $test(path_nt_decomposition) {
    cat::verify(drive_relative.filename() == u"foo");
 
    auto share = cat::raii::make_file_path<cat::path_os::nt>(
-                   g_tests_alloc, u"\\\\server\\share"
+      g_tests_alloc, u"\\\\server\\share"
    )
                    .verify();
    cat::verify(share.is_absolute());
@@ -599,7 +599,7 @@ $test(path_nt_decomposition) {
    cat::verify(share_component == share_components.end());
 
    auto verbatim = cat::raii::make_file_path<cat::path_os::nt>(
-                      g_tests_alloc, u"\\\\?\\C:\\a/b\\c"
+      g_tests_alloc, u"\\\\?\\C:\\a/b\\c"
    )
                       .verify();
    cat::verify(verbatim.root_name() == u"\\\\?\\C:");
@@ -641,7 +641,7 @@ $test(path_nt_join) {
    cat::verify(drive == u"C:g");
    // Shares have an implicit root directory, so they gain one.
    auto share = cat::raii::make_file_path<cat::path_os::nt>(
-                   g_tests_alloc, u"\\\\server\\share"
+      g_tests_alloc, u"\\\\server\\share"
    )
                    .verify();
    auto joined = (share / u"h").verify();
@@ -672,7 +672,7 @@ $test(path_nt_join) {
 
 $test(path_nix) {
    auto path = cat::raii::make_file_path<cat::path_os::native>(
-                  g_tests_alloc, "/alpha\\beta"
+      g_tests_alloc, "/alpha\\beta"
    )
                   .verify();
    static_assert(
@@ -742,7 +742,7 @@ $test(path_lexically_normal) {
    cat::verify(managed == "x/z");
 
    auto drive = cat::raii::make_file_path_lexically_normal<cat::path_os::nt>(
-                   g_tests_alloc, u"C:/a/./b/..\\c"
+      g_tests_alloc, u"C:/a/./b/..\\c"
    )
                    .verify();
    cat::verify(drive == u"C:\\a\\c");
@@ -755,7 +755,7 @@ $test(path_lexically_normal) {
    cat::verify(drive_relative == u"C:..");
 
    auto verbatim = cat::raii::make_file_path_lexically_normal<cat::path_os::nt>(
-                      g_tests_alloc, u"\\\\?\\C:\\a\\..\\."
+      g_tests_alloc, u"\\\\?\\C:\\a\\..\\."
    )
                       .verify();
    cat::verify(verbatim == u"\\\\?\\C:\\a\\..\\.");

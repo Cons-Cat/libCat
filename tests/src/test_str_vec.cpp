@@ -336,23 +336,21 @@ $test(str_vec_variadic_concat) {
    cat::raii::zstr_vec managed =
       cat::raii::make_zstr_vec(arena.alloc, cat::str_view("f")).verify();
 
-   cat::str_vec concatenated =
-      cat::make_str_vec(
-         arena.alloc, cat::str_view("a"), cat::zstr_view("b"), inplace,
-         z_inplace, manual, managed
-      )
-         .verify();
+   cat::str_vec concatenated = cat::make_str_vec(
+      arena.alloc, cat::str_view("a"), cat::zstr_view("b"), inplace, z_inplace,
+      manual, managed
+   )
+                                  .verify();
    $defer {
       concatenated.free(arena.alloc);
    };
    cat::verify(concatenated == "abcdef");
 
-   cat::zstr_vec z_concatenated =
-      cat::make_zstr_vec(
-         arena.alloc, cat::str_view("a"), cat::zstr_view("b"), inplace,
-         z_inplace, manual, managed
-      )
-         .verify();
+   cat::zstr_vec z_concatenated = cat::make_zstr_vec(
+      arena.alloc, cat::str_view("a"), cat::zstr_view("b"), inplace, z_inplace,
+      manual, managed
+   )
+                                     .verify();
    $defer {
       z_concatenated.free(arena.alloc);
    };
@@ -360,12 +358,11 @@ $test(str_vec_variadic_concat) {
    cat::verify(z_concatenated.data()[z_concatenated.size()] == '\0');
    cat::verify(z_concatenated == "abcdef");
 
-   cat::raii::str_vec managed_concatenated =
-      cat::raii::make_str_vec(
-         arena.alloc, cat::str_view("a"), cat::zstr_view("b"), inplace,
-         z_inplace, manual, managed
-      )
-         .verify();
+   cat::raii::str_vec managed_concatenated = cat::raii::make_str_vec(
+      arena.alloc, cat::str_view("a"), cat::zstr_view("b"), inplace, z_inplace,
+      manual, managed
+   )
+                                                .verify();
    cat::verify(managed_concatenated == "abcdef");
 
    cat::wstr_inplace wide_inplace = L"c";
@@ -378,23 +375,21 @@ $test(str_vec_variadic_concat) {
    cat::raii::wzstr_vec wide_managed =
       cat::raii::make_wzstr_vec(arena.alloc, cat::wstr_view(L"f")).verify();
 
-   cat::wstr_vec wide_concatenated =
-      cat::make_wstr_vec(
-         arena.alloc, cat::wstr_view(L"a"), cat::wzstr_view(L"b"), wide_inplace,
-         wide_z_inplace, wide_manual, wide_managed
-      )
-         .verify();
+   cat::wstr_vec wide_concatenated = cat::make_wstr_vec(
+      arena.alloc, cat::wstr_view(L"a"), cat::wzstr_view(L"b"), wide_inplace,
+      wide_z_inplace, wide_manual, wide_managed
+   )
+                                        .verify();
    $defer {
       wide_concatenated.free(arena.alloc);
    };
    cat::verify(wide_concatenated == L"abcdef");
 
-   cat::raii::wzstr_vec wide_managed_concatenated =
-      cat::raii::make_wzstr_vec(
-         arena.alloc, cat::wstr_view(L"a"), cat::wzstr_view(L"b"), wide_inplace,
-         wide_z_inplace, wide_manual, wide_managed
-      )
-         .verify();
+   cat::raii::wzstr_vec wide_managed_concatenated = cat::raii::make_wzstr_vec(
+      arena.alloc, cat::wstr_view(L"a"), cat::wzstr_view(L"b"), wide_inplace,
+      wide_z_inplace, wide_manual, wide_managed
+   )
+                                                       .verify();
    cat::verify(wide_managed_concatenated.size() == 6u);
    cat::verify(
       wide_managed_concatenated.data()[wide_managed_concatenated.size()]

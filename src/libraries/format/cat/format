@@ -616,11 +616,10 @@ struct format_memory_buffer : format_buffer {
 
       char* p_new_string;
       if (self.m_p_string == self.m_storage) {
-         p_new_string =
-            $prop(
-               self.m_allocator.template alloc_multi_uninit<char>(new_capacity)
-            )
-               .data();
+         p_new_string = $prop(
+            self.m_allocator.template alloc_multi_uninit<char>(new_capacity)
+         )
+                           .data();
 
          copy_memory(self.m_storage, p_new_string, self.m_length);
       } else {

@@ -443,11 +443,11 @@ $test(coroutine_make_coroutine) {
    // Lambdas are coroutines too.
    {
       allocated_eager incremented = cat::make_coroutine(
-                                       g_tests_alloc,
-                                       [](int4 value) -> allocated_eager {
-                                          co_return value + 1;
-                                       },
-                                       9
+         g_tests_alloc,
+         [](int4 value) -> allocated_eager {
+            co_return value + 1;
+         },
+         9
       )
                                        .verify();
       cat::verify(incremented.m_handle.promise().value == 10);

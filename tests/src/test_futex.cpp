@@ -46,11 +46,9 @@ $test(futex_syscalls) {
    cat::verify(nix::robust_futex::owner_exited_abnormally(owner_died));
 
    auto const woken = nix::sys_futex(
-                         futex_word,
-                         nix::make_futex_op(
-                            futex_command::wake, futex_options::private_process
-                         ),
-                         1u, nullptr, nullptr, 0u
+      futex_word,
+      nix::make_futex_op(futex_command::wake, futex_options::private_process),
+      1u, nullptr, nullptr, 0u
    )
                          .verify();
    cat::verify(woken == 0u);
@@ -487,16 +485,16 @@ $test(futex_wait_flags) {
          .kernel_reserved = 0u,
       };
       return nix::sys_futex_waitv(
-                cat::span{&waiter, 1u}, nix::futex_waitv_call_flags::none,
-                nullptr, cat::int4{}
+         cat::span{&waiter, 1u}, nix::futex_waitv_call_flags::none, nullptr,
+         cat::int4{}
       )
          .error();
    };
    auto const wait = [&](futex_wait_flags flags) -> linux_error {
       return nix::sys_futex_wait(
-                words[0], 1u, 0xffffffffu,
-                cat::to_underlying(flags | futex_wait_flags::private_process),
-                nullptr, cat::to_underlying(nix::clock_id::monotonic)
+         words[0], 1u, 0xffffffffu,
+         cat::to_underlying(flags | futex_wait_flags::private_process), nullptr,
+         cat::to_underlying(nix::clock_id::monotonic)
       )
          .error();
    };

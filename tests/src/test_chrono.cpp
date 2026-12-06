@@ -154,11 +154,10 @@ $test(vdso_time_hooks) {
 #endif
 
 $test(timerfd_syscalls) {
-   nix::file_descriptor const fd =
-      nix::sys_timerfd_create(
-         nix::clock_id::monotonic, nix::timerfd_flags::close_exec
-      )
-         .verify();
+   nix::file_descriptor const fd = nix::sys_timerfd_create(
+      nix::clock_id::monotonic, nix::timerfd_flags::close_exec
+   )
+                                      .verify();
 
    nix::itimerspec const one_shot = {
       .interval = nix::make_timespec(nanoseconds(0)),
@@ -225,11 +224,10 @@ $test(os_timer) {
    );
    timer.close().verify();
 
-   monotonic_timer idle =
-      nix::create_clock_timerfd(
-         nix::timerfd_flags::close_exec | nix::timerfd_flags::nonblocking
-      )
-         .verify();
+   monotonic_timer idle = nix::create_clock_timerfd(
+      nix::timerfd_flags::close_exec | nix::timerfd_flags::nonblocking
+   )
+                             .verify();
    nix::scaredy_nix<cat::uint8> const idle_wait = idle.wait();
    cat::verify(idle_wait.is_empty());
    cat::verify(idle_wait.error() == nix::linux_error::again);

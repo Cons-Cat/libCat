@@ -402,15 +402,14 @@ $test(fmt_long_pattern_substitutes) {
    };
    auto allocator = make_allocator_linear(page);
 
-   cat::str_vec const formatted =
-      cat::fmt(
-         allocator,
-         "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:"
-         "{}:{}:{}:{}:{}:{}:{}:{}",
-         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-         20, 21, 22, 23
-      )
-         .verify();
+   cat::str_vec const formatted = cat::fmt(
+      allocator,
+      "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:"
+      "{}:{}:{}:{}:{}:{}:{}:{}",
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      21, 22, 23
+   )
+                                     .verify();
 
    cat::verify(
       (formatted
@@ -468,12 +467,11 @@ $test(fmt_public_type_families) {
    cat::source_location const location = cat::source_location::current();
    cat::str_vec const location_text =
       cat::fmt(allocator, "{}", location).verify();
-   cat::str_vec const location_expected =
-      cat::fmt(
-         allocator, "{}:{}:{}:{}", location.file_name(), location.line(),
-         location.column(), location.function_name()
-      )
-         .verify();
+   cat::str_vec const location_expected = cat::fmt(
+      allocator, "{}:{}:{}:{}", location.file_name(), location.line(),
+      location.column(), location.function_name()
+   )
+                                             .verify();
    cat::verify(location_text == location_expected);
 
    allocator.reset();
@@ -534,11 +532,10 @@ $test(fmt_public_type_families) {
    allocator.reset();
    cat::normal_distribution normal(1.5, 0.5);
    cat::str_vec const normal_text = cat::fmt(allocator, "{}", normal).verify();
-   cat::str_vec const normal_expected =
-      cat::fmt(
-         allocator, "(mean={}, stddev={})", normal.mean(), normal.stddev()
-      )
-         .verify();
+   cat::str_vec const normal_expected = cat::fmt(
+      allocator, "(mean={}, stddev={})", normal.mean(), normal.stddev()
+   )
+                                           .verify();
    cat::verify(normal_text == normal_expected);
 
    allocator.reset();

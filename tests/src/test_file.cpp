@@ -20,7 +20,7 @@ $test(file_executable_path) {
 
 $test(file_handle_lifecycle) {
    auto file_path = cat::make_file_path_unique(
-                       g_tests_alloc, "/tmp/libcat-file-lifecycle-%%%%"
+      g_tests_alloc, "/tmp/libcat-file-lifecycle-%%%%"
    )
                        .verify();
    $defer {
@@ -28,11 +28,10 @@ $test(file_handle_lifecycle) {
       file_path.free(g_tests_alloc);
    };
 
-   auto handle =
-      cat::file_handle::open(
-         file_path, cat::file_access::read_write, cat::file_creation::create_new
-      )
-         .verify();
+   auto handle = cat::file_handle::open(
+      file_path, cat::file_access::read_write, cat::file_creation::create_new
+   )
+                    .verify();
    cat::verify(handle.is_open());
 
    cat::native_handle const native = handle.native_handle();
@@ -78,11 +77,10 @@ $test(file_handle_io_and_metadata) {
       file_path.free(g_tests_alloc);
    };
 
-   auto handle =
-      cat::file_handle::open(
-         file_path, cat::file_access::read_write, cat::file_creation::create_new
-      )
-         .verify();
+   auto handle = cat::file_handle::open(
+      file_path, cat::file_access::read_write, cat::file_creation::create_new
+   )
+                    .verify();
 
    cat::verify(handle.write("abcdef").verify() == 6u);
    cat::verify(handle.seek(0, cat::seek_origin::beginning).verify() == 0u);
@@ -124,8 +122,8 @@ $test(file_handle_io_and_metadata) {
 
    handle.close().verify();
    auto truncated = cat::file_handle::open(
-                       file_path, cat::file_access::read_write,
-                       cat::file_creation::truncate_existing
+      file_path, cat::file_access::read_write,
+      cat::file_creation::truncate_existing
    )
                        .verify();
    cat::verify(
@@ -135,7 +133,7 @@ $test(file_handle_io_and_metadata) {
 
 $test(file_handle_anchored_open) {
    auto directory_path = cat::make_file_path_unique(
-                            g_tests_alloc, "/tmp/libcat-file-directory-%%%%"
+      g_tests_alloc, "/tmp/libcat-file-directory-%%%%"
    )
                             .verify();
    auto child_path = cat::make_file_path(g_tests_alloc, "child").verify();
@@ -152,15 +150,14 @@ $test(file_handle_anchored_open) {
    )
       .verify();
 
-   auto directory =
-      cat::file_handle::open(
-         directory_path, cat::file_access::read,
-         cat::file_creation::open_existing, cat::file_flags::directory
-      )
-         .verify();
+   auto directory = cat::file_handle::open(
+      directory_path, cat::file_access::read, cat::file_creation::open_existing,
+      cat::file_flags::directory
+   )
+                       .verify();
    auto child = cat::file_handle::open_at(
-                   directory, child_path, cat::file_access::read_write,
-                   cat::file_creation::create_new
+      directory, child_path, cat::file_access::read_write,
+      cat::file_creation::create_new
    )
                    .verify();
    cat::verify(child.write("anchored").verify() == 8u);
@@ -186,11 +183,10 @@ $test(mapped_file_handle_read_only) {
       file_path.free(g_tests_alloc);
    };
 
-   auto file =
-      cat::file_handle::open(
-         file_path, cat::file_access::read_write, cat::file_creation::create_new
-      )
-         .verify();
+   auto file = cat::file_handle::open(
+      file_path, cat::file_access::read_write, cat::file_creation::create_new
+   )
+                  .verify();
    cat::verify(file.write("mapped data").verify() == 11u);
    file.close().verify();
 
@@ -229,11 +225,10 @@ $test(mapped_file_handle_shared_write_and_move) {
       file_path.free(g_tests_alloc);
    };
 
-   auto file =
-      cat::file_handle::open(
-         file_path, cat::file_access::read_write, cat::file_creation::create_new
-      )
-         .verify();
+   auto file = cat::file_handle::open(
+      file_path, cat::file_access::read_write, cat::file_creation::create_new
+   )
+                  .verify();
    cat::verify(file.write("abcdef").verify() == 6u);
 
    auto mapped = cat::mapped_file_handle::map(cat::move(file)).verify();
@@ -283,11 +278,10 @@ $test(mapped_file_handle_empty_and_append) {
       file_path.free(g_tests_alloc);
    };
 
-   auto mapped =
-      cat::mapped_file_handle::open(
-         file_path, cat::file_access::read_write, cat::file_creation::create_new
-      )
-         .verify();
+   auto mapped = cat::mapped_file_handle::open(
+      file_path, cat::file_access::read_write, cat::file_creation::create_new
+   )
+                    .verify();
    cat::verify(mapped.is_open());
    cat::verify(!mapped.is_mapped());
    cat::verify(mapped.address() == nullptr);

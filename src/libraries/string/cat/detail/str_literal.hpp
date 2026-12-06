@@ -17,7 +17,6 @@ operator basic_str_span<CharT const, str_flags{}>() const
 }
 
 template <typename CharT, idx size>
-basic_str_literal(array<CharT, size> const&)
-   -> basic_str_literal<CharT, size>;
+basic_str_literal(array<CharT, size> const&) -> basic_str_literal<CharT, size>;
 
 }  // namespace cat

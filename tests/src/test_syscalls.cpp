@@ -197,12 +197,11 @@ $test(syscall_kernel_version) {
 $test(syscall_io_basic) {
    auto _ = nix::sys_unlink(tmp_basic);
 
-   nix::file_descriptor fd =
-      nix::sys_creat(
-         tmp_basic,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_creat(
+      tmp_basic,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
    cat::verify(fd.value >= 0u);
 
    cat::idx written =
@@ -248,12 +247,11 @@ $test(syscall_io_basic) {
 
 $test(syscall_io_vector) {
    auto _ = nix::sys_unlink(tmp_basic);
-   nix::file_descriptor fd =
-      nix::sys_creat(
-         tmp_basic,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_creat(
+      tmp_basic,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
 
    nix::io_vector vecs[2] = {
       nix::io_vector(
@@ -318,12 +316,11 @@ $test(syscall_pipe_dup) {
 
 $test(syscall_fcntl_flock) {
    auto _ = nix::sys_unlink(tmp_basic);
-   nix::file_descriptor fd =
-      nix::sys_creat(
-         tmp_basic,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_creat(
+      tmp_basic,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
 
    // Read the descriptor flags back. The set side requires packing a bit into
    // the syscall's third register, which is awkward to express via
@@ -344,12 +341,11 @@ $test(syscall_fcntl_flock) {
 
 $test(syscall_fs_metadata) {
    auto _ = nix::sys_unlink(tmp_basic);
-   nix::file_descriptor fd =
-      nix::sys_creat(
-         tmp_basic,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_creat(
+      tmp_basic,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
    nix::sys_write(fd, payload_short.data(), payload_short_length).verify();
    nix::sys_close(fd).verify();
    nix::sys_chmod(
@@ -411,12 +407,11 @@ $test(syscall_fs_metadata) {
 
 $test(syscall_fs_mode) {
    auto _ = nix::sys_unlink(tmp_basic);
-   nix::file_descriptor fd =
-      nix::sys_creat(
-         tmp_basic,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_creat(
+      tmp_basic,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
 
    nix::sys_chmod(
       tmp_basic,
@@ -470,18 +465,16 @@ $test(syscall_fs_directories) {
    )
       .verify();
 
-   nix::file_descriptor dir_fd =
-      nix::sys_open(
-         tmp_dir, nix::open_mode::read_only, nix::open_flags::directory
-      )
-         .verify();
+   nix::file_descriptor dir_fd = nix::sys_open(
+      tmp_dir, nix::open_mode::read_only, nix::open_flags::directory
+   )
+                                    .verify();
    alignas(8) char dirent_buf[1'024] = {};
-   cat::idx bytes =
-      nix::sys_getdents64(
-         dir_fd, reinterpret_cast<nix::linux_dirent64*>(dirent_buf),
-         sizeof(dirent_buf)
-      )
-         .verify();
+   cat::idx bytes = nix::sys_getdents64(
+      dir_fd, reinterpret_cast<nix::linux_dirent64*>(dirent_buf),
+      sizeof(dirent_buf)
+   )
+                       .verify();
    cat::verify(bytes > 0);
    nix::sys_close(dir_fd).verify();
 
@@ -494,11 +487,10 @@ $test(syscall_fs_directories) {
 
    nix::sys_chdir(tmp_dir).verify();
    nix::sys_chdir(&cwd[0]).verify();
-   nix::file_descriptor cwd_fd =
-      nix::sys_open(
-         &cwd[0], nix::open_mode::read_only, nix::open_flags::directory
-      )
-         .verify();
+   nix::file_descriptor cwd_fd = nix::sys_open(
+      &cwd[0], nix::open_mode::read_only, nix::open_flags::directory
+   )
+                                    .verify();
    nix::sys_fchdir(cwd_fd).verify();
    nix::sys_close(cwd_fd).verify();
 
@@ -576,13 +568,12 @@ $test(syscall_fs_links) {
 $test(syscall_fs_at_variants) {
    auto _ = nix::sys_unlink(tmp_atfile);
 
-   nix::file_descriptor fd =
-      nix::sys_openat(
-         nix::at_fdcwd, tmp_atfile, nix::open_mode::read_write,
-         nix::open_flags::create | nix::open_flags::truncate,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_openat(
+      nix::at_fdcwd, tmp_atfile, nix::open_mode::read_write,
+      nix::open_flags::create | nix::open_flags::truncate,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
    nix::sys_close(fd).verify();
 
    nix::open_how how = {
@@ -614,13 +605,12 @@ $test(syscall_fs_at_variants) {
 
 $test(syscall_memory) {
    constexpr cat::uword bytes = cat::page_size;
-   cat::byte* p_mapping =
-      nix::sys_mmap(
-         nullptr, bytes, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* p_mapping = nix::sys_mmap(
+      nullptr, bytes, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                             .verify();
    cat::verify(p_mapping != nullptr);
    // Touch the page to confirm it's mapped.
    *p_mapping = cat::byte(42u);
@@ -665,13 +655,12 @@ $test(syscall_memory) {
    // modified or unmapped, so probe it on a throwaway mapping rather than
    // `p_mapping`.
    if (nix::has_sys_mseal()) {
-      cat::byte* p_sealed =
-         nix::sys_mmap(
-            nullptr, bytes, nix::memory_protection_flags::read_write,
-            nix::memory_flags::privately | nix::memory_flags::anonymous,
-            nix::invalid_file_descriptor, 0
-         )
-            .verify();
+      cat::byte* p_sealed = nix::sys_mmap(
+         nullptr, bytes, nix::memory_protection_flags::read_write,
+         nix::memory_flags::privately | nix::memory_flags::anonymous,
+         nix::invalid_file_descriptor, 0
+      )
+                               .verify();
       auto mseal_result = nix::sys_mseal(p_sealed, bytes);
       cat::verify(
          mseal_result.has_value() || is_denied_or_invalid(mseal_result.error())
@@ -699,20 +688,18 @@ $test(syscall_memory) {
 
    // `msync` flushes a file-backed mapping. Anonymous ranges also accept it.
    auto unused_unlink_msync = nix::sys_unlink(tmp_msync);
-   nix::file_descriptor fd =
-      nix::sys_openat(
-         nix::at_fdcwd, tmp_msync, nix::open_mode::read_write,
-         nix::open_flags::create | nix::open_flags::truncate,
-         nix::file_permissions::user_read | nix::file_permissions::user_write
-      )
-         .verify();
+   nix::file_descriptor fd = nix::sys_openat(
+      nix::at_fdcwd, tmp_msync, nix::open_mode::read_write,
+      nix::open_flags::create | nix::open_flags::truncate,
+      nix::file_permissions::user_read | nix::file_permissions::user_write
+   )
+                                .verify();
    nix::sys_ftruncate(fd, bytes).verify();
-   cat::byte* p_file_map =
-      nix::sys_mmap(
-         nullptr, bytes, nix::memory_protection_flags::read_write,
-         nix::memory_flags::shared, fd, 0
-      )
-         .verify();
+   cat::byte* p_file_map = nix::sys_mmap(
+      nullptr, bytes, nix::memory_protection_flags::read_write,
+      nix::memory_flags::shared, fd, 0
+   )
+                              .verify();
    p_file_map[0] = cat::byte(7u);
    nix::sys_msync(p_file_map, bytes, nix::msync_flags::sync).verify();
    nix::sys_msync(p_file_map, bytes, nix::msync_flags::async).verify();
@@ -755,13 +742,12 @@ $test(syscall_read_self_statm) {
    // call after a fresh mapping should report at least as much total VM.
    cat::idx const before = statm.total_pages;
    constexpr cat::uword bytes = 64u * cat::page_size;
-   cat::byte* p_mapping =
-      nix::sys_mmap(
-         nullptr, bytes, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* p_mapping = nix::sys_mmap(
+      nullptr, bytes, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                             .verify();
    nix::statm after = nix::read_self_statm().verify();
    cat::verify(after.total_pages >= before);
    nix::sys_munmap(p_mapping, bytes).verify();
@@ -779,15 +765,14 @@ $test(syscall_read_self_anon_smaps) {
    cat::idx const mapped_before = smaps.mapped_bytes;
    cat::idx const resident_before = smaps.resident_bytes;
    constexpr cat::uword bytes = 64u * cat::page_size;
-   cat::byte* p_mapping =
-      nix::sys_mmap(
-         nullptr, bytes, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately
-            | nix::memory_flags::populate
-            | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* p_mapping = nix::sys_mmap(
+      nullptr, bytes, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately
+         | nix::memory_flags::populate
+         | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                             .verify();
    p_mapping[0] = cat::byte(42u);
    nix::anon_smaps after = nix::read_self_anon_smaps().verify();
    cat::verify(after.mapped_bytes >= mapped_before);
@@ -802,15 +787,14 @@ $test(syscall_read_self_anon_smaps_many_mappings) {
    cat::array<cat::byte*, mapping_count> mappings;
    for (idx i = 0u; i < mapping_count; ++i) {
       // Alternating protections keep the kernel from merging neighbors.
-      mappings[i] =
-         nix::sys_mmap(
-            nullptr, cat::page_size,
-            i % 2u == 0u ? nix::memory_protection_flags::read_write
-                         : nix::memory_protection_flags::read,
-            nix::memory_flags::privately | nix::memory_flags::anonymous,
-            nix::invalid_file_descriptor, 0
-         )
-            .verify();
+      mappings[i] = nix::sys_mmap(
+         nullptr, cat::page_size,
+         i % 2u == 0u ? nix::memory_protection_flags::read_write
+                      : nix::memory_protection_flags::read,
+         nix::memory_flags::privately | nix::memory_flags::anonymous,
+         nix::invalid_file_descriptor, 0
+      )
+                       .verify();
    }
 
    nix::anon_smaps const smaps = nix::read_self_anon_smaps().verify();
@@ -831,13 +815,12 @@ $test(syscall_mmap_munmap_errors) {
    cat::verify(empty.is_empty());
    cat::verify(empty.error() == nix::linux_error::inval);
 
-   cat::byte* const p_mapping =
-      nix::sys_mmap(
-         nullptr, cat::page_size, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* const p_mapping = nix::sys_mmap(
+      nullptr, cat::page_size, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                                   .verify();
    // An unmapped address must be page aligned.
    nix::scaredy_nix<void> const misaligned = nix::sys_munmap(p_mapping + 1, 1u);
    cat::verify(misaligned.is_empty());
@@ -847,21 +830,19 @@ $test(syscall_mmap_munmap_errors) {
 
 $test(syscall_mremap) {
    // Map two pages and write a sentinel into the first.
-   cat::byte* p_old =
-      nix::sys_mmap(
-         nullptr, 2 * cat::page_size, nix::memory_protection_flags::read_write,
-         nix::memory_flags::privately | nix::memory_flags::anonymous,
-         nix::invalid_file_descriptor, 0
-      )
-         .verify();
+   cat::byte* p_old = nix::sys_mmap(
+      nullptr, 2 * cat::page_size, nix::memory_protection_flags::read_write,
+      nix::memory_flags::privately | nix::memory_flags::anonymous,
+      nix::invalid_file_descriptor, 0
+   )
+                         .verify();
    p_old[0] = cat::byte(42u);
 
    // Grow to four pages, allowing the kernel to relocate the mapping. The
    // contents move with it, so the sentinel survives at the (possibly new)
    // address.
    cat::byte* p_grown = nix::sys_mremap(
-                           p_old, 2 * cat::page_size, 4 * cat::page_size,
-                           nix::mremap_flags::may_move
+      p_old, 2 * cat::page_size, 4 * cat::page_size, nix::mremap_flags::may_move
    )
                            .verify();
    cat::verify(p_grown != nullptr);
@@ -869,21 +850,19 @@ $test(syscall_mremap) {
 
    // Shrink in place: a shrink never needs to relocate, so even without
    // `may_move` it succeeds at the same address.
-   cat::byte* p_shrunk =
-      nix::sys_mremap(
-         p_grown, 4 * cat::page_size, cat::page_size, nix::mremap_flags::none
-      )
-         .verify();
+   cat::byte* p_shrunk = nix::sys_mremap(
+      p_grown, 4 * cat::page_size, cat::page_size, nix::mremap_flags::none
+   )
+                            .verify();
    cat::verify(p_shrunk == p_grown);
    cat::verify(p_shrunk[0] == 42u);
 
    // A same-size remap without `may_move` is a no-op that returns the same
    // address.
-   cat::byte* p_same =
-      nix::sys_mremap(
-         p_shrunk, cat::page_size, cat::page_size, nix::mremap_flags::none
-      )
-         .verify();
+   cat::byte* p_same = nix::sys_mremap(
+      p_shrunk, cat::page_size, cat::page_size, nix::mremap_flags::none
+   )
+                          .verify();
    cat::verify(p_same == p_shrunk);
 
    nix::sys_munmap(p_shrunk, cat::page_size).verify();
@@ -1032,11 +1011,10 @@ $test(syscall_socket_pair) {
    sent = nix::sys_sendto(a, payload_two.data(), payload_two_length).verify();
    cat::verify(sent == payload_two_length);
    char explicit_null_buffer[8] = {};
-   got =
-      nix::sys_recv(
-         b, explicit_null_buffer, sizeof(explicit_null_buffer), nullptr, nullptr
-      )
-         .verify();
+   got = nix::sys_recv(
+      b, explicit_null_buffer, sizeof(explicit_null_buffer), nullptr, nullptr
+   )
+            .verify();
    cat::verify(got == 2u);
    cat::verify(explicit_null_buffer[0] == 'h');
    sent = nix::sys_sendto(a, payload_two.data(), payload_two_length).verify();
@@ -1133,13 +1111,13 @@ $test(syscall_random) {
 #endif
 
    cat::idx got = nix::sys_getrandom(
-                     buffer, sizeof(buffer), nix::getrandom_flags::nonblocking
+      buffer, sizeof(buffer), nix::getrandom_flags::nonblocking
    )
                      .verify();
    cat::verify(got == sizeof(buffer));
 
    got = nix::syscall_volatile<cat::idx>(
-            318, buffer, sizeof(buffer), nix::getrandom_flags::nonblocking
+      318, buffer, sizeof(buffer), nix::getrandom_flags::nonblocking
    )
             .verify();
    cat::verify(got == sizeof(buffer));
@@ -1151,12 +1129,11 @@ $test(syscall_optional_six_x) {
    // `cachestat` (Linux 6.5+).
    if (nix::has_sys_cachestat()) {
       auto _ = nix::sys_unlink(tmp_basic);
-      nix::file_descriptor fd =
-         nix::sys_creat(
-            tmp_basic,
-            nix::file_permissions::user_read | nix::file_permissions::user_write
-         )
-            .verify();
+      nix::file_descriptor fd = nix::sys_creat(
+         tmp_basic,
+         nix::file_permissions::user_read | nix::file_permissions::user_write
+      )
+                                   .verify();
       nix::sys_write(fd, payload_short.data(), payload_short_length).verify();
       nix::cachestat_range range = {.offset = 0, .length = 4};
       nix::cachestat_stats out{};

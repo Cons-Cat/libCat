@@ -1630,7 +1630,7 @@ $test(devec_factories) {
 
    cat::uniform_int_distribution<int4> distribution(-4, 7);
    cat::devec<int4> distributed = cat::make_devec_filled_random<int4>(
-                                     g_tests_alloc, 11u, engine, distribution
+      g_tests_alloc, 11u, engine, distribution
    )
                                      .verify();
    cat::verify(distributed.size() == 11u);

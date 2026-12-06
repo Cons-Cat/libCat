@@ -3008,7 +3008,7 @@ $test(raii_vec_allocation_failure) {
    allocator.fail_after(0u);
    cat::verify(!cat::raii::make_vec<
                    int4, allocator_failing, cat::vec_flags::initial_growth(4u)>(
-                   allocator, {1_i4}
+      allocator, {1_i4}
    )
                    .has_value());
    allocator.never_fail();

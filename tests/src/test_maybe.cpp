@@ -513,9 +513,9 @@ $test(maybe_monadic_chains) {
    // Type-converting transform.
    cat::verify(
       moo.transform(
-            [](int4 input) -> uint8 {
-               return static_cast<uint8>(input * 2);
-            }
+         [](int4 input) -> uint8 {
+            return static_cast<uint8>(input * 2);
+         }
       ).value()
       == 4u
    );
@@ -527,9 +527,9 @@ $test(maybe_monadic_chains) {
 
    moo = cat::nullopt;
    cat::verify(moo.transform(
-                     [](int4 input) {
-                        return input * 2;
-                     }
+      [](int4 input) {
+         return input * 2;
+      }
    ).is_empty());
 
    // `and_then` on a disengaged source must not invoke the callable.

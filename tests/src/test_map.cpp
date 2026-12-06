@@ -1090,11 +1090,11 @@ $test(make_map) {
 
    // A duplicate key keeps its first value.
    cat::map<int4, int4> map = cat::make_map<int4, int4>(
-                                 pager,
-                                 {
-                                    {1, 10},
-                                    {2, 20},
-                                    {1, 30}
+      pager,
+      {
+         {1, 10},
+         {2, 20},
+         {1, 30}
    }
    )
                                  .verify();
@@ -1116,10 +1116,10 @@ $test(make_map) {
    cat::verify(raii_empty.insert(1, 2).has_value());
 
    auto raii_map = cat::raii::make_map<int4, int4>(
-                      allocator,
-                      {
-                         {1, 10},
-                         {1, 30}
+      allocator,
+      {
+         {1, 10},
+         {1, 30}
    }
    )
                       .verify();

@@ -112,15 +112,14 @@ init_parent_process_tls() noexcept(!__has_feature(cxx_exceptions)) {
    using enum nix::memory_protection_flags;
    using enum nix::memory_flags;
 
-   cat::byte* const p_slab =
-      nix::sys_mmap(
-         nullptr, slab_bytes, read_write, privately | anonymous,
-         // Anonymous mappings require fd = -1 and offset = 0.
-         nix::invalid_file_descriptor, 0u
-      )
-         // In the unlikely event that the kernel refused to map the slab, fail
-         // fast
-         .assert();
+   cat::byte* const p_slab = nix::sys_mmap(
+      nullptr, slab_bytes, read_write, privately | anonymous,
+      // Anonymous mappings require fd = -1 and offset = 0.
+      nix::invalid_file_descriptor, 0u
+   )
+                                // In the unlikely event that the kernel refused
+                                // to map the slab, fail fast
+                                .assert();
 
    cat::uintptr const buffer_end_inclusive =
       cat::uintptr(p_slab) + slab_bytes - sizeof(void*);

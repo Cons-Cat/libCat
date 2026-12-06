@@ -421,7 +421,7 @@ dangling_raii_set_allocator_dyn(cat::span<cat::byte> arena) -> auto {
 
 using linear_raii_set =
    __typeof_unqual(cat::raii::make_set<cat::uint8, cat::allocator_linear>(
-                      cat::declval<cat::allocator_linear&>()
+      cat::declval<cat::allocator_linear&>()
    )
                       .value());
 

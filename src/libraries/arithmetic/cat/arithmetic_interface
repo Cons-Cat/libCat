@@ -445,8 +445,8 @@ is_nothrow_negation() -> bool {
    }
 }
 
-// `D`'s implicit conversion into its `raw_type` lets built-in operators take raw
-// operands that `D`'s own operators do not.
+// `D`'s implicit conversion into its `raw_type` lets built-in operators take
+// raw operands that `D`'s own operators do not.
 template <typename D, typename T>
 concept is_builtin_competing_operand =
    __is_arithmetic(T) && requires { typename D::raw_type; }
@@ -504,8 +504,7 @@ struct plus_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_plus<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_plus<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_plus<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -516,13 +515,13 @@ struct plus_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_plus<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_plus<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_plus<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_plus<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator+(Self const&, T const&) -> void = delete;
 
@@ -531,8 +530,7 @@ struct plus_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_plus<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_plus<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_plus<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -543,13 +541,13 @@ struct plus_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_plus<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_plus<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_plus<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_plus<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator+(T const&, Self const&) -> void = delete;
 
@@ -761,8 +759,7 @@ struct minus_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_subtract_by<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_subtract_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -773,13 +770,14 @@ struct minus_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_subtract_by<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_subtract_by<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_subtract_by<
+                     Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator-(Self const&, T const&) -> void = delete;
 
@@ -788,8 +786,7 @@ struct minus_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_minus<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_subtract_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -800,13 +797,14 @@ struct minus_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_minus<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_minus<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_subtract_by<
+                     Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator-(T const&, Self const&) -> void = delete;
 
@@ -1020,8 +1018,7 @@ struct multiply_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_multiply<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_multiply<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_multiply<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1032,13 +1029,13 @@ struct multiply_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_multiply<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_multiply<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_multiply<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_multiply<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator*(Self const&, T const&) -> void = delete;
 
@@ -1047,8 +1044,7 @@ struct multiply_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_multiply<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_multiply<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_multiply<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1059,13 +1055,13 @@ struct multiply_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_multiply<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_multiply<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_multiply<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_multiply<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator*(T const&, Self const&) -> void = delete;
 
@@ -1279,8 +1275,7 @@ struct divide_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_divide_by<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_divide_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_divide_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1291,13 +1286,13 @@ struct divide_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_divide_by<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_divide_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_divide_by<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_divide_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator/(Self const&, T const&) -> void = delete;
 
@@ -1306,8 +1301,7 @@ struct divide_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_divide<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_divide_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_divide_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1318,13 +1312,13 @@ struct divide_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_divide<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_divide_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_divide<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_divide_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator/(T const&, Self const&) -> void = delete;
 
@@ -1538,8 +1532,7 @@ struct bit_and_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_bit_and<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_and<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_bit_and<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1550,13 +1543,13 @@ struct bit_and_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_bit_and<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_and<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_bit_and<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_bit_and<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator&(Self const&, T const&) -> void = delete;
 
@@ -1565,8 +1558,7 @@ struct bit_and_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_bit_and<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_and<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_bit_and<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1577,13 +1569,13 @@ struct bit_and_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_bit_and<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_and<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_bit_and<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_bit_and<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator&(T const&, Self const&) -> void = delete;
 
@@ -1797,8 +1789,7 @@ struct bit_or_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_bit_or<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_or<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_bit_or<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1809,13 +1800,13 @@ struct bit_or_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_bit_or<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_or<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_bit_or<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_bit_or<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator|(Self const&, T const&) -> void = delete;
 
@@ -1824,8 +1815,7 @@ struct bit_or_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_bit_or<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_or<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_bit_or<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -1836,13 +1826,13 @@ struct bit_or_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_bit_or<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_or<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_bit_or<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_bit_or<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator|(T const&, Self const&) -> void = delete;
 
@@ -2055,8 +2045,7 @@ struct bit_xor_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_bit_xor<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_bit_xor<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2067,13 +2056,13 @@ struct bit_xor_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_bit_xor<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_bit_xor<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_bit_xor<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator^(Self const&, T const&) -> void = delete;
 
@@ -2082,8 +2071,7 @@ struct bit_xor_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_bit_xor<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_bit_xor<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2094,13 +2082,13 @@ struct bit_xor_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_bit_xor<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_bit_xor<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_bit_xor<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator^(T const&, Self const&) -> void = delete;
 
@@ -2314,8 +2302,7 @@ struct modulo_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_binary_modulo_by<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_modulo_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2326,13 +2313,13 @@ struct modulo_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_binary_modulo_by<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_binary_modulo_by<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_modulo_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator%(Self const&, T const&) -> void = delete;
 
@@ -2341,8 +2328,7 @@ struct modulo_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_binary_modulo<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_binary_modulo_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2353,13 +2339,13 @@ struct modulo_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_binary_modulo<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_binary_modulo<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_binary_modulo_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator%(T const&, Self const&) -> void = delete;
 
@@ -2573,8 +2559,7 @@ struct shift_left_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_shift_left_by<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_shift_left_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_shift_left_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2585,13 +2570,13 @@ struct shift_left_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_shift_left_by<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_shift_left_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_shift_left_by<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_shift_left_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator<<(Self const&, T const&) -> void = delete;
 
@@ -2600,8 +2585,7 @@ struct shift_left_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_shift_left<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_shift_left_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_shift_left_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2612,13 +2596,13 @@ struct shift_left_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_shift_left<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_shift_left_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_shift_left<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_shift_left_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator<<(T const&, Self const&) -> void = delete;
 
@@ -2833,8 +2817,7 @@ struct shift_right_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_shift_right_by<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_shift_right_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_shift_right_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2845,13 +2828,13 @@ struct shift_right_interface {
    }
 
    template <typename Self, typename T>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_shift_right_by<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_shift_right_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_shift_right_by<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_shift_right_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator>>(Self const&, T const&) -> void = delete;
 
@@ -2860,8 +2843,7 @@ struct shift_right_interface {
          is_base_of<decay_derived, Self>
          && detail::is_builtin_competing_operand<decay_derived, T>
          && !detail::has_reverse_shift_right<Derived, T const&>
-         && (is_convertible<T const&, decay_derived>
-           && detail::has_shift_right_by<Derived, decay_derived const&>)
+         && (is_convertible<T const&, decay_derived> && detail::has_shift_right_by<Derived, decay_derived const&>)
       )
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    friend constexpr auto
@@ -2872,13 +2854,13 @@ struct shift_right_interface {
    }
 
    template <typename T, typename Self>
-      requires(
-         is_base_of<decay_derived, Self>
-         && detail::is_builtin_competing_operand<decay_derived, T>
-         && !detail::has_reverse_shift_right<Derived, T const&>
-         && !(is_convertible<T const&, decay_derived>
-           && detail::has_shift_right_by<Derived, decay_derived const&>)
-      )
+      requires(is_base_of<decay_derived, Self>
+               && detail::is_builtin_competing_operand<decay_derived, T>
+               && !detail::has_reverse_shift_right<Derived, T const&>
+               && !(
+                  is_convertible<T const&, decay_derived>
+                  && detail::has_shift_right_by<Derived, decay_derived const&>
+               ))
    friend constexpr auto
    operator>>(T const&, Self const&) -> void = delete;
 

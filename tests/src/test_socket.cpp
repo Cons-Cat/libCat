@@ -24,8 +24,8 @@ $test(socket_address_values) {
 
 $test(socket_handle_lifecycle_and_nonblocking) {
    auto handle = cat::socket_handle::create(
-                    cat::socket_domain::local, cat::socket_type::stream,
-                    cat::socket_flags::nonblocking
+      cat::socket_domain::local, cat::socket_type::stream,
+      cat::socket_flags::nonblocking
    )
                     .verify();
    cat::verify(handle.is_open());
@@ -37,13 +37,12 @@ $test(socket_handle_lifecycle_and_nonblocking) {
 
    cat::iword const handle_value =
       cat::detail::native_handle_access::value(handle.native_handle());
-   cat::idx const flags =
-      nix::sys_fcntl(
-         handle_value == -1 ? nix::invalid_file_descriptor
-                            : nix::file_descriptor(cat::uint4(handle_value)),
-         nix::fcntl_command::get_status_flags
-      )
-         .verify();
+   cat::idx const flags = nix::sys_fcntl(
+      handle_value == -1 ? nix::invalid_file_descriptor
+                         : nix::file_descriptor(cat::uint4(handle_value)),
+      nix::fcntl_command::get_status_flags
+   )
+                             .verify();
    cat::verify((flags.raw & 0x800u) != 0u);
 
    cat::native_handle const native = handle.native_handle();
@@ -89,14 +88,14 @@ $test(unix_socket_stream_round_trip) {
    cat::verify(address.path_size() == socket_path.size());
 
    auto server = cat::socket_handle::create(
-                    cat::socket_domain::local, cat::socket_type::stream
+      cat::socket_domain::local, cat::socket_type::stream
    )
                     .verify();
    server.bind(address).verify();
    server.listen(4).verify();
 
    auto client = cat::socket_handle::create(
-                    cat::socket_domain::local, cat::socket_type::stream
+      cat::socket_domain::local, cat::socket_type::stream
    )
                     .verify();
    client.connect(socket_path).verify();
@@ -105,14 +104,12 @@ $test(unix_socket_stream_round_trip) {
    auto accepted = server.accept4(cat::socket_flags::nonblocking).verify();
    cat::iword const accepted_value =
       cat::detail::native_handle_access::value(accepted.native_handle());
-   cat::idx const flags =
-      nix::sys_fcntl(
-         accepted_value == -1
-            ? nix::invalid_file_descriptor
-            : nix::file_descriptor(cat::uint4(accepted_value)),
-         nix::fcntl_command::get_status_flags
-      )
-         .verify();
+   cat::idx const flags = nix::sys_fcntl(
+      accepted_value == -1 ? nix::invalid_file_descriptor
+                           : nix::file_descriptor(cat::uint4(accepted_value)),
+      nix::fcntl_command::get_status_flags
+   )
+                             .verify();
    cat::verify((flags.raw & 0x800u) != 0u);
 
    char request[4] = {};
@@ -137,7 +134,7 @@ $test(unix_socket_stream_round_trip) {
 $test(ipv4_socket_port_zero) {
    constexpr cat::array<cat::uint1, 4u> loopback(127u, 0u, 0u, 1u);
    auto socket = cat::socket_handle::create(
-                    cat::socket_domain::ipv4, cat::socket_type::stream
+      cat::socket_domain::ipv4, cat::socket_type::stream
    )
                     .verify();
    socket.bind(cat::ipv4_socket_address(loopback, 0u)).verify();

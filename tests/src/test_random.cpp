@@ -1214,7 +1214,7 @@ $test(random_fill_factories) {
    cat::xoshiro_engine<cat::uint8> distributed_engine(101u);
    cat::uniform_int_distribution<cat::int4> distribution(-4, 7);
    auto distributed = cat::make_vec_inplace_filled_random<cat::int4, 16u>(
-                         11u, distributed_engine, distribution
+      11u, distributed_engine, distribution
    )
                          .verify();
    cat::verify(distributed.size() == 11u);
@@ -1223,32 +1223,29 @@ $test(random_fill_factories) {
    }
 
    cat::xoshiro_engine<cat::uint8> manual_engine(102u);
-   auto manual =
-      cat::make_vec_filled_random<cat::uint8>(
-         cat::allocator_ref<cat::allocator_musl_shared>(g_tests_alloc), 19u,
-         manual_engine
-      )
-         .verify();
+   auto manual = cat::make_vec_filled_random<cat::uint8>(
+      cat::allocator_ref<cat::allocator_musl_shared>(g_tests_alloc), 19u,
+      manual_engine
+   )
+                    .verify();
    cat::verify(manual.size() == 19u);
    manual.free(g_tests_alloc);
 
    cat::xoshiro_engine<cat::uint8> owned_engine(104u);
-   auto owned =
-      cat::raii::make_vec_filled_random<cat::uint8>(
-         cat::allocator_ref<cat::allocator_musl_shared>(g_tests_alloc), 23u,
-         owned_engine
-      )
-         .verify();
+   auto owned = cat::raii::make_vec_filled_random<cat::uint8>(
+      cat::allocator_ref<cat::allocator_musl_shared>(g_tests_alloc), 23u,
+      owned_engine
+   )
+                   .verify();
    cat::verify(owned.size() == 23u);
 
    cat::xoshiro_engine<cat::uint8> owned_distribution_engine(105u);
    cat::uniform_int_distribution<cat::uint8> owned_distribution(3u, 19u);
-   auto distributed_owned =
-      cat::raii::make_vec_filled_random<cat::uint8>(
-         cat::allocator_ref<cat::allocator_musl_shared>(g_tests_alloc), 17u,
-         owned_distribution_engine, owned_distribution
-      )
-         .verify();
+   auto distributed_owned = cat::raii::make_vec_filled_random<cat::uint8>(
+      cat::allocator_ref<cat::allocator_musl_shared>(g_tests_alloc), 17u,
+      owned_distribution_engine, owned_distribution
+   )
+                               .verify();
    cat::verify(distributed_owned.size() == 17u);
 }
 

@@ -442,7 +442,7 @@ dangling_raii_str_vec_allocator_str_vec_dyn(cat::span<cat::byte> arena)
 
 using linear_raii_str_vec =
    __typeof_unqual(cat::raii::make_str_vec<cat::allocator_linear>(
-                      cat::declval<cat::allocator_linear&>()
+      cat::declval<cat::allocator_linear&>()
    )
                       .value());
 
