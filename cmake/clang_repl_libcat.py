@@ -113,6 +113,15 @@ def build_xcc_args(build_dir: Path) -> list[str]:
         if val.endswith((".cpp", ".cxx", ".cc")):
             j += 1
             continue
+        # TODO: Pass sanitizers to the JIT again once the toolchain has a fix.
+        # Since LLVM's cb3713ee5bfc, `clang-repl` parses from a main file with
+        # no `FileEntry`, which crashes Clang in
+        # `CodeGenModule::isInNoSanitizeList()` for any sanitized global or
+        # function. `libcat.so` keeps its instrumentation, and the ASan runtime
+        # is still preloaded.
+        if val.startswith(("-fsanitize=", "-fno-sanitize=")):
+            j += 1
+            continue
         if val in _VALUE_TAKING:
             j += 2
             continue
