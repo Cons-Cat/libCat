@@ -217,11 +217,17 @@ x11::event::window() const noexcept -> x11::window {
 
    switch (code()) {
       case event_code::key_press:
+         [[fallthrough]];
       case event_code::key_release:
+         [[fallthrough]];
       case event_code::button_press:
+         [[fallthrough]];
       case event_code::button_release:
+         [[fallthrough]];
       case event_code::motion_notify:
+         [[fallthrough]];
       case event_code::enter_notify:
+         [[fallthrough]];
       case event_code::leave_notify:
          offset = 12u;
          break;
@@ -229,24 +235,40 @@ x11::event::window() const noexcept -> x11::window {
       // These carry the parent or event window first, and the window they
       // are about second.
       case event_code::create_notify:
+         [[fallthrough]];
       case event_code::destroy_notify:
+         [[fallthrough]];
       case event_code::unmap_notify:
+         [[fallthrough]];
       case event_code::map_notify:
+         [[fallthrough]];
       case event_code::map_request:
+         [[fallthrough]];
       case event_code::reparent_notify:
+         [[fallthrough]];
       case event_code::configure_notify:
+         [[fallthrough]];
       case event_code::configure_request:
+         [[fallthrough]];
       case event_code::gravity_notify:
+         [[fallthrough]];
       case event_code::circulate_notify:
+         [[fallthrough]];
       case event_code::circulate_request:
          offset = 8u;
          break;
       case event_code::focus_in:
+         [[fallthrough]];
       case event_code::focus_out:
+         [[fallthrough]];
       case event_code::expose:
+         [[fallthrough]];
       case event_code::visibility_notify:
+         [[fallthrough]];
       case event_code::resize_request:
+         [[fallthrough]];
       case event_code::property_notify:
+         [[fallthrough]];
       case event_code::client_message:
          offset = 4u;
          break;

@@ -282,8 +282,11 @@ days_in_month(int8 year, uint1 month) noexcept -> uint1 {
       case 2:
          return uint1(is_gregorian_leap_year(year) ? 29 : 28);
       case 4:
+         [[fallthrough]];
       case 6:
+         [[fallthrough]];
       case 9:
+         [[fallthrough]];
       case 11:
          return 30;
       default:

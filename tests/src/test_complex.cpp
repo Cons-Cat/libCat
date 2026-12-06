@@ -1379,6 +1379,7 @@ norm_edges() -> bool {
             }
             break;
          case edge::nan:
+            [[fallthrough]];
          case edge::non_zero_nan:
             if (!__builtin_isnan(norm)) {
                return false;
@@ -1842,6 +1843,7 @@ $test(complex_math_edges) {
             cat::verify(__builtin_isinf(magnitude) && magnitude > 0.0);
             break;
          case edge::nan:
+            [[fallthrough]];
          case edge::non_zero_nan:
             cat::verify(__builtin_isnan(magnitude));
             break;
