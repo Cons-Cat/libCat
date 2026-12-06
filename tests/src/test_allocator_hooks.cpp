@@ -4,6 +4,7 @@
 // Forwarding through `allocator_dyn` and `allocator_ref<*>` is exercised too.
 
 #include <cat/allocator_huge_page>
+#include <cat/allocator_inplace>
 #include <cat/allocator_linear>
 #include <cat/allocator_null>
 #include <cat/allocator_page>
@@ -449,4 +450,41 @@ $test(allocator_ref_equality_uses_is_equivalent) {
    cat::verify(ref == linear);
    cat::verify(ref == ref_address_alias);
    cat::verify(ref != ref_other);
+}
+
+$test(allocator_page_rounds_to_whole_pages) {
+   cat::allocator_page allocator;
+
+   cat::verify(allocator.allocation_bytes(1u, 1u).value() == 4_uki);
+   cat::verify(allocator.allocation_bytes(1u, 4_uki).value() == 4_uki);
+   cat::verify(allocator.allocation_bytes(1u, 4_uki + 1u).value() == 8_uki);
+}
+
+// `allocator_ref` and `allocator_dyn` report the same over-allocation as the
+// allocator they wrap. Containers grow into that space.
+$test(allocator_wrappers_forward_allocation_bytes) {
+   auto inplace = cat::make_allocator_inplace<1_uki>();
+   auto const verify_whole_buffer = [&](cat::is_allocator auto allocator) {
+      auto [unaligned, unaligned_bytes] =
+         allocator.template salloc_multi<cat::byte>(44u).verify();
+      cat::verify(unaligned_bytes == 1_uki);
+      allocator.free_multi(cat::span(unaligned.data(), unaligned_bytes));
+
+      auto [aligned, aligned_bytes] =
+         allocator.template align_salloc_multi<cat::byte>(64u, 44u).verify();
+      // Only alignment padding is left out of the buffer.
+      cat::verify(aligned_bytes > 1_uki - 64u);
+      allocator.free_multi(cat::span(aligned.data(), aligned_bytes));
+   };
+
+   verify_whole_buffer(cat::allocator_ref(inplace));
+   verify_whole_buffer(cat::allocator_dyn(inplace));
+
+   cat::allocator_page page;
+   auto [pages, page_bytes] =
+      cat::allocator_dyn(page).salloc_multi<cat::byte>(1u).verify();
+   cat::verify(page_bytes == 4_uki);
+   // The whole reported size is mapped.
+   pages.data()[page_bytes - 1u] = cat::byte(1u);
+   page.free_multi(cat::span(pages.data(), page_bytes));
 }

@@ -241,8 +241,9 @@ allocator_interface<Derived>::meta_alloc_unaligned_feedback(
             this->self().allocation_bytes(1u, allocation_bytes);
 
          if (size.has_value()) {
+            // Allocate the whole size that is reported, like the aligned path.
             scaredy_alloc<void*> const allocation =
-               this->self().allocate(allocation_bytes);
+               this->self().allocate(size.value());
             if (allocation.has_value()) {
                raw_memory = sized_allocation<void* _Nonnull>{
                   allocation.value(), size.value()

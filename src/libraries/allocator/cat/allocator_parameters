@@ -98,6 +98,14 @@ struct allocator_dyn_friend {
    template <typename T>
    [[gnu::always_inline, gnu::nodebug]]
    static auto
+   allocation_bytes(T& self, ualign alignment, idx allocation_bytes)
+      -> decltype(self.allocation_bytes(alignment, allocation_bytes)) {
+      return self.allocation_bytes(alignment, allocation_bytes);
+   }
+
+   template <typename T>
+   [[gnu::always_inline, gnu::nodebug]]
+   static auto
    resize(T& self, idx minimum_bytes) -> decltype(self.resize(minimum_bytes)) {
       return self.resize(minimum_bytes);
    }
@@ -226,6 +234,14 @@ template <typename T>
 concept has_aligned_allocate =
    requires(T& allocator, ualign alignment, idx allocation_bytes) {
       allocator_dyn_friend::aligned_allocate(
+         allocator, alignment, allocation_bytes
+      );
+   };
+
+template <typename T>
+concept has_allocation_bytes =
+   requires(T& allocator, ualign alignment, idx allocation_bytes) {
+      allocator_dyn_friend::allocation_bytes(
          allocator, alignment, allocation_bytes
       );
    };
@@ -400,6 +416,19 @@ struct dyn_allocate_feedback {
       -> scaredy_alloc<sized_allocation<void*>> {
       if constexpr (detail::has_allocate_feedback<T>) {
          return allocator_dyn_friend::allocate_feedback(self, allocation_bytes);
+      } else if constexpr (detail::has_allocation_bytes<T>) {
+         // Allocate and report the whole size the allocator would provide.
+         scaredy_alloc<idx> const actual_bytes =
+            allocator_dyn_friend::allocation_bytes(self, 1u, allocation_bytes);
+         if (actual_bytes.is_empty()) {
+            return allocator_errors::bad_alloc;
+         }
+         scaredy_alloc<void*> result =
+            allocator_dyn_friend::allocate(self, actual_bytes.value());
+         if (result.is_empty()) {
+            return allocator_errors::bad_alloc;
+         }
+         return sized_allocation<void*>{result.value(), actual_bytes.value()};
       } else {
          // If the allocator doesn't implement `allocate_feedback`, we generate
          // a shim.
@@ -428,19 +457,32 @@ struct dyn_aligned_allocate_feedback {
          );
       } else {
          // If the allocator doesn't implement `aligned_allocate_feedback`, we
-         // generate a shim.
+         // generate a shim. It reports the whole size the allocator would
+         // provide, if the allocator can tell.
+         idx actual_bytes = allocation_bytes;
+         if constexpr (detail::has_allocation_bytes<T>) {
+            scaredy_alloc<idx> const provided_bytes =
+               allocator_dyn_friend::allocation_bytes(
+                  self, alignment, allocation_bytes
+               );
+            if (provided_bytes.is_empty()) {
+               return allocator_errors::bad_alloc;
+            }
+            actual_bytes = provided_bytes.value();
+         }
+
          scaredy_alloc<void*> result;
          if constexpr (detail::has_aligned_allocate<T>) {
             result = allocator_dyn_friend::aligned_allocate(
-               self, alignment, allocation_bytes
+               self, alignment, actual_bytes
             );
          } else {
-            result = allocator_dyn_friend::allocate(self, allocation_bytes);
+            result = allocator_dyn_friend::allocate(self, actual_bytes);
             if (
                result.has_value() && !cat::is_aligned(result.value(), alignment)
             ) {
                allocator_dyn_friend::deallocate(
-                  self, result.value(), allocation_bytes
+                  self, result.value(), actual_bytes
                );
                return allocator_errors::bad_alloc;
             }
@@ -448,7 +490,7 @@ struct dyn_aligned_allocate_feedback {
          if (result.is_empty()) {
             return allocator_errors::bad_alloc;
          }
-         return sized_allocation<void*>{result.value(), allocation_bytes};
+         return sized_allocation<void*>{result.value(), actual_bytes};
       }
    }
 };
@@ -931,6 +973,17 @@ class [[clang::trivial_abi, gsl::Pointer]] allocator_ref
       requires(detail::has_aligned_allocate<Allocator>)
    {
       return get_allocator().aligned_allocate(alignment, allocation_bytes);
+   }
+
+   [[gnu::always_inline, gnu::nodebug]]
+   auto
+   allocation_bytes(ualign alignment, idx allocation_bytes)
+      -> scaredy_alloc<idx>
+      requires(detail::has_allocation_bytes<Allocator>)
+   {
+      return allocator_dyn_friend::allocation_bytes(
+         get_allocator(), alignment, allocation_bytes
+      );
    }
 
    [[gnu::always_inline, gnu::nodebug]]

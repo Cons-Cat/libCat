@@ -1,3 +1,4 @@
+#include <cat/allocator_inplace>
 #include <cat/allocator_linear>
 #include <cat/allocator_page>
 #include <cat/allocator_pool>
@@ -779,4 +780,16 @@ $test(format_utf8_strings) {
    // Miaow:
    cat::u8str_inplace inplace = u8"म्याऊँ";
    cat::verify(cat::fmt(allocator, "{}", inplace).verify() == "म्याऊँ");
+}
+
+// A string that spills out of `str_vec`'s inline storage grows into the whole
+// buffer of an `allocator_inplace`, which only holds one allocation.
+$test(fmt_into_allocator_inplace) {
+   auto allocator = cat::make_allocator_inplace<128u>();
+   cat::str_view const name = "assert_handler_global_scope_worker_inherits";
+   auto maybe_string = cat::fmt(allocator, "No test matches `{}`.\n", name);
+   cat::verify(
+      maybe_string.verify()
+      == "No test matches `assert_handler_global_scope_worker_inherits`.\n"
+   );
 }

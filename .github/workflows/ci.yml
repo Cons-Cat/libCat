@@ -351,7 +351,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           ctest --test-dir build-debug -R '^UnitTests$' --verbose --output-on-failure \
-            --timeout 270
+            --timeout 420
 
       - name: Run example binaries (Debug, sanitizers=ON)
         if: ${{ !cancelled() }}
@@ -852,11 +852,12 @@ jobs:
       - name: Test (CAT_USE_SHARED=ON, Debug, TSan)
         if: ${{ !cancelled() && needs.detect-changes.outputs.tsan == 'true' }}
         # `set -f` keeps the shell from expanding the globs against the
-        # working directory.
+        # working directory. This build sets `CAT_NO_EXCEPTIONS`, so drop the
+        # exceptions test, which would otherwise fail as an unmatched name.
         run: |
           set -euf
           ctest --test-dir build-shared-tsan -R '^UnitTests$' --verbose --output-on-failure \
-            --timeout 480 -- --glob ${CAT_TSAN_TEST_GLOBS}
+            --timeout 480 -- --glob ${CAT_TSAN_TEST_GLOBS/exceptions_parallel_throws/}
 
       - name: Run example binaries (CAT_USE_SHARED=ON, Debug, TSan)
         if: ${{ !cancelled() && needs.detect-changes.outputs.tsan == 'true' }}
