@@ -1589,7 +1589,7 @@ static_assert(
    !cat::is_nothrow_move_constructible<cat::vec<throwing_move_element>>
 );
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 // `push_back()` may be passed one of the `vec`'s own elements, which must
 // survive reallocation.
 $test(vec_push_back_self_reference) {
@@ -2543,7 +2543,7 @@ $test(vec_destroys_in_reverse_order) {
    cat::verify(destruction_order[5] == 0);
 }
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include "../injected_failure.hpp"
 
 namespace {

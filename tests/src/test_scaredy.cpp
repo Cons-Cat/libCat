@@ -752,7 +752,7 @@ counting_scaredy_assert_handler(cat::source_location const& /*unused*/) {
    ++g_scaredy_handler_hits;
 }
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 struct scaredy_assert_thrown {};
 
 void
@@ -882,7 +882,7 @@ $test(scaredy_plain_pointer_specialization) {
    }();
    static_assert(consteval_ok);
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    bool caught = false;
    try {
       auto _ = failed.verify(&throwing_scaredy_assert_handler);
@@ -971,7 +971,7 @@ $test(scaredy_compact_pointer_specialization) {
    cat::verify(p_val == &target && p_get == &target);
    cat::verify(g_scaredy_handler_hits == 0u);
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    bool caught = false;
    try {
       auto _ = failed.verify(&throwing_scaredy_assert_handler);
@@ -1020,7 +1020,7 @@ $test(scaredy_checked_accessors_and_noexcept) {
    cat::verify(g_scaredy_handler_hits == 2u);
 #endif
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    bool caught_val = false;
    try {
       auto _ = bad_val.verify(&throwing_scaredy_assert_handler);

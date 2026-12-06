@@ -70,7 +70,7 @@ registered_exception_allocator() -> allocator_dyn {
 
 }  // namespace cat
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include <cat/detail/cxa_abi.hpp>
 
 #include <cat/runtime>

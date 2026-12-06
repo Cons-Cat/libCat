@@ -561,7 +561,7 @@ $test(list_iterable) {
 static_assert(cat::is_nothrow_move_constructible<cat::list<int4>>);
 static_assert(cat::is_nothrow_move_constructible<cat::forward_list<int4>>);
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include "../injected_failure.hpp"
 
 namespace {

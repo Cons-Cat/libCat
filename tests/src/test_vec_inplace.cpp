@@ -670,7 +670,7 @@ static_assert([] {
    return values.size() == 6u;
 }());
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include "../injected_failure.hpp"
 
 namespace {

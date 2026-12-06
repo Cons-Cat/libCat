@@ -1,4 +1,4 @@
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include <cat/allocator_linear>
 #include <cat/atomic>
 #include <cat/exception>

@@ -1,4 +1,4 @@
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include <cat/detail/dwarf_cfi.hpp>
 
 // Shared here so the CFI interpreter and LSDA do not include each

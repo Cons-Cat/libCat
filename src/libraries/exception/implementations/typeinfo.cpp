@@ -1,4 +1,4 @@
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include <cat/detail/cxa_abi.hpp>
 
 #include <cat/string>

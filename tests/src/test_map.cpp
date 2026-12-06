@@ -1050,7 +1050,7 @@ $test(raii_map_move_assign) {
    cat::verify(right.insert(3, 3).has_value());
 }
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include "../injected_failure.hpp"
 
 namespace {

@@ -1,4 +1,4 @@
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include <cat/detail/register_context.hpp>
 
 // x86-64 SysV register capture and restore. The unwinder calls

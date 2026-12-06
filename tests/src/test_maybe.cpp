@@ -1680,7 +1680,7 @@ counting_maybe_assert_handler(cat::source_location const& /*unused*/) {
    ++g_maybe_handler_hits;
 }
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 struct maybe_assert_thrown {};
 
 void
@@ -1833,7 +1833,7 @@ $test(maybe_reference_observers_and_lifetime) {
    cat::verify(g_maybe_handler_hits == 2u);
 #endif
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    bool caught_verify = false;
    try {
       auto _ = empty_ref.verify(&throwing_maybe_assert_handler);
@@ -1992,7 +1992,7 @@ $test(maybe_pointer_specializations) {
    cat::verify(p_cust_val == &target && p_cust_get == &target);
    cat::verify(g_maybe_handler_hits == 0u);
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    bool caught_plain = false;
    try {
       auto _ = plain_empty.verify(&throwing_maybe_assert_handler);

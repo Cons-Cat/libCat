@@ -15,13 +15,13 @@ namespace cat::detail {
 template <typename Callback>
 class [[nodiscard]] exception_defer {
  private:
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    Callback m_rollback;
    bool m_is_committed = false;
 #endif
 
  public:
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
    constexpr explicit exception_defer(
       Callback&& rollback
    ) noexcept(is_nothrow_move_constructible<Callback>)
@@ -40,7 +40,7 @@ class [[nodiscard]] exception_defer {
    operator=(exception_defer&&) -> exception_defer& = delete;
 
    constexpr ~exception_defer() noexcept(noexcept(declval<Callback&>()())) {
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
       if (!m_is_committed) {
          m_rollback();
       }
@@ -51,7 +51,7 @@ class [[nodiscard]] exception_defer {
    // this `exception_defer` and this `commit()` call.
    constexpr void
    commit() noexcept {
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
       m_is_committed = true;
 #endif
    }

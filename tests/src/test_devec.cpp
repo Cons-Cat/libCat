@@ -1310,7 +1310,7 @@ $test(devec_nested) {
    outer.free(g_tests_alloc);
 }
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 // Throw from each constructor that `operation` invokes in turn. A throwing
 // operation must leave the `devec` unchanged, and nothing may leak.
 template <typename Operation>

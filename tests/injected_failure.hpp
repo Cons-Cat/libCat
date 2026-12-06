@@ -4,7 +4,7 @@
 
 // Element types and helpers for testing the exception safety of containers.
 
-#if __has_feature(cxx_exceptions)
+#ifdef __cpp_exceptions
 #include <cat/arithmetic>
 
 namespace {
