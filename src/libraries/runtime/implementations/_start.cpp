@@ -67,16 +67,18 @@ detect_syscall_support() {
    //
    // We make a trivial `io_uring_setup` syscall, and if it succeeds, this
    // feature is available.
-   nix::io_uring_params params{};
-   cat::scaredy result = nix::syscall<nix::file_descriptor>(425, 1u, &params);
-   if (result.has_value()) {
-      auto _ = nix::sys_close(result.value());
-      nix::detail::has_sys_io_uring_cache = true;
-   } else {
-      // If the runtime is disabled, we get `nix::linux_error::nosys`. If it
-      // wasn't compiled in at all, we get `nix::linux_error::perm`.
-      nix::detail::has_sys_io_uring_cache = false;
-   }
+   //
+   // TODO: This is inline `asm` because Clang (unlike gcc) cannot do dead-store
+   // elimination in the presence of a `memory` clobber, even when the result is
+   // unused. If that is fixed, this can be replaced by non-volatile
+   // `nix::syscall()`.
+   cat::iword result;
+   asm("syscall"
+       : "=a"(result)
+       : "a"(425), "D"(0), "S"(0)
+       : "cc", "rcx", "r11");
+   nix::detail::has_sys_io_uring_cache =
+      result == cat::to_underlying(nix::linux_error::fault);
 }
 
 #ifndef CAT_NO_VDSO
@@ -129,9 +131,9 @@ call_main(cat::uword const* _Nonnull p_stack) {
    // Initialize `__cpu_model` and `__cpu_features2` for later use.
    x64::detail::__cpu_indicator_init();
 #endif
-#ifndef CAT_NO_SYSCALL_PROBES
+#ifndef CAT_NO_SYSCALL_CHECKS
    // Initialize the `nix::has_sys_*` flags for later use. Define
-   // `CAT_NO_SYSCALL_PROBES` for binaries that never query the
+   // `CAT_NO_SYSCALL_CHECKS` for binaries that never query the
    // `has_sys_*` family, to skip the startup `sys_io_uring_setup`, and
    // `sys_uname` when there is no vDSO.
    detect_syscall_support();
