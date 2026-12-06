@@ -116,9 +116,7 @@ class stacktrace
                                "forbidden. Call `.clone()` or move instead!");
 
    // Capture the callers of this function, dropping the innermost `skip`
-   // frames and stopping after `max_depth` frames have been stored. By
-   // default the whole walkable stack is captured. This fails only when
-   // `allocator` cannot store a trace deeper than `inline_frames`.
+   // frames and stopping after `max_depth` frames have been stored.
    [[nodiscard, gnu::noinline, clang::disable_tail_calls]]
    static auto
    current(
@@ -139,8 +137,7 @@ class stacktrace
       return m_frames.capacity();
    }
 
-   // Number of frames a trace can theoretically hold, bounded by the address
-   // space rather than any allocator's actual ceiling.
+   // Number of frames a trace can theoretically hold.
    [[nodiscard]]
    static constexpr auto
    max_size() noexcept -> idx {
@@ -289,6 +286,7 @@ struct formatter<Frames, char> : debug_formatter<char> {
       format_context context
    ) const noexcept(!__has_feature(cxx_exceptions)) -> scaredy_format<void> {
       scaredy_format<void> result = context.append("Stack trace:\n");
+
       if (result.is_empty()) {
          return result;
       }
@@ -296,18 +294,23 @@ struct formatter<Frames, char> : debug_formatter<char> {
       detail::symbolizer* _Nullable p_symbolizer = nullptr;
       bool loaded_symbolizer = false;
       idx number = 0u;
+
       iterate(value).run_while([&](stacktrace_entry const& entry) -> bool {
          if (!loaded_symbolizer) {
             p_symbolizer = detail::load_symbolizer();
             loaded_symbolizer = true;
          }
+
          ++number;
+
          result = detail::format_stacktrace_frame(
             allocator.get_allocator(), p_symbolizer, number, entry, context,
             this->debug
          );
+
          return result.has_value();
       });
+
       detail::unload_symbolizer(p_symbolizer);
       return result;
    }

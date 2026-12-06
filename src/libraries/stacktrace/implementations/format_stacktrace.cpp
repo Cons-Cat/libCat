@@ -101,7 +101,42 @@ struct found_symbol {
 struct resolved_frame {
    cat::detail::source_location source;
    found_symbol symbol;
+   cat::array<
+      cat::detail::dwarf_inlined_call, cat::detail::max_dwarf_inlined_calls>
+      inlined_calls;
+   cat::idx inlined_count = 0u;
 };
+
+// A frame, or one of the calls that the compiler inlined into it.
+struct logical_frame {
+   cat::detail::source_location source;
+   cat::str_view name;
+   // Printed instead of `name` when that cannot be demangled.
+   cat::str_view plain_name;
+   bool is_inlined = false;
+};
+
+[[nodiscard]]
+auto
+logical_frame_at(resolved_frame const& resolved, cat::idx depth)
+   -> logical_frame {
+   logical_frame frame{
+      .source = depth == 0u ? resolved.source
+                            : resolved.inlined_calls[cat::idx(depth - 1u)].call,
+      .name = resolved.symbol.name,
+      .plain_name = {},
+      .is_inlined = depth < resolved.inlined_count,
+   };
+
+   if (frame.is_inlined) {
+      cat::detail::dwarf_inlined_call const& call =
+         resolved.inlined_calls[depth];
+      frame.plain_name = call.name;
+      frame.name = call.linkage_name.is_empty() ? call.name : call.linkage_name;
+   }
+
+   return frame;
+}
 
 [[nodiscard]]
 auto
@@ -410,11 +445,11 @@ sift_symbol_heap(
 void
 sort_symbol_index(cat::vec_big<cat::detail::symbol_index_entry>& index) {
    for (cat::idx parent = index.size() / 2u; parent > 0u;) {
-      parent.raw -= 1u;
+      parent = cat::idx(parent - 1u);
       sift_symbol_heap(index, parent, index.size());
    }
    for (cat::idx end = index.size(); end > 1u;) {
-      end.raw -= 1u;
+      end = cat::idx(end - 1u);
       cat::swap(index[0u], index[end]);
       sift_symbol_heap(index, 0u, end);
    }
@@ -531,7 +566,7 @@ lookup_in_index(
    cat::idx lower = 0u;
    cat::idx upper = index.size();
    while (lower < upper) {
-      cat::idx const middle = lower + cat::idx((upper.raw - lower.raw) / 2u);
+      cat::idx const middle = lower + cat::idx((upper - lower) / 2u);
       if (index[middle].value <= relative_address) {
          lower = middle + 1u;
       } else {
@@ -541,8 +576,7 @@ lookup_in_index(
    if (lower == 0u) {
       return {};
    }
-   cat::detail::symbol_index_entry const& symbol =
-      index[cat::idx(lower.raw - 1u)];
+   cat::detail::symbol_index_entry const& symbol = index[cat::idx(lower - 1u)];
    if (
       (symbol.size == 0u && symbol.value != relative_address)
       || (symbol.size != 0u && relative_address - symbol.value >= symbol.size)
@@ -609,6 +643,7 @@ resolve(cat::detail::symbolizer const& symbols, cat::stacktrace_entry entry)
       .source =
          cat::detail::resolve_dwarf_line(symbols.dwarf, relative_address),
       .symbol = lookup_symbol(symbols, relative_address),
+      .inlined_calls = {},
    };
 }
 
@@ -633,7 +668,7 @@ has_parentheses(cat::str_view name) -> bool {
 auto
 format_signature(
    cat::allocator_dyn allocator, cat::str_view symbol,
-   cat::format_context context
+   cat::format_context context, cat::str_view plain_name = {}
 ) -> cat::scaredy_format<void> {
    if (symbol.is_empty()) {
       return context.append("<unknown-symbol>");
@@ -641,8 +676,10 @@ format_signature(
 
    cat::maybe<cat::demangled_name> const demangled =
       cat::demangle(allocator, symbol);
-   cat::str_view const name =
-      demangled.has_value() ? cat::str_view(demangled.value()) : symbol;
+   cat::str_view const name = demangled.has_value()
+                                 ? cat::str_view(demangled.value())
+                              : plain_name.is_empty() ? symbol
+                                                      : plain_name;
    return context.append(name).and_then([&] {
       return has_parentheses(name) ? cat::scaredy_format<void>(cat::monostate)
                                    : context.append("()");
@@ -715,7 +752,7 @@ open_source(cat::detail::source_location source, cat::str_view object_path)
    while (prefix > 0u) {
       do {
          // -1 can not underflow here.
-         prefix.raw -= 1u;
+         prefix = cat::idx(prefix - 1u);
       } while (prefix > 0u && object_path[prefix] != '/');
 
       if (prefix == 0u) {
@@ -799,9 +836,10 @@ format_source_snippet(
          cat::idx line_end = index;
          // -1 can not underflow here.
          if (
-            line_end > line_begin && contents.data()[line_end.raw - 1u] == '\r'
+            line_end > line_begin
+            && contents.data()[cat::idx(line_end - 1u)] == '\r'
          ) {
-            line_end.raw -= 1u;
+            line_end = cat::idx(line_end - 1u);
          }
 
          $prop(format_source_line(
@@ -825,37 +863,58 @@ format_source_snippet(
 }
 
 auto
+format_inlined_marker(logical_frame const& frame, cat::format_context context)
+   -> cat::scaredy_format<void> {
+   if (!frame.is_inlined) {
+      return cat::monostate;
+   }
+
+   return context.append(" [inlined]");
+}
+
+auto
 format_short_frame(
-   cat::allocator_dyn allocator, cat::idx index, resolved_frame resolved,
-   cat::format_context context
+   cat::allocator_dyn allocator, cat::idx index, logical_frame const& frame,
+   cat::idx depth, cat::format_context context
 ) -> cat::scaredy_format<void> {
-   return context.append('#')
-      .and_then([&] {
-         return cat::formatter<__typeof_unqual(index)>{}.format(
-            allocator, index, context
-         );
-      })
+   cat::scaredy_format<void> result = cat::monostate;
+
+   // Inlined calls are aligned under the number of the frame they are in,
+   // which precedes the innermost call.
+   for (cat::idx column = 0u; depth != 0u && column <= decimal_width(index);
+        ++column) {
+      result = cat::move(result).and_then([&] {
+         return context.append(' ');
+      });
+   }
+
+   return cat::move(result)
       .and_then([&] {
          return context.append(' ');
       })
       .and_then([&] {
-         if (resolved.source.line == 0u || resolved.source.file.is_empty()) {
+         if (frame.source.line == 0u || frame.source.file.is_empty()) {
             return context.append("<missing-file>");
          }
-         return context.append(basename(resolved.source.file))
+         return context.append(basename(frame.source.file))
             .and_then([&] {
                return context.append(':');
             })
             .and_then([&] {
-               return cat::formatter<__typeof_unqual(resolved.source.line)>{}
-                  .format(allocator, resolved.source.line, context);
+               return cat::formatter<__typeof_unqual(frame.source.line)>{}
+                  .format(allocator, frame.source.line, context);
             });
       })
       .and_then([&] {
          return context.append(' ');
       })
       .and_then([&] {
-         return format_signature(allocator, resolved.symbol.name, context);
+         return format_signature(
+            allocator, frame.name, context, frame.plain_name
+         );
+      })
+      .and_then([&] {
+         return format_inlined_marker(frame, context);
       })
       .and_then([&] {
          return context.append('\n');
@@ -863,20 +922,54 @@ format_short_frame(
 }
 
 auto
-format_context_frame(
-   cat::allocator_dyn allocator, cat::idx index,
-   cat::detail::symbolizer const& symbols, resolved_frame resolved,
-   cat::stacktrace_entry entry, cat::format_context context
+format_source_frame(
+   cat::allocator_dyn allocator, logical_frame const& frame,
+   cat::str_view object_path, cat::format_context context
 ) -> cat::scaredy_format<void> {
-   return context.append('#')
+   if (frame.source.line == 0u || frame.source.file.is_empty()) {
+      return cat::monostate;
+   }
+
+   return context.append("   Source \"")
       .and_then([&] {
-         return cat::formatter<__typeof_unqual(index)>{}.format(
-            allocator, index, context
+         return context.append(frame.source.file);
+      })
+      .and_then([&] {
+         return context.append("\", line ");
+      })
+      .and_then([&] {
+         return cat::formatter<__typeof_unqual(frame.source.line)>{}.format(
+            allocator, frame.source.line, context
          );
       })
       .and_then([&] {
-         return context.append(" Object \"");
+         return context.append(", in ");
       })
+      .and_then([&] {
+         return format_signature(
+            allocator, frame.name, context, frame.plain_name
+         );
+      })
+      .and_then([&] {
+         return format_inlined_marker(frame, context);
+      })
+      .and_then([&] {
+         return context.append('\n');
+      })
+      .and_then([&] {
+         return format_source_snippet(
+            allocator, frame.source, object_path, context
+         );
+      });
+}
+
+auto
+format_object_line(
+   cat::allocator_dyn allocator, cat::detail::symbolizer const& symbols,
+   resolved_frame const& resolved, cat::stacktrace_entry entry,
+   cat::format_context context
+) -> cat::scaredy_format<void> {
+   return context.append(" Object \"")
       .and_then([&] {
          return context.append(symbols.path.view());
       })
@@ -896,38 +989,6 @@ format_context_frame(
       })
       .and_then([&] {
          return context.append('\n');
-      })
-      .and_then([&] {
-         if (resolved.source.line == 0u || resolved.source.file.is_empty()) {
-            return cat::scaredy_format<void>(cat::monostate);
-         }
-         return context.append("   Source \"")
-            .and_then([&] {
-               return context.append(resolved.source.file);
-            })
-            .and_then([&] {
-               return context.append("\", line ");
-            })
-            .and_then([&] {
-               return cat::formatter<__typeof_unqual(resolved.source.line)>{}
-                  .format(allocator, resolved.source.line, context);
-            })
-            .and_then([&] {
-               return context.append(", in ");
-            })
-            .and_then([&] {
-               return format_signature(
-                  allocator, resolved.symbol.name, context
-               );
-            })
-            .and_then([&] {
-               return context.append('\n');
-            })
-            .and_then([&] {
-               return format_source_snippet(
-                  allocator, resolved.source, symbols.path.view(), context
-               );
-            });
       });
 }
 
@@ -987,6 +1048,7 @@ resolve_stacktrace_frame(
    return origin;
 }
 
+[[clang::minsize]]
 auto
 format_stacktrace_frame(
    allocator_dyn allocator, symbolizer const* _Nullable p_symbolizer,
@@ -995,13 +1057,42 @@ format_stacktrace_frame(
    symbolizer const unloaded{};
    symbolizer const& symbols =
       p_symbolizer != nullptr ? *p_symbolizer : unloaded;
-   resolved_frame const resolved = resolve(symbols, entry);
-   if (debug) {
-      return format_context_frame(
-         allocator, number, symbols, resolved, entry, context
+   resolved_frame resolved = resolve(symbols, entry);
+
+   if (resolved.source.line != 0u) {
+      allocator_page scratch;
+      cat::uint8 const relative_address =
+         uintptr<void>(entry.native_handle()) - symbols.load_bias - 1u;
+      resolved.inlined_count = resolve_dwarf_inlined_calls(
+         scratch, symbols.dwarf, relative_address, resolved.inlined_calls
       );
    }
-   return format_short_frame(allocator, number, resolved, context);
+
+   scaredy_format<void> result = context.append('#').and_then([&] {
+      return formatter<idx>{}.format(allocator, number, context);
+   });
+
+   if (debug) {
+      result = move(result).and_then([&] {
+         return format_object_line(
+            allocator, symbols, resolved, entry, context
+         );
+      });
+   }
+
+   for (idx depth = 0u; depth <= resolved.inlined_count; ++depth) {
+      result = move(result).and_then([&] {
+         logical_frame const frame = logical_frame_at(resolved, depth);
+         return debug ? format_source_frame(
+                           allocator, frame, symbols.path.view(), context
+                        )
+                      : format_short_frame(
+                           allocator, number, frame, depth, context
+                        );
+      });
+   }
+
+   return result;
 }
 
 auto

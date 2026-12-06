@@ -24,6 +24,12 @@ struct dwarf_line_context {
    span<byte const> line;
    span<byte const> line_strings;
    span<byte const> strings;
+   span<byte const> info;
+   span<byte const> abbreviations;
+   span<byte const> string_offsets;
+   span<byte const> addresses;
+   span<byte const> range_lists;
+   span<byte const> ranges;
    vec_big<dwarf_line_sequence> sequences;
    bool has_sequence_index = false;
 };
@@ -38,6 +44,27 @@ make_dwarf_line_context(
 auto
 resolve_dwarf_line(dwarf_line_context const& context, uint8 address)
    -> source_location;
+
+// A call that the compiler inlined: the function it called, and where its
+// caller called it. `name` is the function's plain name, for when its
+// `linkage_name` cannot be demangled.
+struct dwarf_inlined_call {
+   str_view linkage_name;
+   str_view name;
+   source_location call;
+};
+
+// Calls inlined into each other deeper than this are not resolved.
+inline constexpr idx max_dwarf_inlined_calls = 16u;
+
+// Store the calls that were inlined at an address, innermost first, and return
+// how many there are.
+[[nodiscard]]
+auto
+resolve_dwarf_inlined_calls(
+   allocator_dyn allocator, dwarf_line_context const& context, uint8 address,
+   span<dwarf_inlined_call> calls
+) -> idx;
 
 [[nodiscard]]
 auto

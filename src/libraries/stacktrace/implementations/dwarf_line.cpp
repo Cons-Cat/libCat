@@ -2,6 +2,7 @@
 
 #include <cat/array>
 #include <cat/bit>
+#include <cat/defer>
 #include <cat/span>
 #include <cat/string>
 
@@ -316,6 +317,18 @@ find_sections(cat::span<cat::byte const> elf) noexcept(
          result.line_strings = bytes;
       } else if (name == ".debug_str") {
          result.strings = bytes;
+      } else if (name == ".debug_info") {
+         result.info = bytes;
+      } else if (name == ".debug_abbrev") {
+         result.abbreviations = bytes;
+      } else if (name == ".debug_str_offsets") {
+         result.string_offsets = bytes;
+      } else if (name == ".debug_addr") {
+         result.addresses = bytes;
+      } else if (name == ".debug_rnglists") {
+         result.range_lists = bytes;
+      } else if (name == ".debug_ranges") {
+         result.ranges = bytes;
       }
    }
 
@@ -388,13 +401,23 @@ skip_form(
       case 0x0bu:
          [[fallthrough]];
       case 0x0cu:
+         [[fallthrough]];
+      case 0x11u:
          return input.skip(1u);
+      case 0x12u:
+         return input.skip(2u);
+      case 0x13u:
+         return input.skip(4u);
+      case 0x14u:
+         return input.skip(8u);
       case 0x0du:
          {
             cat::int8 signed_value = 0;
             return input.read_sleb(signed_value);
          }
       case 0x0eu:
+         [[fallthrough]];
+      case 0x10u:
          [[fallthrough]];
       case 0x17u:
          [[fallthrough]];
@@ -403,6 +426,8 @@ skip_form(
       case 0x1fu:
          return input.skip(offset_size);
       case 0x0fu:
+         [[fallthrough]];
+      case 0x15u:
          [[fallthrough]];
       case 0x1au:
          [[fallthrough]];
@@ -1137,12 +1162,12 @@ sift_sequence_heap(
 void
 sort_sequences(cat::vec_big<cat::detail::dwarf_line_sequence>& sequences) {
    for (cat::idx parent = sequences.size() / 2u; parent > 0u;) {
-      parent.raw -= 1u;
+      parent = cat::idx(parent - 1u);
       sift_sequence_heap(sequences, parent, sequences.size());
    }
 
    for (cat::idx end = sequences.size(); end > 1u;) {
-      end.raw -= 1u;
+      end = cat::idx(end - 1u);
       cat::swap(sequences[0u], sequences[end]);
       sift_sequence_heap(sequences, 0u, end);
    }
@@ -1188,6 +1213,753 @@ build_sequence_index(
    return true;
 }
 
+// One unit in `.debug_info`, with the bases its root entry declares.
+struct info_unit {
+   cat::idx begin = 0u;
+   cat::idx end = 0u;
+   cat::idx offset_size = 4u;
+   cat::idx address_size = 8u;
+   cat::idx abbreviations = 0u;
+   cat::uint2 version = 0u;
+   bool has_code = false;
+   cat::uint8 base_address = 0u;
+   cat::uint8 string_offsets_base = 0u;
+   cat::uint8 addresses_base = 0u;
+   cat::uint8 range_lists_base = 0u;
+   // Where each abbreviation's declaration follows its code. Without this,
+   // the table is scanned for every entry.
+   cat::span<cat::idx const> abbreviation_index;
+};
+
+// A `form` of 0 marks an attribute that the entry does not have.
+struct attribute {
+   cat::uint8 form = 0u;
+   cat::uint8 value = 0u;
+};
+
+// The attributes of an entry in `.debug_info` that locate inlined calls. A
+// `tag` of 0 marks the end of a list of siblings.
+struct info_entry {
+   cat::uint8 tag = 0u;
+   bool has_children = false;
+   attribute name;
+   attribute linkage_name;
+   attribute origin;
+   attribute low_pc;
+   attribute high_pc;
+   attribute ranges;
+   attribute call_file;
+   attribute call_line;
+   attribute line_program;
+   attribute string_offsets_base;
+   attribute addresses_base;
+   attribute range_lists_base;
+};
+
+// Inlined calls are resolved only while a stack trace is formatted, so this
+// code is optimized for size rather than speed.
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
+
+// Read an attribute value that fits in 8 bytes. Strings in `.debug_info` read
+// as their offset, and other values that do not fit are skipped.
+[[nodiscard]]
+auto
+read_attribute(
+   reader& input, cat::uint8 form, info_unit const& unit, cat::uint8& value
+) -> bool {
+   cat::idx const begin = input.position;
+
+   if (!skip_form(input, form, unit.offset_size, unit.address_size)) {
+      return false;
+   }
+
+   reader encoded(input.bytes, begin, input.position);
+   value = 0u;
+
+   switch (form.raw) {
+      case 0x08u:
+         value = begin;
+         return true;
+      case 0x0fu:
+         [[fallthrough]];
+      case 0x15u:
+         [[fallthrough]];
+      case 0x1au:
+         [[fallthrough]];
+      case 0x1bu:
+         [[fallthrough]];
+      case 0x22u:
+         [[fallthrough]];
+      case 0x23u:
+         return encoded.read_uleb(value);
+      default:
+         {
+            cat::idx const size = cat::idx(input.position - begin);
+
+            if (size > 8u) {
+               return true;
+            }
+
+            return encoded.read_unsigned(size, value);
+         }
+   }
+}
+
+// Skip the tag, children flag, and attribute specifications of an abbreviation.
+[[nodiscard]]
+auto
+skip_abbreviation(reader& input) -> bool {
+   cat::uint8 tag = 0u;
+   cat::uint1 children = 0u;
+
+   if (!input.read_uleb(tag) || !input.read(children)) {
+      return false;
+   }
+
+   cat::uint8 name = 0u;
+   cat::uint8 form = 0u;
+
+   do {
+      if (!read_format(input, name, form)) {
+         return false;
+      }
+   } while (name != 0u || form != 0u);
+
+   return true;
+}
+
+[[nodiscard]]
+auto
+index_abbreviations(
+   cat::allocator_dyn allocator, dwarf_sections const& sections,
+   info_unit const& unit, cat::vec_big<cat::idx>& index
+) -> bool {
+   reader input(
+      sections.abbreviations, unit.abbreviations, sections.abbreviations.size()
+   );
+
+   while (true) {
+      cat::uint8 code = 0u;
+
+      if (!input.read_uleb(code)) {
+         return false;
+      }
+
+      if (code == 0u) {
+         return true;
+      }
+
+      // Codes are numbered from 1, so a much larger one is not worth a slot
+      // for every code below it.
+      if (code > 0xffffu) {
+         return false;
+      }
+
+      cat::idx const slot = cat::idx(code);
+
+      if (
+         slot >= index.size()
+         && index.resize(allocator, slot + 1u, 0u).is_empty()
+      ) {
+         return false;
+      }
+
+      index[slot] = input.position;
+
+      if (!skip_abbreviation(input)) {
+         return false;
+      }
+   }
+}
+
+[[nodiscard]]
+auto
+find_abbreviation(
+   dwarf_sections const& sections, info_unit const& unit, cat::uint8 code,
+   reader& input, info_entry& entry
+) -> bool {
+   input = reader(
+      sections.abbreviations, unit.abbreviations, sections.abbreviations.size()
+   );
+
+   if (
+      code < unit.abbreviation_index.size()
+      && unit.abbreviation_index[cat::idx(code)] != 0u
+   ) {
+      input.position = unit.abbreviation_index[cat::idx(code)];
+   } else {
+      while (true) {
+         cat::uint8 current = 0u;
+
+         if (!input.read_uleb(current) || current == 0u) {
+            return false;
+         }
+
+         if (current == code) {
+            break;
+         }
+
+         if (!skip_abbreviation(input)) {
+            return false;
+         }
+      }
+   }
+
+   cat::uint1 children = 0u;
+
+   if (!input.read_uleb(entry.tag) || !input.read(children)) {
+      return false;
+   }
+
+   entry.has_children = children != 0u;
+   return true;
+}
+
+[[nodiscard]]
+auto
+entry_attribute(info_entry& entry [[clang::lifetimebound]], cat::uint8 name)
+   -> attribute* _Nullable {
+   switch (name.raw) {
+      case 0x03u:
+         return &entry.name;
+      case 0x10u:
+         return &entry.line_program;
+      case 0x11u:
+         return &entry.low_pc;
+      case 0x12u:
+         return &entry.high_pc;
+      case 0x31u:
+         [[fallthrough]];
+      case 0x47u:
+         return &entry.origin;
+      case 0x55u:
+         return &entry.ranges;
+      case 0x58u:
+         return &entry.call_file;
+      case 0x59u:
+         return &entry.call_line;
+      case 0x6eu:
+         [[fallthrough]];
+      case 0x2007u:
+         return &entry.linkage_name;
+      case 0x72u:
+         return &entry.string_offsets_base;
+      case 0x73u:
+         return &entry.addresses_base;
+      case 0x74u:
+         return &entry.range_lists_base;
+      default:
+         return nullptr;
+   }
+}
+
+[[nodiscard]]
+auto
+read_entry(
+   dwarf_sections const& sections, info_unit const& unit, reader& input,
+   info_entry& entry
+) -> bool {
+   entry = {};
+   cat::uint8 code = 0u;
+
+   if (!input.read_uleb(code)) {
+      return false;
+   }
+
+   if (code == 0u) {
+      return true;
+   }
+
+   reader specifications(sections.abbreviations);
+
+   if (!find_abbreviation(sections, unit, code, specifications, entry)) {
+      return false;
+   }
+
+   while (true) {
+      cat::uint8 name = 0u;
+      attribute value;
+
+      if (
+         !specifications.read_uleb(name)
+         || !specifications.read_uleb(value.form)
+      ) {
+         return false;
+      }
+
+      if (name == 0u && value.form == 0u) {
+         return true;
+      }
+
+      if (value.form == 0x21u) {
+         cat::int8 implicit_value = 0;
+
+         if (!specifications.read_sleb(implicit_value)) {
+            return false;
+         }
+
+         value.value = __builtin_bit_cast(cat::uint8, implicit_value);
+      } else if (!read_attribute(input, value.form, unit, value.value)) {
+         return false;
+      }
+
+      attribute* const p_attribute = entry_attribute(entry, name);
+
+      if (p_attribute != nullptr) {
+         *p_attribute = value;
+      }
+   }
+}
+
+// Read an element of an indexed table, such as `.debug_addr` or
+// `.debug_str_offsets`.
+[[nodiscard]]
+auto
+read_indexed(
+   cat::span<cat::byte const> section, cat::uint8 base, cat::uint8 index,
+   cat::idx size, cat::uint8& value
+) -> bool {
+   cat::uint8 const offset = base + index * size;
+
+   if (!contains(section, offset, size)) {
+      return false;
+   }
+
+   reader input(section, cat::idx(offset), section.size());
+   return input.read_unsigned(size, value);
+}
+
+[[nodiscard]]
+auto
+entry_string(
+   dwarf_sections const& sections, info_unit const& unit, attribute value
+) -> cat::str_view {
+   switch (value.form.raw) {
+      case 0x08u:
+         return bounded_string(sections.info, value.value);
+      case 0x0eu:
+         return bounded_string(sections.strings, value.value);
+      case 0x1fu:
+         return bounded_string(sections.line_strings, value.value);
+      case 0x1au:
+         [[fallthrough]];
+      case 0x25u:
+         [[fallthrough]];
+      case 0x26u:
+         [[fallthrough]];
+      case 0x27u:
+         [[fallthrough]];
+      case 0x28u:
+         {
+            cat::uint8 offset = 0u;
+
+            if (!read_indexed(
+                   sections.string_offsets, unit.string_offsets_base,
+                   value.value, unit.offset_size, offset
+                )) {
+               return {};
+            }
+
+            return bounded_string(sections.strings, offset);
+         }
+      default:
+         return {};
+   }
+}
+
+[[nodiscard]]
+auto
+entry_address(
+   dwarf_sections const& sections, info_unit const& unit, attribute value,
+   cat::uint8& address
+) -> bool {
+   switch (value.form.raw) {
+      case 0x01u:
+         address = value.value;
+         return true;
+      case 0x1bu:
+         [[fallthrough]];
+      case 0x29u:
+         [[fallthrough]];
+      case 0x2au:
+         [[fallthrough]];
+      case 0x2bu:
+         [[fallthrough]];
+      case 0x2cu:
+         return read_indexed(
+            sections.addresses, unit.addresses_base, value.value,
+            unit.address_size, address
+         );
+      default:
+         return false;
+   }
+}
+
+// Whether a range list covers an address. DWARF 5 lists are in
+// `.debug_rnglists`, and older ones are in `.debug_ranges`.
+[[nodiscard]]
+auto
+range_list_contains(
+   dwarf_sections const& sections, info_unit const& unit, cat::uint8 offset,
+   cat::uint8 address
+) -> bool {
+   bool const is_old = unit.version < 5u;
+   cat::span<cat::byte const> const section =
+      is_old ? sections.ranges : sections.range_lists;
+
+   if (!contains(section, offset, 0u)) {
+      return false;
+   }
+
+   reader input(section, cat::idx(offset), section.size());
+   cat::uint8 const base_selection =
+      cat::uint8::max() >> (64u - unit.address_size * 8u);
+   cat::uint8 base = unit.base_address;
+
+   while (true) {
+      // An older entry is a pair of addresses, like `DW_RLE_start_end`.
+      cat::uint1 kind = 6u;
+
+      if ((!is_old && !input.read(kind)) || kind == 0u || kind > 7u) {
+         return false;
+      }
+
+      // `DW_RLE_base_addressx` and `DW_RLE_base_address` have one operand.
+      bool const is_base = kind == 1u || kind == 5u;
+      bool const has_length = kind == 3u || kind == 7u;
+      cat::array<cat::uint8, 2u> bounds = {0u, 0u};
+
+      for (cat::idx index = 0u; index < (is_base ? 1u : 2u); ++index) {
+         bool const is_length = has_length && index == 1u;
+
+         // Operands are addresses from kind 5, indices into `.debug_addr` up
+         // to kind 3, and otherwise ULEB128.
+         bool const is_address = kind >= 5u && !is_length;
+         bool const is_index = kind <= 3u && !is_length;
+
+         if (
+            is_address ? !input.read_unsigned(unit.address_size, bounds[index])
+                       : !input.read_uleb(bounds[index])
+         ) {
+            return false;
+         }
+
+         if (
+            is_index
+            && !entry_address(
+               sections, unit, {0x1bu, bounds[index]}, bounds[index]
+            )
+         ) {
+            return false;
+         }
+      }
+
+      if (is_old && bounds[0u] == 0u && bounds[1u] == 0u) {
+         return false;
+      }
+
+      if (is_old && bounds[0u] == base_selection) {
+         base = bounds[1u];
+         continue;
+      }
+
+      if (is_base) {
+         base = bounds[0u];
+         continue;
+      }
+
+      if (is_old || kind == 4u) {
+         bounds[0u] += base;
+         bounds[1u] += base;
+      } else if (has_length) {
+         bounds[1u] += bounds[0u];
+      }
+
+      if (address >= bounds[0u] && address < bounds[1u]) {
+         return true;
+      }
+   }
+}
+
+[[nodiscard]]
+auto
+entry_contains(
+   dwarf_sections const& sections, info_unit const& unit,
+   info_entry const& entry, cat::uint8 address
+) -> bool {
+   cat::uint8 low = 0u;
+
+   if (
+      entry.high_pc.form != 0u
+      && entry_address(sections, unit, entry.low_pc, low)
+   ) {
+      cat::uint8 high = low + entry.high_pc.value;
+
+      if (entry_address(sections, unit, entry.high_pc, high) && high < low) {
+         return false;
+      }
+
+      return address >= low && address < high;
+   }
+
+   if (entry.ranges.form == 0u) {
+      return false;
+   }
+
+   cat::uint8 offset = entry.ranges.value;
+
+   if (entry.ranges.form == 0x23u) {
+      if (!read_indexed(
+             sections.range_lists, unit.range_lists_base, offset,
+             unit.offset_size, offset
+          )) {
+         return false;
+      }
+
+      offset += unit.range_lists_base;
+   }
+
+   return range_list_contains(sections, unit, offset, address);
+}
+
+// Read a unit's header and root entry, leaving the reader at the root's
+// children.
+[[nodiscard]]
+auto
+parse_unit(
+   dwarf_sections const& sections, cat::idx offset, info_unit& unit,
+   info_entry& root, reader& input
+) -> bool {
+   unit = {};
+   unit.begin = offset;
+   input = reader(sections.info, offset, sections.info.size());
+   cat::uint4 initial_length = 0u;
+
+   if (!input.read(initial_length)) {
+      return false;
+   }
+
+   cat::uint8 unit_length = initial_length;
+
+   if (initial_length == cat::uint4::max()) {
+      unit.offset_size = 8u;
+
+      if (!input.read_unsigned(8u, unit_length)) {
+         return false;
+      }
+   } else if (initial_length >= 0xfffffff0u) {
+      return false;
+   }
+
+   if (!contains(sections.info, input.position, unit_length)) {
+      return false;
+   }
+
+   unit.end = input.position + cat::idx(unit_length);
+   input.limit = unit.end;
+
+   cat::uint1 unit_type = 1u;
+   cat::uint1 address_size = 0u;
+   cat::uint8 abbreviations = 0u;
+
+   if (!input.read(unit.version) || unit.version < 2u || unit.version > 5u) {
+      return false;
+   }
+
+   if (unit.version == 5u) {
+      if (
+         !input.read(unit_type) || !input.read(address_size)
+         || !read_offset(input, unit.offset_size, abbreviations)
+      ) {
+         return false;
+      }
+   } else if (
+      !read_offset(input, unit.offset_size, abbreviations)
+      || !input.read(address_size)
+   ) {
+      return false;
+   }
+
+   cat::maybe<cat::idx> const maybe_abbreviations =
+      cat::narrow_cast<cat::idx>(abbreviations);
+
+   // Type units and split units describe no code here.
+   if (
+      (unit_type != 1u && unit_type != 3u)
+      || (address_size != 4u && address_size != 8u)
+      || maybe_abbreviations.is_empty()
+   ) {
+      return true;
+   }
+
+   unit.address_size = address_size;
+   unit.abbreviations = maybe_abbreviations.value();
+
+   if (!read_entry(sections, unit, input, root)) {
+      return false;
+   }
+
+   unit.has_code = true;
+   unit.string_offsets_base = root.string_offsets_base.value;
+   unit.addresses_base = root.addresses_base.value;
+   unit.range_lists_base = root.range_lists_base.value;
+
+   if (!entry_address(sections, unit, root.low_pc, unit.base_address)) {
+      unit.base_address = 0u;
+   }
+
+   return true;
+}
+
+// Find the unit that holds an entry in `.debug_info`.
+[[nodiscard]]
+auto
+find_unit(dwarf_sections const& sections, cat::uint8 offset, info_unit& unit)
+   -> bool {
+   info_entry root;
+   reader input(sections.info);
+
+   for (cat::idx begin = 0u; begin < sections.info.size(); begin = unit.end) {
+      if (!parse_unit(sections, begin, unit, root, input)) {
+         return false;
+      }
+
+      if (offset < unit.end) {
+         return unit.has_code && offset > begin;
+      }
+   }
+
+   return false;
+}
+
+// Read the names of the function that an entry describes.
+void
+entry_names(
+   dwarf_sections const& sections, info_unit unit, info_entry entry,
+   cat::detail::dwarf_inlined_call& call
+) {
+   // Inlined calls reach their name through `DW_AT_abstract_origin`, and member
+   // functions through a further `DW_AT_specification`.
+   for (cat::idx hop = 0u; hop < 4u; ++hop) {
+      if (entry.linkage_name.form != 0u || entry.origin.form == 0u) {
+         call.linkage_name = entry_string(sections, unit, entry.linkage_name);
+         call.name = entry_string(sections, unit, entry.name);
+         return;
+      }
+
+      cat::uint8 offset = entry.origin.value;
+
+      // `DW_FORM_ref_addr` can refer to another unit.
+      if (entry.origin.form == 0x10u) {
+         if (!find_unit(sections, offset, unit)) {
+            return;
+         }
+      } else {
+         offset += unit.begin;
+      }
+
+      if (offset >= unit.end) {
+         return;
+      }
+
+      reader input(sections.info, cat::idx(offset), unit.end);
+
+      if (!read_entry(sections, unit, input, entry)) {
+         return;
+      }
+   }
+}
+
+[[nodiscard]]
+auto
+resolve_inlined_calls(
+   cat::allocator_dyn allocator, dwarf_sections const& sections, info_unit unit,
+   info_entry const& root, reader& input, cat::uint8 address,
+   cat::span<cat::detail::dwarf_inlined_call> calls
+) -> cat::idx {
+   cat::vec_big<cat::idx> abbreviation_index;
+   $defer {
+      abbreviation_index.free(allocator);
+   };
+
+   if (index_abbreviations(allocator, sections, unit, abbreviation_index)) {
+      unit.abbreviation_index = abbreviation_index;
+   }
+
+   cat::array<info_entry, cat::detail::max_dwarf_inlined_calls> entries;
+   cat::idx count = 0u;
+   cat::idx depth = 1u;
+   cat::idx outermost_depth = 0u;
+
+   while (depth > 0u && input.position < input.limit) {
+      info_entry entry;
+
+      if (!read_entry(sections, unit, input, entry)) {
+         return 0u;
+      }
+
+      if (entry.tag == 0u) {
+         depth = cat::idx(depth - 1u);
+
+         // Every call inlined at this address is nested in the outermost one.
+         if (count > 0u && depth < outermost_depth) {
+            break;
+         }
+
+         continue;
+      }
+
+      if (
+         entry.tag == 0x1du && entry_contains(sections, unit, entry, address)
+      ) {
+         if (count == entries.size()) {
+            return 0u;
+         }
+
+         if (count == 0u) {
+            outermost_depth = depth;
+         }
+
+         entries[count] = entry;
+         ++count;
+      }
+
+      if (entry.has_children) {
+         ++depth;
+      }
+   }
+
+   line_header header;
+   cat::idx next = 0u;
+   bool const has_files =
+      root.line_program.form != 0u
+      && contains(sections.line, root.line_program.value, 0u)
+      && parse_header(
+         sections, cat::idx(root.line_program.value), header, next
+      );
+   count = cat::min(count, calls.size());
+
+   // Entries are found outermost first, but calls are stored innermost first.
+   for (cat::idx index = 0u; index < count; ++index) {
+      info_entry const& entry = entries[cat::idx(count - index - 1u)];
+      calls[index] = {
+         .linkage_name = {},
+         .name = {},
+         .call = {
+                          .file = has_files
+                       ? file_name(sections, header, entry.call_file.value)
+                       : cat::str_view(),
+                          .line = entry.call_line.value,
+                          },
+      };
+      entry_names(sections, unit, entry, calls[index]);
+   }
+
+   return count;
+}
+
+#pragma clang attribute pop
+
 }  // namespace
 
 auto
@@ -1225,7 +1997,7 @@ cat::detail::resolve_dwarf_line(
       idx upper = context.sequences.size();
 
       while (lower < upper) {
-         idx const middle = lower + idx((upper.raw - lower.raw) / 2u);
+         idx const middle = lower + idx((upper - lower) / 2u);
 
          if (context.sequences[middle].begin <= address) {
             lower = middle + 1u;
@@ -1238,8 +2010,7 @@ cat::detail::resolve_dwarf_line(
          return {};
       }
 
-      dwarf_line_sequence const& sequence =
-         context.sequences[idx(lower.raw - 1u)];
+      dwarf_line_sequence const& sequence = context.sequences[idx(lower - 1u)];
 
       if (address >= sequence.end) {
          return {};
@@ -1275,6 +2046,34 @@ cat::detail::resolve_dwarf_line(
    }
 
    return {};
+}
+
+[[gnu::noinline, clang::minsize]]
+auto
+cat::detail::resolve_dwarf_inlined_calls(
+   allocator_dyn allocator, dwarf_line_context const& context, uint8 address,
+   span<dwarf_inlined_call> calls
+) -> idx {
+   info_unit unit;
+   info_entry root;
+   reader input(context.info);
+
+   for (idx offset = 0u; offset < context.info.size(); offset = unit.end) {
+      if (!parse_unit(context, offset, unit, root, input)) {
+         return 0u;
+      }
+
+      if (
+         unit.has_code && root.has_children
+         && entry_contains(context, unit, root, address)
+      ) {
+         return resolve_inlined_calls(
+            allocator, context, unit, root, input, address, calls
+         );
+      }
+   }
+
+   return 0u;
 }
 
 }  // namespace cat

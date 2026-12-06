@@ -50,6 +50,28 @@ cat_test_frame_outer(cat::allocator_dyn allocator, frame_capture& out) {
    out.outer_line = __LINE__ - 1u;
 }
 
+// These are inlined even at `-O0`, so every build has inlined calls to print.
+extern "C" [[gnu::always_inline]]
+inline void
+cat_test_inlined_inner(cat::allocator_dyn allocator, frame_capture& out) {
+   out.trace = cat::stacktrace::current(allocator, 0u, 1u).verify();
+   out.inner_line = __LINE__ - 1u;
+}
+
+extern "C" [[gnu::always_inline]]
+inline void
+cat_test_inlined_middle(cat::allocator_dyn allocator, frame_capture& out) {
+   cat_test_inlined_inner(allocator, out);
+   out.middle_line = __LINE__ - 1u;
+}
+
+extern "C" [[gnu::noinline, clang::disable_tail_calls]]
+void
+cat_test_inlined_outer(cat::allocator_dyn allocator, frame_capture& out) {
+   cat_test_inlined_middle(allocator, out);
+   out.outer_line = __LINE__ - 1u;
+}
+
 namespace {
 
 struct capture_pair {
@@ -93,7 +115,7 @@ deep_trace(idx remaining) -> cat::stacktrace {
    if (remaining == 0u) {
       return cat::stacktrace::current(g_tests_alloc).verify();
    }
-   return deep_trace(remaining.raw - 1u);
+   return deep_trace(idx(remaining - 1u));
 }
 
 // Recurse before capturing through an allocator that may refuse to grow the
@@ -107,7 +129,7 @@ deep_maybe_trace(
    if (remaining == 0u) {
       return cat::stacktrace::current(allocator);
    }
-   return deep_maybe_trace(allocator, remaining.raw - 1u);
+   return deep_maybe_trace(allocator, idx(remaining - 1u));
 }
 
 auto
@@ -292,6 +314,57 @@ $test(stacktrace_formatting_three_frames) {
       )
          .verify();
    cat::verify(formatted == expected);
+}
+
+// Calls that the compiler inlined are printed under the frame they are in,
+// innermost first.
+$test(stacktrace_formatting_inlined_calls) {
+   cat::span page = g_tests_alloc.alloc_multi<cat::byte>(16_uki).verify();
+   $defer {
+      g_tests_alloc.free(page);
+   };
+   auto allocator = cat::make_allocator_linear(page);
+
+   frame_capture captured{.trace = cat::stacktrace(allocator)};
+   cat_test_inlined_outer(allocator, captured);
+   cat::verify(captured.trace.size() == 1u);
+
+   cat::str_vec const formatted =
+      cat::fmt(allocator, "{}", captured.trace).verify();
+
+   // Without DWARF, only the function that the calls were inlined into is
+   // known.
+   if (formatted.find("test_stacktrace.cpp:").is_empty()) {
+      cat::verify(
+         formatted
+         == "Stack trace:\n#1 <missing-file> cat_test_inlined_outer()\n"
+      );
+      return;
+   }
+
+   cat::str_vec const expected =
+      cat::fmt(
+         allocator,
+         "Stack trace:\n"
+         "#1 test_stacktrace.cpp:{} cat_test_inlined_inner() [inlined]\n"
+         "   test_stacktrace.cpp:{} cat_test_inlined_middle() [inlined]\n"
+         "   test_stacktrace.cpp:{} cat_test_inlined_outer()\n",
+         captured.inner_line, captured.middle_line, captured.outer_line
+      )
+         .verify();
+   cat::verify(formatted == expected);
+
+   cat::str_vec const contextual =
+      cat::fmt(allocator, "{:?}", captured.trace).verify();
+   cat::verify(
+      contextual.find(", in cat_test_inlined_inner() [inlined]\n").has_value()
+   );
+   cat::verify(
+      contextual.find(", in cat_test_inlined_middle() [inlined]\n").has_value()
+   );
+   cat::verify(
+      contextual.find(", in cat_test_inlined_outer()\n   Source").has_value()
+   );
 }
 
 // A trace piped through the take family prints like a whole trace, and what
@@ -665,7 +738,7 @@ $test(stacktrace_stepanov_iteration) {
    auto reversed = frames | cat::reverse();
    auto const reverse_result = cat::iterate(reversed).run_while(
       [&](cat::stacktrace_entry const& frame) -> bool {
-         reverse_index.raw -= 1u;
+         reverse_index = idx(reverse_index - 1u);
          cat::verify(frame == const_trace[reverse_index]);
          return true;
       }
@@ -679,7 +752,7 @@ $test(stacktrace_stepanov_iteration) {
       auto last_two = frames | cat::reverse() | cat::take(2u);
       auto const result = cat::iterate(last_two).run_while(
          [&](cat::stacktrace_entry const& frame) -> bool {
-            index.raw -= 1u;
+            index = idx(index - 1u);
             cat::verify(frame == trace[index]);
             ++taken;
             return true;
