@@ -91,6 +91,7 @@ runs:
         command -v run-clang-tidy
         command -v clang-apply-replacements
         command -v clang-repl
+        clang-repl --version
         command -v cmake
         cmake --version
         command -v just

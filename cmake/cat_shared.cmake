@@ -203,8 +203,11 @@ if (NOT CMAKE_EXPORT_COMPILE_COMMANDS)
     "CAT_BUILD_SHARED: enabling CMAKE_EXPORT_COMPILE_COMMANDS for clang-repl-libcat.")
 endif()
 
+file(REAL_PATH "${CMAKE_CXX_COMPILER}" _cxx_real_path)
+cmake_path(GET _cxx_real_path PARENT_PATH _cxx_dir)
 find_program(CAT_CLANG_REPL_EXECUTABLE
   NAMES "clang-repl-${_clang_major}" clang-repl
+  HINTS "${_cxx_dir}"
   DOC "`clang-repl` matching ${CMAKE_CXX_COMPILER}.")
 if (NOT CAT_CLANG_REPL_EXECUTABLE)
   message(WARNING

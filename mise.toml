@@ -9,8 +9,8 @@ sccache = "0.18.0"
 experimental = true
 
 [env]
-CAT_LLVM_VERSION = "lilian-b4be4c22943e"
-CAT_LLVM_SHA256 = "a2c7b3e34aa0ddedf469474c00679eca320fbfaf924048219567f7ca4f3feef5"
+CAT_LLVM_VERSION = "lilian-cb01a7a8ddd3"
+CAT_LLVM_SHA256 = "6ea0b9365a0e8055ca20c252b29eb4db5a7542d62382a50aa598c9bcafe6fa0f"
 CC = "clang"
 CXX = "clang++"
 CMAKE_CXX_FLAGS = "-fdiagnostics-color=always"
