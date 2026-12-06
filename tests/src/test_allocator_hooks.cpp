@@ -488,3 +488,161 @@ $test(allocator_wrappers_forward_allocation_bytes) {
    pages.data()[page_bytes - 1u] = cat::byte(1u);
    page.free_multi(cat::span(pages.data(), page_bytes));
 }
+
+// Resizing an `allocator_inplace` allocation reports the rest of its buffer.
+$test(allocator_inplace_reallocate_reports_buffer) {
+   auto inplace = cat::make_allocator_inplace<1_uki>();
+   auto const verify_whole_buffer = [&](cat::is_allocator auto allocator) {
+      cat::span elements =
+         allocator.template alloc_multi<cat::byte>(8u).verify();
+      elements[7u] = cat::byte(7u);
+      auto [grown, grown_bytes] =
+         allocator.resalloc_multi(elements.data(), 8u, 16u).verify();
+      cat::verify(grown_bytes == 1_uki);
+      cat::verify(grown[7u] == cat::byte(7u));
+      allocator.free_multi(cat::span(grown.data(), grown_bytes));
+   };
+
+   verify_whole_buffer(cat::allocator_ref(inplace));
+   verify_whole_buffer(cat::allocator_dyn(inplace));
+}
+
+namespace {
+// Counts calls to its zeroed allocation hooks, which `allocator_dyn` should
+// forward to instead of zeroing memory itself.
+class allocator_counts_zeroed
+    : public cat::allocator_interface<allocator_counts_zeroed> {
+ public:
+   static constexpr cat::ualign min_alignment = 64u;
+
+   cat::idx zeroed_calls;
+
+   allocator_counts_zeroed() = default;
+   allocator_counts_zeroed(allocator_counts_zeroed const&) = delete;
+
+   // Freeing poisons the arena. Clear that before its stack slot is reused.
+   ~allocator_counts_zeroed() {
+      cat::unpoison_memory_region(m_arena.data(), m_arena.size());
+   }
+
+   [[nodiscard]]
+   auto
+   allocate(cat::idx bytes) [[clang::lifetimebound]] -> void* _Nullable {
+      if (bytes > m_arena.size()) {
+         return nullptr;
+      }
+      return m_arena.data();
+   }
+
+   void
+   deallocate(void const* _Nullable /*p_storage*/, cat::idx /*bytes*/) {
+   }
+
+   [[nodiscard]]
+   auto
+   allocate_zeroed(cat::idx bytes) [[clang::lifetimebound]] -> void* _Nullable {
+      ++zeroed_calls;
+      void* const p_storage = allocate(bytes);
+      if (p_storage != nullptr) {
+         // Freeing poisons the arena, so it must be unpoisoned for reuse.
+         cat::unpoison_memory_region(p_storage, bytes);
+         cat::zero_memory(p_storage, bytes);
+      }
+      return p_storage;
+   }
+
+   [[nodiscard]]
+   auto
+   allocate_zeroed_feedback(cat::idx bytes)
+      -> cat::scaredy_alloc<cat::sized_allocation<void*>> {
+      void* const p_storage = allocate_zeroed(bytes);
+      if (p_storage == nullptr) {
+         return cat::allocator_errors::bad_alloc;
+      }
+      return cat::sized_allocation<void*>{p_storage, bytes};
+   }
+
+   [[nodiscard]]
+   auto
+   aligned_allocate_zeroed(cat::ualign /*alignment*/, cat::idx bytes)
+      [[clang::lifetimebound]] -> void* _Nullable {
+      return allocate_zeroed(bytes);
+   }
+
+   [[nodiscard]]
+   auto
+   aligned_allocate_zeroed_feedback(cat::ualign /*alignment*/, cat::idx bytes)
+      -> cat::scaredy_alloc<cat::sized_allocation<void*>> {
+      return allocate_zeroed_feedback(bytes);
+   }
+
+ private:
+   alignas(64) cat::array<cat::byte, 256u> m_arena;
+};
+}  // namespace
+
+// `allocator_dyn` zeroes allocations from allocators with no zeroed hooks, and
+// forwards to the hooks of allocators that have them.
+$test(allocator_dyn_zeroed_allocations) {
+   auto inplace = cat::make_allocator_inplace<256u>();
+   auto const verify_zeroed = [](cat::span<cat::byte> bytes) {
+      for (cat::byte const value : bytes) {
+         cat::verify(value == cat::byte(0u));
+      }
+   };
+
+   // Dirty the buffer first, so zeroing it is observable.
+   cat::span dirty = inplace.alloc_multi<cat::byte>(256u).verify();
+   for (cat::byte& value : dirty) {
+      value = cat::byte(0xa5u);
+   }
+
+   inplace.free_multi(dirty);
+
+   cat::allocator_dyn erased(inplace);
+   cat::span zeroed = erased.calloc_multi<cat::byte>(64u).verify();
+   verify_zeroed(zeroed);
+   erased.free_multi(zeroed);
+
+   auto [fed_back, fed_back_bytes] =
+      erased.scalloc_multi<cat::byte>(64u).verify();
+   verify_zeroed(cat::span(fed_back.data(), fed_back_bytes));
+   erased.free_multi(cat::span(fed_back.data(), fed_back_bytes));
+
+   cat::span aligned = erased.align_calloc_multi<cat::byte>(64u, 64u).verify();
+   cat::verify(cat::is_aligned(aligned.data(), 64u));
+   verify_zeroed(aligned);
+   erased.free_multi(aligned);
+
+   auto [aligned_fed_back, aligned_fed_back_bytes] =
+      erased.align_scalloc_multi<cat::byte>(64u, 64u).verify();
+   verify_zeroed(cat::span(aligned_fed_back.data(), aligned_fed_back_bytes));
+   erased.free_multi(
+      cat::span(aligned_fed_back.data(), aligned_fed_back_bytes)
+   );
+
+   cat::allocator_page page;
+   cat::allocator_dyn erased_page(page);
+   auto [pages, page_bytes] = erased_page.scalloc_multi<cat::byte>(1u).verify();
+   cat::verify(page_bytes == 4_uki);
+   verify_zeroed(cat::span(pages.data(), page_bytes));
+   page.free_multi(cat::span(pages.data(), page_bytes));
+
+   allocator_counts_zeroed counting;
+   cat::allocator_dyn erased_counting(counting);
+   erased_counting.free_multi(
+      erased_counting.calloc_multi<cat::byte>(8u).verify()
+   );
+   auto [counted, counted_bytes] =
+      erased_counting.scalloc_multi<cat::byte>(8u).verify();
+   erased_counting.free_multi(cat::span(counted.data(), counted_bytes));
+   erased_counting.free_multi(
+      erased_counting.align_calloc_multi<cat::byte>(128u, 8u).verify()
+   );
+   auto [aligned_counted, aligned_counted_bytes] =
+      erased_counting.align_scalloc_multi<cat::byte>(128u, 8u).verify();
+   erased_counting.free_multi(
+      cat::span(aligned_counted.data(), aligned_counted_bytes)
+   );
+   cat::verify(counting.zeroed_calls == 4u);
+}

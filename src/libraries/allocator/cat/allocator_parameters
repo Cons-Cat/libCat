@@ -602,6 +602,112 @@ struct dyn_reallocate_feedback {
    }
 };
 
+// The zeroed hooks forward to an allocator's own zeroed hook, which may get
+// zeroed memory for free. Otherwise they zero a plain allocation.
+struct dyn_allocate_zeroed {
+   using signature = auto(idx) -> scaredy_alloc<void*>;
+
+   template <detail::has_allocate T>
+   [[gnu::always_inline, gnu::nodebug]]
+   static auto
+   do_invoke(T& self, idx allocation_bytes) -> scaredy_alloc<void*> {
+      if constexpr (detail::has_allocate_zeroed<T>) {
+         return allocator_dyn_friend::allocate_zeroed(self, allocation_bytes);
+      } else {
+         scaredy_alloc<void*> result =
+            dyn_allocate::do_invoke(self, allocation_bytes);
+         if (result.has_value()) {
+            unpoison_memory_region(result.value(), allocation_bytes);
+            zero_memory_scalar_explicit(result.value(), allocation_bytes);
+         }
+         return result;
+      }
+   }
+};
+
+struct dyn_allocate_zeroed_feedback {
+   using signature = auto(idx) -> scaredy_alloc<sized_allocation<void*>>;
+
+   template <detail::has_allocate T>
+   [[gnu::always_inline, gnu::nodebug]]
+   static auto
+   do_invoke(T& self, idx allocation_bytes)
+      -> scaredy_alloc<sized_allocation<void*>> {
+      if constexpr (detail::has_allocate_zeroed_feedback<T>) {
+         return allocator_dyn_friend::allocate_zeroed_feedback(
+            self, allocation_bytes
+         );
+      } else {
+         scaredy_alloc<sized_allocation<void*>> result =
+            dyn_allocate_feedback::do_invoke(self, allocation_bytes);
+         if (result.has_value()) {
+            unpoison_memory_region(
+               result.value().get_ptr(), result.value().bytes()
+            );
+            zero_memory_scalar_explicit(
+               result.value().get_ptr(), result.value().bytes()
+            );
+         }
+         return result;
+      }
+   }
+};
+
+struct dyn_aligned_allocate_zeroed {
+   using signature = auto(ualign, idx) -> scaredy_alloc<void*>;
+
+   template <detail::has_allocate T>
+   [[gnu::always_inline, gnu::nodebug]]
+   static auto
+   do_invoke(T& self, ualign alignment, idx allocation_bytes)
+      -> scaredy_alloc<void*> {
+      if constexpr (detail::has_aligned_allocate_zeroed<T>) {
+         return allocator_dyn_friend::aligned_allocate_zeroed(
+            self, alignment, allocation_bytes
+         );
+      } else {
+         scaredy_alloc<void*> result =
+            dyn_aligned_allocate::do_invoke(self, alignment, allocation_bytes);
+         if (result.has_value()) {
+            unpoison_memory_region(result.value(), allocation_bytes);
+            zero_memory_scalar_explicit(result.value(), allocation_bytes);
+         }
+         return result;
+      }
+   }
+};
+
+struct dyn_aligned_allocate_zeroed_feedback {
+   using signature = auto(ualign, idx)
+      -> scaredy_alloc<sized_allocation<void*>>;
+
+   template <detail::has_allocate T>
+   [[gnu::always_inline, gnu::nodebug]]
+   static auto
+   do_invoke(T& self, ualign alignment, idx allocation_bytes)
+      -> scaredy_alloc<sized_allocation<void*>> {
+      if constexpr (detail::has_aligned_allocate_zeroed_feedback<T>) {
+         return allocator_dyn_friend::aligned_allocate_zeroed_feedback(
+            self, alignment, allocation_bytes
+         );
+      } else {
+         scaredy_alloc<sized_allocation<void*>> result =
+            dyn_aligned_allocate_feedback::do_invoke(
+               self, alignment, allocation_bytes
+            );
+         if (result.has_value()) {
+            unpoison_memory_region(
+               result.value().get_ptr(), result.value().bytes()
+            );
+            zero_memory_scalar_explicit(
+               result.value().get_ptr(), result.value().bytes()
+            );
+         }
+         return result;
+      }
+   }
+};
+
 struct dyn_bytes_used {
    using signature = auto() const -> idx;
 
@@ -790,6 +896,50 @@ class [[clang::trivial_abi, gsl::Pointer]] basic_allocator_dyn
       );
    }
 
+   [[gnu::always_inline, gnu::nodebug]]
+   auto
+   allocate_zeroed(idx allocation_bytes) -> scaredy_alloc<void*>
+      requires(detail::contains_method<dyn_allocate_zeroed, Methods...>)
+   {
+      return dyn_invoke<dyn_allocate_zeroed>(*m_p_allocator, allocation_bytes);
+   }
+
+   [[gnu::always_inline, gnu::nodebug]]
+   auto
+   allocate_zeroed_feedback(idx allocation_bytes)
+      -> scaredy_alloc<sized_allocation<void*>>
+      requires(
+         detail::contains_method<dyn_allocate_zeroed_feedback, Methods...>
+      )
+   {
+      return dyn_invoke<dyn_allocate_zeroed_feedback>(
+         *m_p_allocator, allocation_bytes
+      );
+   }
+
+   [[gnu::always_inline, gnu::nodebug]]
+   auto
+   aligned_allocate_zeroed(ualign alignment, idx allocation_bytes)
+      -> scaredy_alloc<void*>
+      requires(detail::contains_method<dyn_aligned_allocate_zeroed, Methods...>)
+   {
+      return dyn_invoke<dyn_aligned_allocate_zeroed>(
+         *m_p_allocator, alignment, allocation_bytes
+      );
+   }
+
+   [[gnu::always_inline, gnu::nodebug]]
+   auto
+   aligned_allocate_zeroed_feedback(ualign alignment, idx allocation_bytes)
+      -> scaredy_alloc<sized_allocation<void*>>
+      requires(detail::contains_method<
+               dyn_aligned_allocate_zeroed_feedback, Methods...>)
+   {
+      return dyn_invoke<dyn_aligned_allocate_zeroed_feedback>(
+         *m_p_allocator, alignment, allocation_bytes
+      );
+   }
+
  public:
    using basic_allocator_dyn_tag = void;
 
@@ -888,8 +1038,10 @@ class [[clang::trivial_abi, gsl::Pointer]] basic_allocator_dyn
 using allocator_dyn = basic_allocator_dyn<
    dyn_reallocate, dyn_reset, dyn_aligned_allocate, dyn_allocate_feedback,
    dyn_aligned_allocate_feedback, dyn_resize, dyn_grow, dyn_grow_feedback,
-   dyn_reallocate_feedback, dyn_bytes_used, dyn_bytes_capacity,
-   dyn_min_allocation_bytes, dyn_equals, dyn_name>;
+   dyn_reallocate_feedback, dyn_allocate_zeroed, dyn_allocate_zeroed_feedback,
+   dyn_aligned_allocate_zeroed, dyn_aligned_allocate_zeroed_feedback,
+   dyn_bytes_used, dyn_bytes_capacity, dyn_min_allocation_bytes, dyn_equals,
+   dyn_name>;
 
 namespace detail {
 // Provide `max_allocation_bytes` iff it is available.

@@ -148,6 +148,22 @@ allocator_inplace : public allocator_interface<allocator_inplace<arena_bytes>> {
       return p_allocation;
    }
 
+   // Resize in place like `reallocate()`, and report the rest of the buffer
+   // past the allocation's address as usable.
+   auto
+   reallocate_feedback(span<byte> allocation, idx new_bytes) noexcept
+      -> scaredy_alloc<sized_allocation<void*>> {
+      void* const p_allocation = reallocate(allocation, new_bytes);
+      if (p_allocation == nullptr) {
+         return allocator_errors::bad_alloc;
+      }
+
+      idx const available_bytes =
+         idx(arena_bytes - idx(allocation.data() - m_storage.data()));
+      unpoison_memory_region(p_allocation, available_bytes);
+      return sized_allocation<void*>{p_allocation, available_bytes};
+   }
+
 #pragma clang diagnostic pop
 
  public:
