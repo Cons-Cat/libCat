@@ -337,6 +337,9 @@ set_source_files_properties(
 
 # We compile demangling separately because it's a cold code path that
 # bloats massively under speed optimizations.
+#
+# TODO: Should it use attribute `[[clang::minsize]]` instead?
+# That won't help `-O0` but it would be simpler.
 set_source_files_properties(
   ${CATLIB}/demangle/implementations/demangle.cpp
   TARGET_DIRECTORY cat-impl

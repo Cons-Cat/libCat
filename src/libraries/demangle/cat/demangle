@@ -2,9 +2,6 @@
 // vim: set ft=cpp:
 #pragma once
 
-// `cat::demangle` converts Itanium C++ ABI names to readable signatures.
-// Unsupported and malformed names are returned unchanged.
-
 #include <cat/allocator>
 #include <cat/string>
 
