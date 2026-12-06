@@ -128,7 +128,7 @@ shared_contention_worker_impl(
       cat::verify(p_allocation != nullptr);
       auto* const p_bytes = static_cast<cat::byte*>(p_allocation);
       p_bytes[0] = cat::byte(seed.raw);
-      p_bytes[(bytes - 1u).raw] = cat::byte(iteration.raw);
+      p_bytes[(bytes - 1u)] = cat::byte(iteration.raw);
       deallocate_bytes(allocator, p_allocation, bytes);
    }
 }
@@ -386,7 +386,7 @@ $test(allocator_musl_allocates_size_classes) {
       cat::verify(cat::is_aligned(allocations[index], 16u));
       cat::byte* const p_bytes = allocations[index];
       p_bytes[0] = cat::byte(index.raw);
-      p_bytes[(sizes[index] - 1u).raw] = cat::byte(sizes[index].raw);
+      p_bytes[(sizes[index] - 1u)] = cat::byte(sizes[index].raw);
    }
 
    for (idx index = 0u; index < sizeof(allocations) / sizeof(allocations[0]);
@@ -417,7 +417,7 @@ $test(allocator_musl_exhausts_size_class_boundaries) {
          cat::verify(p_allocation != nullptr);
          auto* const p_bytes = static_cast<cat::byte*>(p_allocation);
          p_bytes[0] = cat::byte(class_index.raw);
-         p_bytes[(bytes - 1u).raw] = cat::byte(probe.raw);
+         p_bytes[(bytes - 1u)] = cat::byte(probe.raw);
          deallocate_bytes(allocator, p_allocation, bytes);
       }
       previous_max = class_max;
@@ -433,7 +433,7 @@ $test(allocator_musl_exhausts_small_sizes) {
       cat::verify(p_allocation != nullptr);
       cat::byte* const p_bytes = p_allocation;
       p_bytes[0] = cat::byte(bytes.raw);
-      p_bytes[(bytes - 1u).raw] = cat::byte((bytes >> 8u).raw);
+      p_bytes[(bytes - 1u)] = cat::byte((bytes >> 8u).raw);
       deallocate_bytes(allocator, p_allocation, bytes);
    }
    cat::verify(allocator.bytes_used() == 0u);
@@ -645,7 +645,7 @@ $test(allocator_musl_reallocates_and_preserves_data) {
    cat::verify(p_allocation != nullptr);
    auto* const p_bytes = static_cast<cat::byte*>(p_allocation);
    for (idx index = 0u; index < 64u; ++index) {
-      p_bytes[index.raw] = cat::byte(index.raw);
+      p_bytes[index] = cat::byte(index.raw);
    }
 
    void* const p_reallocated =
@@ -655,7 +655,7 @@ $test(allocator_musl_reallocates_and_preserves_data) {
    cat::verify(p_reallocated != nullptr);
    auto const* const p_result = static_cast<cat::byte const*>(p_reallocated);
    for (idx index = 0u; index < 64u; ++index) {
-      cat::verify(p_result[index.raw] == cat::byte(index.raw));
+      cat::verify(p_result[index] == cat::byte(index.raw));
    }
    deallocate_bytes(allocator, p_reallocated, 200_uki);
 }
@@ -666,7 +666,7 @@ $test(allocator_musl_reallocates_within_size_class) {
    cat::verify(p_allocation != nullptr);
    auto* const p_bytes = static_cast<cat::byte*>(p_allocation);
    for (idx index; index < 64u; ++index) {
-      p_bytes[index.raw] = cat::byte(index.raw);
+      p_bytes[index] = cat::byte(index.raw);
    }
 
    void* const p_grown =
@@ -675,7 +675,7 @@ $test(allocator_musl_reallocates_within_size_class) {
          .data();
    auto const* const p_grown_bytes = static_cast<cat::byte const*>(p_grown);
    for (idx index; index < 64u; ++index) {
-      cat::verify(p_grown_bytes[index.raw] == cat::byte(index.raw));
+      cat::verify(p_grown_bytes[index] == cat::byte(index.raw));
    }
 
    void* const p_shrunk =
@@ -687,7 +687,7 @@ $test(allocator_musl_reallocates_within_size_class) {
          .data();
    auto const* const p_shrunk_bytes = static_cast<cat::byte const*>(p_shrunk);
    for (idx index; index < 64u; ++index) {
-      cat::verify(p_shrunk_bytes[index.raw] == cat::byte(index.raw));
+      cat::verify(p_shrunk_bytes[index] == cat::byte(index.raw));
    }
    deallocate_bytes(allocator, p_shrunk, 64u);
 }
@@ -699,14 +699,14 @@ $test(allocator_musl_mmap_and_mremap_boundaries) {
    cat::verify(p_slotted != nullptr);
    auto* const p_slotted_bytes = static_cast<cat::byte*>(p_slotted);
    p_slotted_bytes[0] = cat::byte(11u);
-   p_slotted_bytes[(mmap_threshold - 2u).raw] = cat::byte(13u);
+   p_slotted_bytes[(mmap_threshold - 2u)] = cat::byte(13u);
    deallocate_bytes(allocator, p_slotted, mmap_threshold - 1u);
 
    void* const p_mapped = allocate_bytes(allocator, mmap_threshold);
    cat::verify(p_mapped != nullptr);
    auto* const p_mapped_bytes = static_cast<cat::byte*>(p_mapped);
    for (idx index; index < 256u; ++index) {
-      p_mapped_bytes[index.raw] = cat::byte(index.raw);
+      p_mapped_bytes[index] = cat::byte(index.raw);
    }
    idx const mapped_capacity = allocator.bytes_capacity();
 
@@ -721,7 +721,7 @@ $test(allocator_musl_mmap_and_mremap_boundaries) {
    cat::verify(p_grown != nullptr);
    auto const* const p_result = static_cast<cat::byte const*>(p_grown);
    for (idx index; index < 256u; ++index) {
-      cat::verify(p_result[index.raw] == cat::byte(index.raw));
+      cat::verify(p_result[index] == cat::byte(index.raw));
    }
    cat::verify(allocator.bytes_capacity() >= mapped_capacity);
 
@@ -735,7 +735,7 @@ $test(allocator_musl_mmap_and_mremap_boundaries) {
    cat::verify(p_shrunk != nullptr);
    auto const* const p_shrunk_bytes = static_cast<cat::byte const*>(p_shrunk);
    for (idx index; index < 256u; ++index) {
-      cat::verify(p_shrunk_bytes[index.raw] == cat::byte(index.raw));
+      cat::verify(p_shrunk_bytes[index] == cat::byte(index.raw));
    }
    deallocate_bytes(allocator, p_shrunk, mmap_threshold);
    cat::verify(allocator.bytes_used() == 0u);
@@ -1121,7 +1121,7 @@ $test(allocator_musl_deterministic_stress) {
       cat::verify(p_allocation != nullptr);
       cat::byte* const p_bytes = p_allocation;
       p_bytes[0] = cat::byte(slot.raw);
-      p_bytes[(bytes - 1u).raw] = cat::byte(iteration.raw);
+      p_bytes[(bytes - 1u)] = cat::byte(iteration.raw);
       allocations[slot] = p_allocation;
       sizes[slot] = bytes;
    }
@@ -1223,7 +1223,7 @@ $test(allocator_musl_realloc_multi_uses_reallocate_hook) {
    cat::allocator_musl allocator;
    cat::byte* const p_bytes = allocate_bytes(allocator, 64u);
    for (idx index; index < 64u; ++index) {
-      p_bytes[index.raw] = cat::byte(index.raw);
+      p_bytes[index] = cat::byte(index.raw);
    }
 
    cat::byte* p_grown =
@@ -1237,7 +1237,7 @@ $test(allocator_musl_realloc_multi_uses_reallocate_hook) {
       allocator.unalign_realloc_multi_uninit(p_grown, 70u, 72u).verify().data();
    cat::verify(p_grown == p_bytes);
    for (idx index; index < 64u; ++index) {
-      cat::verify(p_grown[index.raw] == cat::byte(index.raw));
+      cat::verify(p_grown[index] == cat::byte(index.raw));
    }
 
    // Growing past the slot may move, but still preserves the bytes.
@@ -1246,7 +1246,7 @@ $test(allocator_musl_realloc_multi_uses_reallocate_hook) {
          .verify()
          .data();
    for (idx index; index < 64u; ++index) {
-      cat::verify(p_moved[index.raw] == cat::byte(index.raw));
+      cat::verify(p_moved[index] == cat::byte(index.raw));
    }
    deallocate_bytes(allocator, p_moved, 4'096u);
 }
@@ -1258,7 +1258,7 @@ $test(allocator_musl_realloc_multi_to_other_allocator) {
    cat::allocator_musl destination;
    cat::byte* const p_bytes = allocate_bytes(source, 64u);
    for (idx index; index < 64u; ++index) {
-      p_bytes[index.raw] = cat::byte(index.raw);
+      p_bytes[index] = cat::byte(index.raw);
    }
 
    cat::byte* const p_moved =
@@ -1268,7 +1268,7 @@ $test(allocator_musl_realloc_multi_to_other_allocator) {
    cat::verify(source.bytes_used() == 0u);
    cat::verify(destination.bytes_used() > 0u);
    for (idx index; index < 64u; ++index) {
-      cat::verify(p_moved[index.raw] == cat::byte(index.raw));
+      cat::verify(p_moved[index] == cat::byte(index.raw));
    }
    deallocate_bytes(destination, p_moved, 72u);
 }
@@ -1290,7 +1290,7 @@ $test(allocator_musl_realloc_multi_relocates_elements) {
       cat::verify(tracked_element::live == 8);
       for (idx i; i < 8u; ++i) {
          cat::verify(grown[i].p_self == &grown[i]);
-         cat::verify(grown[i].value == (i < 4u ? cat::int4(i.raw + 1) : 0));
+         cat::verify(grown[i].value == (i < 4u ? cat::int4(i.raw + 1) : 0_i4));
       }
 
       // Shrinking keeps only the elements which fit.

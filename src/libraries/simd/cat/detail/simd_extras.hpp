@@ -60,7 +60,7 @@ simd_split_offset_at() noexcept -> idx {
    idx const sizes[] = {split_sizes...};
    idx offset = 0u;
    for (idx index = 0u; index < selected_index; ++index) {
-      offset += sizes[index.raw];
+      offset += sizes[index];
    }
    return offset;
 }

@@ -205,7 +205,7 @@ $test(splitmix_published_reference_streams) {
 $test(splitmix_independent_reference_model) {
    for (cat::uint8 seed : variable_gamma_bug_seeds) {
       cat::splitmix64_engine engine(seed);
-      reference_word state = seed.raw;
+      reference_word state = seed;
       for (cat::idx draw = 0u; draw < 32u; ++draw) {
          cat::verify(engine() == reference_next(state));
       }

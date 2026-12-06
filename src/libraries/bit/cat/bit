@@ -836,7 +836,7 @@ auto
 zero_high_bits_at_bmi2(T source, cat::uint4 bit_index) noexcept -> T {
    if constexpr (__has_builtin(__builtin_ia32_bzhi_si) && sizeof(T) == 4) {
       return __builtin_ia32_bzhi_si(
-         cat::make_raw_arithmetic(source), bit_index.raw
+         cat::make_raw_arithmetic(source), bit_index
       );
    } else if constexpr (
       __has_builtin(__builtin_ia32_bzhi_di) && sizeof(T) == 8

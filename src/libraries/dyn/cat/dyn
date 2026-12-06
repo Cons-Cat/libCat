@@ -1313,7 +1313,7 @@ class [[gsl::Owner]] dyn_inplace {
    // smaller than a pointer, the necessary 16-byte alignment means this has
    // union has no overhead.
    union storage {
-      alignas(storage_alignment.raw) unsigned char inline_bytes[inline_size];
+      alignas(storage_alignment) unsigned char inline_bytes[inline_size];
       void (*_Nullable disposer)(void* _Nonnull);
 
       constexpr storage() : disposer(nullptr) {

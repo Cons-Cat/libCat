@@ -7089,8 +7089,8 @@ $test(arithmetic_semantics_member_matches_free_function) {
    {
       // `wrap_int4`: signed wrap covers negative-direction overflow and the
       // `min() / -1` edge case.
-      constexpr int a = cat::int4_max.raw;
-      constexpr int b = cat::int4_min.raw;
+      constexpr int a = cat::int4_max;
+      constexpr int b = cat::int4_min;
       static_assert((wrap_int4{a} + wrap_int4{1}).raw == cat::wrap_add(a, 1));
       static_assert((wrap_int4{b} - wrap_int4{1}).raw == cat::wrap_sub(b, 1));
       static_assert((wrap_int4{a} * wrap_int4{2}).raw == cat::wrap_mul(a, 2));
@@ -7108,8 +7108,8 @@ $test(arithmetic_semantics_member_matches_free_function) {
    {
       // `sat_int4`: signed saturation covers all four overflow direction combos
       // plus the `min() / -1` edge case.
-      constexpr int a = cat::int4_max.raw;
-      constexpr int b = cat::int4_min.raw;
+      constexpr int a = cat::int4_max;
+      constexpr int b = cat::int4_min;
       static_assert((sat_int4{a} + sat_int4{1}).raw == cat::sat_add(a, 1));
       static_assert((sat_int4{b} + sat_int4{-1}).raw == cat::sat_add(b, -1));
       static_assert((sat_int4{b} - sat_int4{1}).raw == cat::sat_sub(b, 1));

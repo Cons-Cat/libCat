@@ -259,8 +259,8 @@ struct tiny_string {
    // Initialise from a NUL-terminated literal. We avoid `cat::strlen` here so
    // the $test stays self-contained.
    constexpr tiny_string(char const* literal) {
-      while (literal[m_len.raw] != '\0') {
-         m_chars[m_len.raw] = literal[m_len.raw];
+      while (literal[m_len] != '\0') {
+         m_chars[m_len] = literal[m_len];
          m_len.raw = m_len.raw + 1u;
       }
    }

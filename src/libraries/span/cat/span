@@ -606,7 +606,7 @@ template <idx index, typename T, idx fixed_extent>
 [[nodiscard]]
 constexpr auto
 get(span<T, fixed_extent> in_span [[clang::lifetimebound]]) noexcept -> T& {
-   return in_span.data()[index.raw];
+   return in_span.data()[index];
 }
 
 }  // namespace cat

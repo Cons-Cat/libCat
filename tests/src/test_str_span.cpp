@@ -21,8 +21,8 @@ struct widened {
    idx size = 0u;
 
    widened(char const* p_ascii) {
-      while (p_ascii[size.raw] != '\0') {
-         data[size.raw] = static_cast<CharT>(p_ascii[size.raw]);
+      while (p_ascii[size] != '\0') {
+         data[size] = static_cast<CharT>(p_ascii[size]);
          ++size;
       }
    }
@@ -54,10 +54,10 @@ verify_find() {
    // A character past the first SIMD chunk.
    CharT chunked[256]{};
    for (idx i = 0u; i < lanes; ++i) {
-      chunked[i.raw] = CharT('a');
+      chunked[i] = CharT('a');
    }
    idx const past_first_chunk = lanes + 3u;
-   chunked[past_first_chunk.raw] = CharT('Z');
+   chunked[past_first_chunk] = CharT('Z');
    view const chunked_haystack{chunked, past_first_chunk + 1u};
    cat::verify(chunked_haystack.find(CharT('Z')).value() == past_first_chunk);
    cat::verify(chunked_haystack.find(CharT('q')).is_empty());
@@ -66,9 +66,9 @@ verify_find() {
    CharT tail[256]{};
    idx const tail_index = lanes * 2u + 1u;
    for (idx i = 0u; i < tail_index; ++i) {
-      tail[i.raw] = CharT('.');
+      tail[i] = CharT('.');
    }
-   tail[tail_index.raw] = CharT('x');
+   tail[tail_index] = CharT('x');
    view const tail_haystack{tail, tail_index + 1u};
    cat::verify(tail_haystack.find(CharT('x')).value() == tail_index);
 
@@ -138,12 +138,12 @@ verify_find() {
    CharT end[256]{};
    idx const fill_end = lanes * 4u;
    for (idx i = 0u; i < fill_end; ++i) {
-      end[i.raw] = CharT('.');
+      end[i] = CharT('.');
    }
    idx const start = idx(fill_end - 2u);
-   end[start.raw] = CharT('e');
-   end[(start + 1u).raw] = CharT('n');
-   end[(start + 2u).raw] = CharT('d');
+   end[start] = CharT('e');
+   end[(start + 1u)] = CharT('n');
+   end[(start + 2u)] = CharT('d');
    view const end_haystack{end, start + 3u};
    cat::verify(end_haystack.find(text("end")).value() == start);
 

@@ -233,7 +233,7 @@ constexpr void
 allocator_interface<Derived>::free_multi_uninit(span<T> storage) {
    if consteval {
       std::allocator<T> allocator;
-      allocator.deallocate(storage.data(), storage.size().raw);
+      allocator.deallocate(storage.data(), storage.size());
    } else {
       // Elements are destroyed separately, so deallocate storage as bytes.
       this->free_multi(
@@ -250,7 +250,7 @@ constexpr void
 allocator_interface<Derived>::cfree_multi_uninit(span<T> storage) {
    if consteval {
       std::allocator<T> allocator;
-      allocator.deallocate(storage.data(), storage.size().raw);
+      allocator.deallocate(storage.data(), storage.size());
    } else {
       // Elements are destroyed separately, so deallocate storage as bytes.
       this->cfree_multi(

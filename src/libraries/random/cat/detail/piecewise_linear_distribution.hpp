@@ -291,7 +291,7 @@ class piecewise_linear_distribution {
          for (idx interval = 0u; interval + 1u < parameters.m_boundary_count;
               ++interval) {
             Float const previous =
-               interval == 0u ? 0.f
+               interval == 0u ? Float(0.f)
                               : parameters.m_cumulative[idx(interval - 1u)];
             Float const area = target - previous;
             Float const width = parameters.m_boundaries[interval + 1u]
@@ -335,7 +335,7 @@ class piecewise_linear_distribution {
             target
          );
          Float const previous =
-            interval == 0u ? 0.f : parameters.m_cumulative[idx(interval - 1u)];
+            interval == 0u ? Float(0.f) : parameters.m_cumulative[idx(interval - 1u)];
          Float const area = target - previous;
          Float const width = parameters.m_boundaries[interval + 1u]
                              - parameters.m_boundaries[interval];

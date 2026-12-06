@@ -39,7 +39,7 @@ constexpr auto
 string_length(CharT const* _Nonnull p_string) noexcept -> idx {
    idx result;
    while (true) {
-      if (p_string[result.raw] == CharT{'\0'}) {
+      if (p_string[result] == CharT{'\0'}) {
          return result;
       }
       ++result;

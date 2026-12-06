@@ -410,7 +410,7 @@ allocator_interface<Derived>::meta_uninit_alloc(
 
    if consteval {
       std::allocator<T> allocator;
-      T* _Nonnull const p_allocation = allocator.allocate(allocation_count.raw);
+      T* _Nonnull const p_allocation = allocator.allocate(allocation_count);
       if constexpr (is_inline) {
          typename alias_types::underlying_handle raw_handle{p_allocation};
          typename alias_types::handle_type handle(move(raw_handle));

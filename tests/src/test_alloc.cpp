@@ -3583,7 +3583,7 @@ $test(alloc_inline_multi_handle_copy) {
    auto source = page.inline_alloc_multi<int4, 16u>(3u).verify();
    cat::verify(source.is_inline());
    for (idx i; i < 3u; ++i) {
-      source.get_inline_ptr()[i.raw] = int4(i.raw) + 1;
+      source.get_inline_ptr()[i] = int4(i.raw) + 1;
    }
 
    auto copied = source;

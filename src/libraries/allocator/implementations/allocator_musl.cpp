@@ -766,7 +766,7 @@ size_to_class(uword bytes) -> uint4 {
    }
    ++units;
    uint4 const value = static_cast<uint4>(units);
-   uint4 result = ((28u - __builtin_clz(value.raw)) * 4u) + 8u;
+   uint4 result = ((28u - __builtin_clz(value)) * 4u) + 8u;
    if (units > size_classes[result + 1u]) {
       result += 2u;
    }
@@ -1042,7 +1042,7 @@ musl_context<is_shared>::allocate_slot(uint4 size_class, uword request)
    -> maybe_non_negative<int4> {
    uint4 const first = try_available(&m_active[size_class]);
    if (first != 0u) {
-      return __builtin_ctz(first.raw);
+      return __builtin_ctz(first);
    }
 
    meta<is_shared>* const p_group = allocate_group(size_class, request);

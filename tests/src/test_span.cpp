@@ -353,7 +353,7 @@ $test(span_stepanov_iteration_const) {
 
    idx index = 0u;
    for (int4 const& element : cat::as_const(view)) {
-      cat::verify(element == values[index.raw]);
+      cat::verify(element == values[index]);
       ++index;
    }
    cat::verify(index == 3u);

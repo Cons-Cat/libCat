@@ -1393,8 +1393,9 @@ class
          && requires(T const& value) { static_cast<U>(value); }
       )
    [[gnu::always_inline, gnu::nodebug]]
-   constexpr explicit
-   operator U() const noexcept {
+   constexpr explicit(
+      !is_same<U, raw_type> || !is_dimensionless_quantity<quantity_type>
+   ) operator U() const noexcept {
       return static_cast<U>(raw);
    }
 
@@ -1465,6 +1466,56 @@ class
       __attribute__((enable_if(lhs == 0, ""))) {
       return 0 == rhs.raw;
    }
+
+   // An integer constant compares against `basic_float` only if it converts
+   // exactly. See the arithmetic operators below.
+   template <is_integral U>
+      requires(
+         !is_safe_arithmetic_comparison<T, U>
+         && is_dimensionless_quantity<quantity_type>
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr bool
+   operator==(basic_float lhs, U rhs) noexcept __attribute__((enable_if(
+      detail::raw_source_fits_implicit_storage<T>(rhs),
+      "value is out of range for implicit conversion to this "
+      "basic_float type"
+   ))) {
+      return lhs == static_cast<T>(make_raw_arithmetic(rhs));
+   }
+
+   template <is_integral U>
+      requires(
+         !is_safe_arithmetic_comparison<T, U>
+         && is_dimensionless_quantity<quantity_type>
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator<=>(basic_float lhs, U rhs) noexcept __attribute__((enable_if(
+      detail::raw_source_fits_implicit_storage<T>(rhs),
+      "value is out of range for implicit conversion to this "
+      "basic_float type"
+   ))) {
+      return lhs <=> static_cast<T>(make_raw_arithmetic(rhs));
+   }
+
+   // Other unsafe raw comparisons are rejected rather than reaching the
+   // built-in comparison of the raw conversion.
+   template <typename U>
+      requires(
+         __is_arithmetic(U) && !is_safe_arithmetic_comparison<T, U>
+         && is_dimensionless_quantity<quantity_type>
+      )
+   friend constexpr auto
+   operator==(basic_float, U) -> bool = delete;
+
+   template <typename U>
+      requires(
+         __is_arithmetic(U) && !is_safe_arithmetic_comparison<T, U>
+         && is_dimensionless_quantity<quantity_type>
+      )
+   friend constexpr auto
+   operator<=>(basic_float, U) -> void = delete;
 
    constexpr auto
    operator=(basic_float const&) -> basic_float& = default;
@@ -1639,6 +1690,61 @@ class
          return result_type(raw / make_raw_arithmetic(operand));
       }
       // NOLINTEND(bugprone-branch-clone)
+   }
+
+   // An integer constant converts into `basic_float` only if it fits. The
+   // operator checks it rather than the constructor, so that the integer is an
+   // exact match, which is preferred over the built-in operator.
+   template <is_integral U>
+      requires(is_dimensionless_quantity<quantity_type>)
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator+(basic_float self, U other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_float type"
+      ))) {
+      return self + static_cast<T>(make_raw_arithmetic(other));
+   }
+
+   template <is_integral U>
+      requires(is_dimensionless_quantity<quantity_type>)
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator-(basic_float self, U other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_float type"
+      ))) {
+      return self - static_cast<T>(make_raw_arithmetic(other));
+   }
+
+   template <is_integral U>
+      requires(is_dimensionless_quantity<quantity_type>)
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator*(basic_float self, U other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_float type"
+      ))) {
+      return self * static_cast<T>(make_raw_arithmetic(other));
+   }
+
+   template <is_integral U>
+      requires(is_dimensionless_quantity<quantity_type>)
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator/(basic_float self, U other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_float type"
+      ))) {
+      return self / static_cast<T>(make_raw_arithmetic(other));
    }
 
    template <is_floating_point U>
@@ -1974,8 +2080,9 @@ class
          && requires(T const& value) { static_cast<U>(value); }
       )
    [[gnu::always_inline, gnu::nodebug]]
-   constexpr explicit
-   operator U() const noexcept {
+   constexpr explicit(
+      !is_same<U, raw_type> || !is_dimensionless_quantity<quantity_type>
+   ) operator U() const noexcept {
       // When this integer is saturating, a narrow cast saturates.
       if constexpr (
          overflow_policy == overflow_policies::saturate && is_integral<U>
@@ -2066,6 +2173,26 @@ class
       );
    }
 
+   // Unsafe raw floating-point comparisons are rejected rather than reaching
+   // the built-in comparison of the raw conversion.
+   template <typename U>
+      requires(
+         __is_arithmetic(U) && is_floating_point<U>
+         && !is_safe_arithmetic_comparison<T, U>
+         && is_dimensionless_quantity<quantity_type>
+      )
+   friend constexpr auto
+   operator==(basic_int, U) -> bool = delete;
+
+   template <typename U>
+      requires(
+         __is_arithmetic(U) && is_floating_point<U>
+         && !is_safe_arithmetic_comparison<T, U>
+         && is_dimensionless_quantity<quantity_type>
+      )
+   friend constexpr auto
+   operator<=>(basic_int, U) -> void = delete;
+
    constexpr auto
    operator=(basic_int const&) -> basic_int& = default;
    constexpr auto
@@ -2141,7 +2268,9 @@ class
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_int
    operator+(basic_int self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other), ""
+      ))) {
       return basic_int(self.raw + make_raw_arithmetic(other));
    }
 
@@ -2346,7 +2475,9 @@ class
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_int
    operator*(basic_int self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other), ""
+      ))) {
       return basic_int(self.raw * make_raw_arithmetic(other));
    }
 
@@ -2400,7 +2531,9 @@ class
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_int
    operator/(basic_int self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other), ""
+      ))) {
       return basic_int(self.raw / make_raw_arithmetic(other));
    }
 
@@ -2488,7 +2621,9 @@ class
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_int
    operator%(basic_int self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other), ""
+      ))) {
       return basic_int(self.raw % make_raw_arithmetic(other));
    }
 
@@ -2548,6 +2683,61 @@ class
    template <typename OtherInt, overflow_policies other_policy>
    auto bit_xor(overflow_reference<OtherInt, other_policy>) const =
       delete ("operator^ cannot be given `cat::overflow_reference`!");
+
+   // A signed constant converts into unsigned `basic_int` only if it fits. The
+   // operator checks it rather than the constructor, so that the integer is an
+   // exact match, which is preferred over the built-in operator.
+   template <is_raw_integral Signed>
+      requires(
+         is_unsigned_integral<T>
+         && overflow_policy == overflow_policies::undefined
+         && is_dimensionless_quantity<quantity_type>
+         && (is_signed_integral<Signed> || sizeof(Signed) > sizeof(T))
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_int
+   operator&(basic_int self, Signed other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_int type"
+      ))) {
+      return basic_int(self.raw & static_cast<T>(make_raw_arithmetic(other)));
+   }
+   template <is_raw_integral Signed>
+      requires(
+         is_unsigned_integral<T>
+         && overflow_policy == overflow_policies::undefined
+         && is_dimensionless_quantity<quantity_type>
+         && (is_signed_integral<Signed> || sizeof(Signed) > sizeof(T))
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_int
+   operator|(basic_int self, Signed other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_int type"
+      ))) {
+      return basic_int(self.raw | static_cast<T>(make_raw_arithmetic(other)));
+   }
+   template <is_raw_integral Signed>
+      requires(
+         is_unsigned_integral<T>
+         && overflow_policy == overflow_policies::undefined
+         && is_dimensionless_quantity<quantity_type>
+         && (is_signed_integral<Signed> || sizeof(Signed) > sizeof(T))
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_int
+   operator^(basic_int self, Signed other) noexcept
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<T>(other),
+         "value is out of range for implicit conversion to this "
+         "basic_int type"
+      ))) {
+      return basic_int(self.raw ^ static_cast<T>(make_raw_arithmetic(other)));
+   }
 
    // Count zero bits from the most significant bit.
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -2862,6 +3052,13 @@ class [[clang::preferred_name(ualign)]] basic_ualign {
 
    constexpr auto
    operator=(basic_ualign&&) -> basic_ualign& = default;
+
+   // A non-template conversion lets `alignas()` take a `basic_ualign`.
+   [[gnu::always_inline, gnu::nodebug]]
+   constexpr
+   operator raw_type() const noexcept {
+      return raw;
+   }
 
    template <is_raw_integral U>
       requires(is_safe_arithmetic_conversion<raw_type, U>)
@@ -3835,7 +4032,9 @@ basic_idx :
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_idx
    operator+(basic_idx self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<raw_type>(other), ""
+      ))) {
       return basic_idx(self.raw + make_raw_arithmetic(other));
    }
 
@@ -3966,7 +4165,9 @@ basic_idx :
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_idx
    operator*(basic_idx self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<raw_type>(other), ""
+      ))) {
       return basic_idx(self.raw * make_raw_arithmetic(other));
    }
 
@@ -4008,7 +4209,9 @@ basic_idx :
    [[gnu::always_inline, gnu::nodebug]]
    friend constexpr basic_idx
    operator/(basic_idx self, Signed other) noexcept
-      __attribute__((enable_if(other >= 0, ""))) {
+      __attribute__((enable_if(
+         detail::raw_source_fits_implicit_storage<raw_type>(other), ""
+      ))) {
       return basic_idx(self.raw / make_raw_arithmetic(other));
    }
 

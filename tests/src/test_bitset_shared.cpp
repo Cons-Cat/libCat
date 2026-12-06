@@ -308,7 +308,7 @@ $test(bitset_shared_wait_boundaries_and_old_values) {
    cat::bitset_shared<129u> bits;
 
    for (cat::idx boundary; boundary < 5u; ++boundary) {
-      cat::idx const index = boundaries[boundary.raw];
+      cat::idx const index = boundaries[boundary];
       bits.wait(index, true, cat::memory_order::relaxed);
       bits[index].wait(true, cat::memory_order::acquire);
       bits.set(index, cat::memory_order::release);
@@ -469,12 +469,12 @@ $test(bitset_shared_same_word_contention) {
 
    $defer {
       for (cat::idx worker; worker < 4u; ++worker) {
-         workers[worker.raw].free(g_tests_alloc);
+         workers[worker].free(g_tests_alloc);
       }
    };
 
    for (cat::idx worker; worker < 4u; ++worker) {
-      workers[worker.raw]
+      workers[worker]
          .spawn(
             g_tests_alloc, worker_stack_size,
             [](cat::bitset_shared<64u>* p_shared, cat::idx offset) {
@@ -489,7 +489,7 @@ $test(bitset_shared_same_word_contention) {
    }
 
    for (cat::idx worker; worker < 4u; ++worker) {
-      workers[worker.raw].join().verify();
+      workers[worker].join().verify();
    }
 
    cat::verify(bits.all_of(cat::memory_order::acquire));
@@ -504,13 +504,13 @@ $test(bitset_shared_disjoint_word_updates) {
 
    $defer {
       for (cat::idx worker; worker < 4u; ++worker) {
-         workers[worker.raw].free(g_tests_alloc);
+         workers[worker].free(g_tests_alloc);
       }
    };
 
    for (cat::idx worker; worker < 4u; ++worker) {
       cat::idx const begin = 1u + worker * 64u;
-      workers[worker.raw]
+      workers[worker]
          .spawn(
             g_tests_alloc, worker_stack_size,
             [](cat::bitset_shared<257u>* p_shared, cat::idx first) {
@@ -524,7 +524,7 @@ $test(bitset_shared_disjoint_word_updates) {
    }
 
    for (cat::idx worker; worker < 4u; ++worker) {
-      workers[worker.raw].join().verify();
+      workers[worker].join().verify();
    }
 
    cat::verify(bits.all_of(cat::memory_order::acquire));
@@ -595,34 +595,34 @@ $test(bitset_shared_compound_operator_contention) {
    constexpr cat::idx indices[workers_count.raw] = {0u, 63u, 64u, 128u};
 
    for (cat::idx worker; worker < workers_count; ++worker) {
-      masks[worker.raw].set(indices[worker.raw]);
+      masks[worker].set(indices[worker]);
    }
 
    $defer {
       for (cat::idx worker; worker < workers_count; ++worker) {
-         workers[worker.raw].free(g_tests_alloc);
+         workers[worker].free(g_tests_alloc);
       }
    };
 
    for (cat::idx worker; worker < workers_count; ++worker) {
-      workers[worker.raw]
+      workers[worker]
          .spawn(
             g_tests_alloc, worker_stack_size,
             [](cat::bitset_shared<129u>* p_bits,
                cat::bitset_shared<129u> const* p_mask) {
                *p_bits |= *p_mask;
             },
-            &bits, &masks[worker.raw]
+            &bits, &masks[worker]
          )
          .verify();
    }
 
    for (cat::idx worker; worker < workers_count; ++worker) {
-      workers[worker.raw].join().verify();
+      workers[worker].join().verify();
    }
 
    cat::verify(bits.popcount(cat::memory_order::acquire) == workers_count);
    for (cat::idx worker; worker < workers_count; ++worker) {
-      cat::verify(bits.test(indices[worker.raw]));
+      cat::verify(bits.test(indices[worker]));
    }
 }

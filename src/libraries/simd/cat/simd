@@ -2178,7 +2178,7 @@ class
       this->raw = raw_type{};
       bool const lane_vals[] = {static_cast<bool>($fwd(arguments))...};
       for (idx i = 0u; i < abi_type::lanes; ++i) {
-         this->set_lane(i, lane_vals[i.raw]);
+         this->set_lane(i, lane_vals[i]);
       }
    }
 
@@ -2193,7 +2193,7 @@ class
       this->raw = raw_type{};
       bool const lane_vals[] = {lane_bools...};
       for (idx i = 0u; i < abi_type::lanes; ++i) {
-         this->set_lane(i, lane_vals[i.raw]);
+         this->set_lane(i, lane_vals[i]);
       }
    }
 

@@ -255,7 +255,7 @@ struct vec_storage<T, flags, true> : vec_bounds<T, flags> {
 
    // The inline buffer sits at the start of the handle.
    alignas(handle_type) alignas(
-      flags.container.minimum_alignment.raw
+      flags.container.minimum_alignment
    ) handle_type m_handle{};
    bool m_has_handle = false;
 

@@ -333,18 +333,18 @@ class format_args_compact_storage {
    void
    store_argument(idx& argument_index, T&& value) {
       iword const storage_index =
-         m_arguments_indices[argument_index.raw].m_byte_index;
+         m_arguments_indices[argument_index].m_byte_index;
 
       void const* const p_value = __builtin_addressof(value);
       copy_memory_scalar(
          __builtin_addressof(p_value),
          &(m_packed_args_storage[0]) + storage_index, sizeof(p_value)
       );
-      m_formatters[argument_index.raw] =
+      m_formatters[argument_index] =
          &format_custom_arg<Allocator, remove_cvref<T>>;
 
       // Assign `T` to that storage.
-      m_arguments_indices[argument_index.raw].m_discriminant =
+      m_arguments_indices[argument_index].m_discriminant =
          detail::format_type_constant::alternative<T>();
 
       // Set the byte offset for the next argument if there is another.
@@ -507,7 +507,7 @@ struct format_buffer : container_interface<format_buffer, char>,
    auto
    push_back(char character) -> scaredy_alloc<void> {
       $prop(make_room(1u));
-      m_p_string[m_length.raw] = character;
+      m_p_string[m_length] = character;
       ++m_length;
       return monostate;
    }
@@ -911,7 +911,7 @@ parse_format_string(
          );
 
          scaredy_format<void> format_result =
-            arguments.m_p_formatters[current_argument.raw](
+            arguments.m_p_formatters[current_argument](
                allocator, context, arguments, current_argument, parse_context
             );
          if (format_result.is_empty()) {

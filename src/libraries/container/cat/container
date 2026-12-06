@@ -120,7 +120,7 @@ class [[gsl::Pointer(T)]] container_stepanov_iterator
    constexpr auto
    dereference() -> T& {
       // Index with `iword` needs to be raw.
-      return m_p_array[m_current_index.raw];
+      return m_p_array[m_current_index];
    }
 
    constexpr auto

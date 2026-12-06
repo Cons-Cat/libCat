@@ -123,8 +123,8 @@ verify_irregular_fixed_size_simd() {
    vector const loaded = cat::simd_load[selector](vector{-2}, source + 1u);
    cat::simd_store[selector](input, destination + 1u);
    for (cat::idx i = 0u; i < lane_count; ++i) {
-      cat::verify(loaded[i] == (selector[i] ? input[i] : -2));
-      cat::verify(destination[i + 1u] == (selector[i] ? input[i] : -1));
+      cat::verify(loaded[i] == (selector[i] ? input[i] : -2_i4));
+      cat::verify(destination[i + 1u] == (selector[i] ? input[i] : -1_i4));
    }
    cat::verify(source[0u] == -101 && source[lane_count + 1u] == -102);
    cat::verify(destination[0u] == -201 && destination[lane_count + 1u] == -202);

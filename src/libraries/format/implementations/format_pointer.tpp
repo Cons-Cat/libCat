@@ -35,7 +35,7 @@ struct formatter<T, CharT> : formatter_base<CharT> {
       p_begin[0] = '0';
       p_begin[1] = 'x';
       for (idx i = digit_count + 1u; i > 1u; i = idx(i - 1u)) {
-         p_begin[i.raw] =
+         p_begin[i] =
             "0123456789abcdef"[make_raw_arithmetic(integer & 0xfu)];
          integer >>= 4u;
       }

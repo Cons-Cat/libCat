@@ -445,6 +445,13 @@ is_nothrow_negation() -> bool {
    }
 }
 
+// `D`'s implicit conversion into its `raw_type` lets built-in operators take raw
+// operands that `D`'s own operators do not.
+template <typename D, typename T>
+concept is_builtin_competing_operand =
+   __is_arithmetic(T) && requires { typename D::raw_type; }
+   && is_convertible<D const&, typename D::raw_type>;
+
 }  // namespace detail
 
 // CRTP class for generating a commutative + operator.
@@ -488,6 +495,63 @@ struct plus_interface {
    {
       return self.add(move(other));
    }
+
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in + of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_plus<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_plus<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator+(Self const& self, T const& other) noexcept(
+      noexcept(self + decay_derived(other))
+   ) -> decltype(auto) {
+      return self + decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_plus<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_plus<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator+(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_plus<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_plus<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator+(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) + self)
+   ) -> decltype(auto) {
+      return decay_derived(other) + self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_plus<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_plus<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator+(T const&, Self const&) -> void = delete;
 
    // + operator where this is a left-hand-side operand.
    template <typename Self, typename T>
@@ -688,6 +752,63 @@ struct minus_interface {
    {
       return lhs.subtract_by(move(other));
    }
+
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in - of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_subtract_by<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator-(Self const& self, T const& other) noexcept(
+      noexcept(self - decay_derived(other))
+   ) -> decltype(auto) {
+      return self - decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_subtract_by<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator-(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_minus<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator-(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) - self)
+   ) -> decltype(auto) {
+      return decay_derived(other) - self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_minus<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_subtract_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator-(T const&, Self const&) -> void = delete;
 
    // - operator where this is a left-hand-side operand.
    template <typename Self, typename T>
@@ -891,6 +1012,63 @@ struct multiply_interface {
       return self.multiply(move(other));
    }
 
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in * of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_multiply<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_multiply<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator*(Self const& self, T const& other) noexcept(
+      noexcept(self * decay_derived(other))
+   ) -> decltype(auto) {
+      return self * decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_multiply<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_multiply<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator*(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_multiply<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_multiply<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator*(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) * self)
+   ) -> decltype(auto) {
+      return decay_derived(other) * self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_multiply<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_multiply<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator*(T const&, Self const&) -> void = delete;
+
    // * operator where this is a left-hand-side operand.
    template <typename Self, typename T>
       requires(
@@ -1092,6 +1270,63 @@ struct divide_interface {
    {
       return self.divide_by(move(other));
    }
+
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in / of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_divide_by<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_divide_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator/(Self const& self, T const& other) noexcept(
+      noexcept(self / decay_derived(other))
+   ) -> decltype(auto) {
+      return self / decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_divide_by<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_divide_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator/(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_divide<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_divide_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator/(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) / self)
+   ) -> decltype(auto) {
+      return decay_derived(other) / self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_divide<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_divide_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator/(T const&, Self const&) -> void = delete;
 
    // / operator where this is a left-hand-side operand.
    template <typename Self, typename T>
@@ -1295,6 +1530,63 @@ struct bit_and_interface {
       return self.bit_and(move(other));
    }
 
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in & of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_bit_and<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_and<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator&(Self const& self, T const& other) noexcept(
+      noexcept(self & decay_derived(other))
+   ) -> decltype(auto) {
+      return self & decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_bit_and<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_and<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator&(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_bit_and<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_and<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator&(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) & self)
+   ) -> decltype(auto) {
+      return decay_derived(other) & self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_bit_and<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_and<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator&(T const&, Self const&) -> void = delete;
+
    // & operator where this is a left-hand-side operand.
    template <typename Self, typename T>
       requires(
@@ -1497,6 +1789,63 @@ struct bit_or_interface {
       return self.bit_or(move(other));
    }
 
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in | of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_bit_or<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_or<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator|(Self const& self, T const& other) noexcept(
+      noexcept(self | decay_derived(other))
+   ) -> decltype(auto) {
+      return self | decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_bit_or<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_or<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator|(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_bit_or<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_or<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator|(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) | self)
+   ) -> decltype(auto) {
+      return decay_derived(other) | self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_bit_or<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_or<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator|(T const&, Self const&) -> void = delete;
+
    // | operator where this is a left-hand-side operand.
    template <typename Self, typename T>
       requires(
@@ -1697,6 +2046,63 @@ struct bit_xor_interface {
    {
       return self.bit_xor(move(other));
    }
+
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in ^ of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_bit_xor<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator^(Self const& self, T const& other) noexcept(
+      noexcept(self ^ decay_derived(other))
+   ) -> decltype(auto) {
+      return self ^ decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_bit_xor<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator^(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_bit_xor<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator^(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) ^ self)
+   ) -> decltype(auto) {
+      return decay_derived(other) ^ self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_bit_xor<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_bit_xor<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator^(T const&, Self const&) -> void = delete;
 
    // ^ operator where this is a left-hand-side operand.
    template <typename Self, typename T>
@@ -1900,6 +2306,63 @@ struct modulo_interface {
       return self.modulo_by(move(other));
    }
 
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in % of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_modulo_by<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator%(Self const& self, T const& other) noexcept(
+      noexcept(self % decay_derived(other))
+   ) -> decltype(auto) {
+      return self % decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_binary_modulo_by<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator%(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_modulo<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator%(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) % self)
+   ) -> decltype(auto) {
+      return decay_derived(other) % self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_binary_modulo<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_binary_modulo_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator%(T const&, Self const&) -> void = delete;
+
    // % operator where this is a left-hand-side operand.
    template <typename Self, typename T>
       requires(
@@ -2101,6 +2564,63 @@ struct shift_left_interface {
    {
       return self.shift_left_by(move(other));
    }
+
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in << of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_shift_left_by<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_shift_left_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator<<(Self const& self, T const& other) noexcept(
+      noexcept(self << decay_derived(other))
+   ) -> decltype(auto) {
+      return self << decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_shift_left_by<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_shift_left_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator<<(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_shift_left<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_shift_left_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator<<(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) << self)
+   ) -> decltype(auto) {
+      return decay_derived(other) << self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_shift_left<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_shift_left_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator<<(T const&, Self const&) -> void = delete;
 
    // << operator where this is a left-hand-side operand.
    template <typename Self, typename T>
@@ -2304,6 +2824,63 @@ struct shift_right_interface {
    {
       return self.shift_right_by(move(other));
    }
+
+   // A raw operand that `decay_derived` does not take converts into it if that
+   // is implicit, and is rejected otherwise. Deducing it exactly makes these
+   // preferred over the built-in >> of `decay_derived`'s raw conversion.
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_shift_right_by<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_shift_right_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator>>(Self const& self, T const& other) noexcept(
+      noexcept(self >> decay_derived(other))
+   ) -> decltype(auto) {
+      return self >> decay_derived(other);
+   }
+
+   template <typename Self, typename T>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_shift_right_by<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_shift_right_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator>>(Self const&, T const&) -> void = delete;
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_shift_right<Derived, T const&>
+         && (is_convertible<T const&, decay_derived>
+           && detail::has_shift_right_by<Derived, decay_derived const&>)
+      )
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator>>(T const& other, Self const& self) noexcept(
+      noexcept(decay_derived(other) >> self)
+   ) -> decltype(auto) {
+      return decay_derived(other) >> self;
+   }
+
+   template <typename T, typename Self>
+      requires(
+         is_base_of<decay_derived, Self>
+         && detail::is_builtin_competing_operand<decay_derived, T>
+         && !detail::has_reverse_shift_right<Derived, T const&>
+         && !(is_convertible<T const&, decay_derived>
+           && detail::has_shift_right_by<Derived, decay_derived const&>)
+      )
+   friend constexpr auto
+   operator>>(T const&, Self const&) -> void = delete;
 
    // >> operator where this is a left-hand-side operand.
    template <typename Self, typename T>

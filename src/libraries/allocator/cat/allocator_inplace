@@ -167,7 +167,7 @@ allocator_inplace : public allocator_interface<allocator_inplace<arena_bytes>> {
    }
 
  private:
-   alignas(min_alignment.raw) array<byte, arena_bytes> m_storage;
+   alignas(min_alignment) array<byte, arena_bytes> m_storage;
    bool m_is_allocated = false;
 };
 

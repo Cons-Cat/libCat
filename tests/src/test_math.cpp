@@ -715,10 +715,10 @@ $test(math_random_support) {
    cat::verify(cat::log(1.) == 0.);
    cat::verify(near(cat::log(cat::exp(1.)), 1., 1e-12));
    cat::verify(cat::exp(0.) == 1.);
-   cat::verify(near(cat::asin(0.5).raw, cat::pi<double> / 6., 1e-12));
-   cat::verify(near(cat::acos(0.5).raw, cat::pi<double> / 3., 1e-12));
-   cat::verify(near(cat::atan(1.).raw, cat::pi<double> / 4., 1e-12));
-   cat::verify(near(cat::atan2(1., -1.).raw, cat::pi<double> * 3. / 4., 1e-12));
+   cat::verify(near(cat::asin(0.5), cat::pi<double> / 6., 1e-12));
+   cat::verify(near(cat::acos(0.5), cat::pi<double> / 3., 1e-12));
+   cat::verify(near(cat::atan(1.), cat::pi<double> / 4., 1e-12));
+   cat::verify(near(cat::atan2(1., -1.), cat::pi<double> * 3. / 4., 1e-12));
    cat::verify(near(cat::sinh(1.), 1.1752011936438014, 1e-12));
    cat::verify(near(cat::cosh(1.), 1.5430806348152437, 1e-12));
    cat::verify(near(cat::tanh(1.), 0.7615941559557649, 1e-12));

@@ -976,7 +976,7 @@ struct simd_mask_load_blend_masked_impl {
 #pragma clang loop vectorize_predicate(enable)
       for (idx i = 0u; i < simd_mask<T, Abi>::abi_type::lanes; ++i) {
          if (lane_blend_mask[i]) {
-            result.set_lane(i, p_lane_bools[i.raw]);
+            result.set_lane(i, p_lane_bools[i]);
          }
       }
       return result;
@@ -3068,13 +3068,13 @@ simd_compress_wide(simd<T, Abi> input, simd_mask<T, Abi> selector) noexcept
          &input_slice.raw,
          reinterpret_cast<unsigned char const*>(&input.raw)
             + (input_offset.raw * sizeof(T)),
-         native_abi::size.raw
+         native_abi::size
       );
       __builtin_memcpy(
          &selector_slice.raw,
          reinterpret_cast<unsigned char const*>(&selector.raw)
             + (input_offset.raw * sizeof(T)),
-         native_abi::size.raw
+         native_abi::size
       );
       native_simd const packed_slice =
          simd_abi_apply_compress<T, native_abi>(input_slice, selector_slice);
