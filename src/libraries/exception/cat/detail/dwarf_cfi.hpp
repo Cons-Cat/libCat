@@ -2,10 +2,8 @@
 // vim: set ft=cpp:
 #pragma once
 
-// DWARF v5 CFI opcodes, encoding constants, and LEB128 decoders shared
-// by the CIE and FDE parser and the CFI virtual machine. Encodings are
-// the subset Clang emits with `-fasynchronous-unwind-tables` on
-// x86-64. The values are the standard DWARF numbers.
+// CFI stands for "call-frame information", which is embedded metadata in ELF
+// headers. It's read by exceptions and stacktraces.
 
 #include <cat/arithmetic>
 #include <cat/bit>
@@ -18,10 +16,10 @@
 
 namespace cat::detail {
 
-// Call Frame Address has two types of opcodes, "primary" and "extended".
+// CFA (Call-frame address) has two types of opcodes, "primary" and "extended".
 
 // Primary opcodes carry a 2-bit opcode in the leading two bits.
-enum class cfa_primary : uint1::raw_type {
+enum class [[clang::enum_extensibility(open)]] cfa_primary : uint1::raw_type {
    cfa_advance_loc = 64,
    cfa_offset = 128,
    cfa_restore = 192,
@@ -29,7 +27,7 @@ enum class cfa_primary : uint1::raw_type {
 
 // Extended opcodes have those bits clear and use the trailing six
 // bits as the opcode.
-enum class cfa_extended : uint1::raw_type {
+enum class [[clang::enum_extensibility(open)]] cfa_extended : uint1::raw_type {
    cfa_nop = 0,
    cfa_set_loc = 1,
    cfa_advance_loc1 = 2,
@@ -57,8 +55,6 @@ enum class cfa_extended : uint1::raw_type {
    cfa_gnu_negative_offset_extended = 47,
 };
 
-// DW_EH_PE_* pointer-encoding constants. The trailing nibble picks the
-// numeric format. The leading nibble picks the base and any indirection.
 enum class [[clang::flag_enum]] dw_eh_pe : uint1::raw_type {
    absptr = 0,
    uleb128 = 1,
@@ -116,6 +112,12 @@ struct byte_cursor {
       return p_data + position;
    }
 
+   // TODO: Is `cat::terminate()` the right call here? Would `cat::verify` be
+   // better? This isn't technically an invariant, because it can fail on
+   // malformed DWARF data, it's just that compilers won't ever generate that
+   // (hopefully). This shouldn't fail for a stacktrace, but maybe that's not
+   // good enough? Should it return `cat::maybe`?
+
    template <typename T>
    [[nodiscard]]
    auto
@@ -128,9 +130,11 @@ struct byte_cursor {
          if (position > limit || sizeof(T) > remaining()) {
             terminate();
          }
+
          T value;
          __builtin_memcpy_inline(&value, p_data + position, sizeof(T));
          position += sizeof(T);
+
          return value;
       }
    }
@@ -143,22 +147,30 @@ struct byte_cursor {
       position += count;
    }
 
+   // TODO: Ideally libCat can implement general purpose variable-length integer
+   // types, including LEB128 for DWARF, but also uv128 or bijou64, maybe more.
+   // Need to think about this more.
+
    [[nodiscard]]
    auto
    read_uleb128() -> uint8 {
       uint8 result = 0u;
+
       for (idx shift = 0u; shift < 64u; shift += 7u) {
          uint8 const chunk = read<uint1>();
+
          if (shift == 63u && chunk > 1u) {
             // Only the leading bit of an 8-byte value is left at this shift, so
             // a larger chunk would overflow the result.
             terminate();
          }
+
          result |= (chunk & 0x7full) << shift;
          if ((chunk & 0x80ull) == 0u) {
             return result;
          }
       }
+
       terminate();
    }
 
@@ -166,19 +178,25 @@ struct byte_cursor {
    auto
    read_sleb128() -> int8 {
       uint8 result = 0u;
+
       for (idx shift = 0u; shift < 64u; shift += 7u) {
          uint8 const chunk = read<uint1>();
+
          if (shift == 63u && chunk != 0u && chunk != 0x7fu) {
             terminate();
          }
+
          result |= (chunk & 0x7full) << shift;
+
          if ((chunk & 0x80ull) == 0u) {
             if (shift < 63u && (chunk & 0x40ull) != 0u) {
                result |= uint8(~0ull) << (shift + 7u);
             }
+
             return __builtin_bit_cast(int8, result);
          }
       }
+
       terminate();
    }
 
@@ -189,9 +207,11 @@ struct byte_cursor {
       while (position < limit && p_data[position].value != 0u) {
          ++position;
       }
+
       if (position == limit) {
          terminate();
       }
+
       idx const length = narrow_cast<idx>(position - start).assert();
       ++position;
       return {__builtin_bit_cast(char const*, p_data + start), length};
@@ -204,9 +224,6 @@ struct eh_pointer_bases {
    uword function = 0u;
 };
 
-// `program_counter` is the address the pointer is read from. It is
-// required for `pcrel`. Indirect encodings are resolved here because
-// every caller wants those loads done automatically.
 [[nodiscard]]
 auto
 decode_eh_pointer(
