@@ -533,6 +533,20 @@ class [[gsl::Owner]] map_base {
       return m_size == 0u;
    }
 
+   constexpr void
+   swap(map_base& other) noexcept(
+      is_nothrow_swappable<Hash> && is_nothrow_swappable<KeyEqual>
+      && is_nothrow_swappable<Container>
+   ) {
+      cat::swap(m_hash, other.m_hash);
+      cat::swap(m_key_equal, other.m_key_equal);
+      cat::swap(m_groups, other.m_groups);
+      cat::swap(m_size, other.m_size);
+      cat::swap(m_max_load, other.m_max_load);
+      cat::swap(m_groups_size_index, other.m_groups_size_index);
+      cat::swap(m_groups_size_mask, other.m_groups_size_mask);
+   }
+
    // Destroy every entry while keeping storage.
    [[clang::reinitializes]]
    constexpr void

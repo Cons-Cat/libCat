@@ -532,6 +532,25 @@ class variant_base {
       }
    }
 
+   template <idx index_value = 0u>
+   constexpr void
+   swap_indexed(variant_base& other) noexcept(
+      (is_nothrow_swappable<Alternatives> && ...)
+   )
+      requires(!is_reference_variant)
+   {
+      if constexpr (index_value < variant_size) {
+         if (m_discriminant.value_or_niche() == index_value) {
+            cat::swap(
+               m_storage.template get<index_value>(),
+               other.m_storage.template get<index_value>()
+            );
+            return;
+         }
+         this->template swap_indexed<index_value + 1u>(other);
+      }
+   }
+
    // Type-keyed converting helpers used by the cross-variant copy/move
    // overloads below. Each source alternative must either be absent from
    // this variant's alternative pack or appear in it exactly once, so
@@ -888,6 +907,33 @@ class variant_base {
    {
       this->template move_assign_indexed<>(move(operand));
       return static_cast<variant<Alternatives...>&>(*this);
+   }
+
+   constexpr void
+   swap(variant_base& other) noexcept(
+      is_reference_variant
+      || ((is_nothrow_move_constructible<Alternatives> && is_nothrow_swappable<Alternatives>) && ...)
+   )
+      requires(
+         is_reference_variant
+         || ((is_move_constructible<Alternatives> && is_swappable<Alternatives>) && ...)
+      )
+   {
+      if constexpr (is_reference_variant) {
+         cat::swap(m_storage, other.m_storage);
+         cat::swap(m_discriminant, other.m_discriminant);
+      } else if (
+         m_discriminant.value_or_niche()
+         == other.m_discriminant.value_or_niche()
+      ) {
+         this->template swap_indexed<>(other);
+      } else {
+         variant_base temporary(move(other));
+         other.template hard_reset_indexed<>();
+         other.template move_construct_indexed<>(move(*this));
+         this->template hard_reset_indexed<>();
+         this->template move_construct_indexed<>(move(temporary));
+      }
    }
 
    template <typename... Us>

@@ -1779,3 +1779,21 @@ $test(variant_reference_noexcept_and_assign_types) {
       noexcept(cat::visit_indexed(noop_indexed_visitor, ref_v)) == no_exc
    );
 }
+
+$test(variant_swap) {
+   cat::variant<int, char> left(1);
+   cat::variant<int, char> right(2);
+   left.swap(right);
+   cat::verify(left.get<int>() == 2);
+   cat::verify(right.get<int>() == 1);
+
+   // Different alternatives are exchanged through a temporary.
+   cat::variant<int, char> other('c');
+   cat::swap(left, other);
+   cat::verify(left.is<char>());
+   cat::verify(left.get<char>() == 'c');
+   cat::verify(other.is<int>());
+   cat::verify(other.get<int>() == 2);
+
+   static_assert(cat::is_nothrow_swappable<cat::variant<int, char>>);
+}

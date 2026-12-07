@@ -729,3 +729,15 @@ $test(bitvec_allocation_failure) {
    // The destructors freed everything.
    cat::verify(allocator.live_allocations == 0u);
 }
+
+$test(bitvec_swap) {
+   auto left = cat::raii::make_bitvec_filled(g_tests_alloc, 3u, true).verify();
+   auto right =
+      cat::raii::make_bitvec_filled(g_tests_alloc, 5u, false).verify();
+   left.swap(right);
+   cat::verify(left.size() == 5u);
+   cat::verify(right.size() == 3u);
+
+   static_assert(noexcept(left.swap(right)));
+   static_assert(cat::is_nothrow_swappable<cat::bitvec_big<>>);
+}

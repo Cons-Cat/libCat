@@ -179,6 +179,13 @@ struct scaredy_variant_storage {
       return m_storage.template is<U>($fwd(in_value));
    }
 
+   constexpr void
+   swap(
+      scaredy_variant_storage& other
+   ) noexcept(is_nothrow_swappable<variant<value_type, Errors...>>) {
+      m_storage.swap(other.m_storage);
+   }
+
    variant<value_type, Errors...> m_storage;
 };
 
@@ -1118,6 +1125,13 @@ class scaredy_base {
          auto _ = eprintln(error_message);
          exit(exit_code);
       }
+   }
+
+   constexpr void
+   swap(scaredy_base& other) noexcept(is_nothrow_swappable<storage_type>)
+      requires(is_swappable<storage_type>)
+   {
+      cat::swap(m_storage, other.m_storage);
    }
 
  private:

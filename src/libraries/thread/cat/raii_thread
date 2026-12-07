@@ -66,6 +66,13 @@ class basic_thread {
       return m_core.is_empty();
    }
 
+   constexpr void
+   swap(basic_thread& other) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
+      cat::assert(m_allocator == other.m_allocator);
+      m_core.swap(other.m_core);
+   }
+
    [[nodiscard]]
    constexpr auto
    get_id() const noexcept -> manual::thread::id {

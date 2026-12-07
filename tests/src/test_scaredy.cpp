@@ -1178,3 +1178,14 @@ $test(scaredy_compact_padded_error) {
    cat::verify(six_error.is_empty());
    cat::verify(six_error.error() == wide_error::second);
 }
+
+$test(scaredy_swap) {
+   cat::scaredy<int4, error_type_one> left{4};
+   cat::scaredy<int4, error_type_one> right{error_type_one{5}};
+   left.swap(right);
+   cat::verify(!left.has_value());
+   cat::verify(left.error().code == 5);
+   cat::verify(right.value() == 4);
+
+   static_assert(cat::is_nothrow_swappable<cat::scaredy<int4, error_type_one>>);
+}

@@ -1673,6 +1673,11 @@ basic_file_path
       m_storage.clear();
    }
 
+   constexpr void
+   swap(basic_file_path& other) noexcept {
+      m_storage.swap(other.m_storage);
+   }
+
    template <is_allocator Allocator>
    constexpr void
    free(allocator_ref<Allocator> allocator) noexcept {

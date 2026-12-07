@@ -127,6 +127,11 @@ class [[gsl::Owner]] set_base
    using base::reserve;
    using base::size;
 
+   constexpr void
+   swap(set_base& other) noexcept(noexcept(base::swap(other))) {
+      base::swap(other);
+   }
+
  protected:
    constexpr set_base() = default;
 

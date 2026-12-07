@@ -1461,3 +1461,43 @@ $test(map_observers) {
    cat::verify(set.key_eq()(1, 1) && !managed_set.key_eq()(1, 2));
    cat::verify(managed_map.key_eq()(3, 3));
 }
+
+static_assert(cat::is_nothrow_swappable<cat::map_big<int4, int4>>);
+// Swapping a map swaps its hash, like `std::unordered_map`.
+static_assert(
+   !cat::is_nothrow_swappable<cat::map_big<int4, int4, throwing_move_hash>>
+);
+
+$test(map_swap) {
+   cat::map_big<int4, int4> left;
+   cat::map_big<int4, int4> right;
+   cat::verify(left.insert<cat::allocator_page>(pager, 1, 10).has_value());
+   cat::verify(right.insert<cat::allocator_page>(pager, 2, 20).has_value());
+   cat::verify(right.insert<cat::allocator_page>(pager, 3, 30).has_value());
+
+   left.swap(right);
+   cat::verify(left.size() == 2u);
+   cat::verify(left[2].value() == 20);
+   cat::verify(!left.contains(1));
+   cat::verify(right.size() == 1u);
+   cat::verify(right[1].value() == 10);
+
+   cat::swap(left, right);
+   cat::verify(left.size() == 1u);
+   cat::verify(right.size() == 2u);
+   left.free<cat::allocator_page>(pager);
+   right.free<cat::allocator_page>(pager);
+}
+
+$test(raii_map_swap) {
+   cat::allocator_dyn allocator(pager);
+   cat::raii::map_big<int4, int4> left(allocator);
+   cat::raii::map_big<int4, int4> right(allocator);
+   cat::verify(left.insert(1, 10).has_value());
+   cat::verify(right.insert(2, 20).has_value());
+
+   left.swap(right);
+   cat::verify(left.contains(2));
+   cat::verify(!left.contains(1));
+   cat::verify(right.contains(1));
+}

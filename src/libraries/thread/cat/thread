@@ -115,6 +115,11 @@ struct thread {
 #endif
    }
 
+   constexpr void
+   swap(thread& other) noexcept {
+      cat::swap(m_handle, other.m_handle);
+   }
+
 #ifdef CAT_USE_PTHREAD
    [[nodiscard]]
    auto

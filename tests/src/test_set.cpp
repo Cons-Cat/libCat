@@ -336,3 +336,20 @@ $test(set_allocation_failure) {
 
    cat::verify(allocator.live_allocations == 0u);
 }
+
+$test(set_swap) {
+   cat::allocator_dyn allocator(pager);
+   cat::raii::set_big<int4> left(allocator);
+   cat::raii::set_big<int4> right(allocator);
+   cat::verify(left.insert(1).has_value());
+   cat::verify(right.insert(2).has_value());
+   cat::verify(right.insert(3).has_value());
+
+   left.swap(right);
+   cat::verify(left.size() == 2u);
+   cat::verify(left.contains(2));
+   cat::verify(right.size() == 1u);
+   cat::verify(right.contains(1));
+
+   static_assert(cat::is_nothrow_swappable<cat::set_big<int4>>);
+}

@@ -902,6 +902,12 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       m_bit_size = 0u;
    }
 
+   constexpr void
+   swap(basic_bitvec& other) noexcept {
+      m_words.swap(other.m_words);
+      cat::swap(m_bit_size, other.m_bit_size);
+   }
+
    // Reset every logical bit to false.
    constexpr auto
    reset() noexcept(!__has_feature(cxx_exceptions)) [[clang::lifetimebound]]

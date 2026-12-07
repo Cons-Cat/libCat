@@ -934,3 +934,13 @@ $test(path_compare) {
    cat::verify(drive < u"C:a\\b");
    cat::verify(drive < u"C:\\a\\c");
 }
+
+$test(file_path_swap) {
+   auto left = cat::raii::make_file_path(g_tests_alloc, "left").verify();
+   auto right = cat::raii::make_file_path(g_tests_alloc, "right").verify();
+   left.swap(right);
+   cat::verify(left == "right");
+   cat::verify(right == "left");
+
+   static_assert(noexcept(left.swap(right)));
+}

@@ -1156,6 +1156,15 @@ basic_dyn {
       return *this;
    }
 
+   constexpr void
+   swap(basic_dyn& other) noexcept(false)
+      requires(has_movable)
+   {
+      basic_dyn temporary = move(other);
+      other = move(*this);
+      *this = move(temporary);
+   }
+
    auto
    operator=(basic_dyn const& other) -> basic_dyn&
       requires(has_movable && has_copyable)
@@ -1427,6 +1436,15 @@ class [[gsl::Owner]] dyn_inplace {
          adopt_from(other);
       }
       return *this;
+   }
+
+   constexpr void
+   swap(dyn_inplace& other) noexcept(false)
+      requires(has_movable)
+   {
+      dyn_inplace temporary = move(other);
+      other = move(*this);
+      *this = move(temporary);
    }
 
    auto

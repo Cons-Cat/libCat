@@ -92,6 +92,12 @@ raii_map_base {
       m_core.clear();
    }
 
+   constexpr void
+   swap(raii_map_base& other) noexcept(is_nothrow_swappable<Core>) {
+      cat::assert(m_allocator == other.m_allocator);
+      m_core.swap(other.m_core);
+   }
+
    [[nodiscard]]
    constexpr auto
    rehash(idx slots) -> scaredy_alloc<void> {
