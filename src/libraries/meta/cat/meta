@@ -1058,12 +1058,15 @@ concept is_nothrow_invocable =
    };
 #endif
 
-// Like `is_invocable`, but the result is contextually convertible to `bool`
-// (return-type "boolean-testable" for predicates).
+// Like `is_invocable`, but the result and its negation are implicitly
+// convertible to `bool`.
 template <typename Callback, typename... Args>
 concept is_predicate = requires(Callback c, Args&&... args) {
                           {
                              __builtin_invoke($fwd(c), $fwd(args)...)
+                          } -> is_convertible<bool>;
+                          {
+                             !__builtin_invoke($fwd(c), $fwd(args)...)
                           } -> is_convertible<bool>;
                        };
 
