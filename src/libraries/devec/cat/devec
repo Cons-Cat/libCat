@@ -175,9 +175,8 @@ class [[gsl::Owner]] devec
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       destroy_n_elements(m_p_data, m_size);
       if (m_p_data != nullptr) {
          annotate_double_ended_contiguous_container(
@@ -193,7 +192,7 @@ class [[gsl::Owner]] devec
    // Deallocate this `devec`'s storage from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       return free<allocator_dyn>(allocator);
    }
 

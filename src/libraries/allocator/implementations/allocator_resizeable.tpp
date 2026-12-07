@@ -11,7 +11,8 @@ template <
    is_allocator Inner, is_allocator Backing, idx node_bytes_param,
    idx chunk_bytes_param>
 allocator_resizeable<Inner, Backing, node_bytes_param, chunk_bytes_param>::
-   ~allocator_resizeable() noexcept(!__has_feature(cxx_exceptions)) {
+   ~allocator_resizeable() noexcept {
+   scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
    this->reset();
 }
 

@@ -229,10 +229,10 @@ struct maybe_value_storage {
 
    // If other destructors are not conditionally specialized by their
    // `requires`, they should be `default` or deleted.
-   constexpr ~maybe_value_storage() = default;
+   constexpr ~maybe_value_storage() noexcept = default;
 
    // If `T` is not trivially-destructible, then manually invoke its destructor.
-   constexpr ~maybe_value_storage()
+   constexpr ~maybe_value_storage() noexcept
       requires(!is_trivially_destructible<T>)
    {
       if constexpr (requires { m_storage.~T(); }) {
@@ -428,7 +428,7 @@ struct maybe_reference_storage {
       -> maybe_reference_storage& = default;
    constexpr auto
    operator=(maybe_reference_storage&&) -> maybe_reference_storage& = default;
-   constexpr ~maybe_reference_storage() = default;
+   constexpr ~maybe_reference_storage() noexcept = default;
 
    constexpr maybe_reference_storage(detail::nullopt_type /*nullopt*/) noexcept
        : p_storage(nullptr) {
@@ -583,11 +583,11 @@ struct maybe_compact_storage {
 
    // If other destructors are not conditionally specialized by their
    // `requires`, they should be `default` or deleted.
-   constexpr ~maybe_compact_storage() = default;
+   constexpr ~maybe_compact_storage() noexcept = default;
 
    // If `value_type` is not trivially-destructible, then manually invoke its
    // destructor.
-   constexpr ~maybe_compact_storage()
+   constexpr ~maybe_compact_storage() noexcept
       requires(!is_trivially_destructible<value_type>)
    {
       if constexpr (requires { m_storage.~value_type(); }) {
@@ -1658,7 +1658,10 @@ class maybe_base
    // P2988R12 `optional<T&>`. Swap rebinds pointers.
    // https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p2988r12.pdf
    constexpr void
-   swap(maybe<T>& other)
+   swap(maybe<T>& other) noexcept(
+      is_reference<value_type>
+      || (is_nothrow_move_constructible<value_type> && is_nothrow_swappable<value_type>)
+   )
       requires(!is_void<value_type>)
    {
       if constexpr (is_reference<value_type>) {
@@ -1669,9 +1672,7 @@ class maybe_base
          bool const has_a = this->has_value();
          bool const has_b = other.has_value();
          if (has_a && has_b) {
-            value_type temp = move(m_storage.value());
-            m_storage.value() = move(other.m_storage.value());
-            other.m_storage.value() = move(temp);
+            cat::swap(m_storage.value(), other.m_storage.value());
          } else if (has_a) {
             other.m_storage.construct(move(m_storage.value()));
             m_storage.hard_reset();

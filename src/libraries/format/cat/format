@@ -475,7 +475,7 @@ struct format_buffer : container_interface<format_buffer, char>,
 
    [[clang::reinitializes]]
    void
-   clear() {
+   clear() noexcept {
       m_length = 0u;
    }
 
@@ -594,7 +594,9 @@ struct format_memory_buffer : format_buffer {
          m_allocator(in_allocator) {
    }
 
-   ~format_memory_buffer() {
+   ~format_memory_buffer() noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
+
       if (m_p_string != m_storage) {
          m_allocator.free(span(m_p_string, m_max_length));
       }

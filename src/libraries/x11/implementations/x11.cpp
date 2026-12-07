@@ -310,7 +310,7 @@ x11::manual::connection::operator=(connection&& other) noexcept -> connection& {
    return *this;
 }
 
-x11::manual::connection::~connection() {
+x11::manual::connection::~connection() noexcept {
    auto _ = close_socket();
 }
 
@@ -338,9 +338,10 @@ x11::manual::connection::close_socket() noexcept -> bool {
 }
 
 void
-x11::manual::connection::free(cat::allocator_dyn allocator) noexcept(
-   !__has_feature(cxx_exceptions)
-) {
+x11::manual::connection::free(cat::allocator_dyn allocator) noexcept {
+   cat::scoped_assert_handler _ =
+      cat::detail::get_current_or_nothrow_assert_handler();
+
    if (close_socket()) {
       if (m_p_send != nullptr) {
          allocator.free_multi(cat::span<cat::byte>(m_p_send, m_send_capacity));

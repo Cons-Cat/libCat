@@ -196,7 +196,7 @@ class basic_allocator_musl
    operator=(basic_allocator_musl&& other) noexcept(
       !__has_feature(cxx_exceptions)
    ) -> basic_allocator_musl&;
-   ~basic_allocator_musl() noexcept(!__has_feature(cxx_exceptions));
+   ~basic_allocator_musl() noexcept;
 
    void
    reset();

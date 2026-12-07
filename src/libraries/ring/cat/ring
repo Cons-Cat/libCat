@@ -25,7 +25,7 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
    ring(ring&&) = default;
 
    constexpr void
-   swap(ring& other) {
+   swap(ring& other) noexcept {
       cat::swap(p_storage, other.p_storage);
       cat::swap(current_index, other.current_index);
       cat::swap(current_size, other.current_size);

@@ -38,9 +38,8 @@ cat::demangled_name::operator=(demangled_name&& other) noexcept(
    return *this;
 }
 
-cat::demangled_name::~demangled_name() noexcept(
-   !__has_feature(cxx_exceptions)
-) {
+cat::demangled_name::~demangled_name() noexcept {
+   scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
    reset();
 }
 

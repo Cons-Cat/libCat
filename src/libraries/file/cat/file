@@ -65,7 +65,7 @@ class file_handle {
    auto
    operator=(file_handle&& other) -> file_handle&;
 
-   ~file_handle();
+   ~file_handle() noexcept;
 
    [[nodiscard]]
    static constexpr auto
@@ -199,7 +199,7 @@ class [[gsl::Owner]] mapped_file_handle {
       !__has_feature(cxx_exceptions)
    ) -> mapped_file_handle&;
 
-   ~mapped_file_handle();
+   ~mapped_file_handle() noexcept;
 
    [[nodiscard]]
    static auto

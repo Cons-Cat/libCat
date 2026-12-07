@@ -19,7 +19,7 @@ union vec_niche_storage {
    constexpr vec_niche_storage() {
    }
 
-   constexpr ~vec_niche_storage() {
+   constexpr ~vec_niche_storage() noexcept {
    }
 };
 

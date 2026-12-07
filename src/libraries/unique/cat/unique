@@ -94,7 +94,7 @@ class unique {
       return *this;
    }
 
-   ~unique() {
+   ~unique() noexcept {
       if constexpr (has_raii<T>) {
          this->storage.raii();
       }
@@ -197,12 +197,12 @@ class unique_weak {
    }
 
    constexpr void
-   swap(unique_weak& other) {
+   swap(unique_weak& other) noexcept {
       cat::swap(storage, other.storage);
       cat::swap(owns_data, other.owns_data);
    }
 
-   ~unique_weak() {
+   ~unique_weak() noexcept {
       if constexpr (has_raii<T>) {
          this->storage.raii();
       }

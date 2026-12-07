@@ -2,6 +2,7 @@
 // vim: set ft=cpp:
 #pragma once
 
+#include <cat/debug>
 #include <cat/meta>
 
 namespace cat::detail {
@@ -39,9 +40,11 @@ class [[nodiscard]] exception_defer {
    auto
    operator=(exception_defer&&) -> exception_defer& = delete;
 
-   constexpr ~exception_defer() noexcept(noexcept(declval<Callback&>()())) {
+   constexpr ~exception_defer() noexcept {
 #ifdef __cpp_exceptions
       if (!m_is_committed) {
+         scoped_assert_handler _ =
+            detail::get_current_or_nothrow_assert_handler();
          m_rollback();
       }
 #endif

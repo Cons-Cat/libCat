@@ -13,7 +13,7 @@ cat::detail::signal_guard_frame::push() noexcept {
    signal_fence(memory_order::seq_cst);
 }
 
-cat::detail::signal_guard_frame::~signal_guard_frame() {
+cat::detail::signal_guard_frame::~signal_guard_frame() noexcept {
    // The signal handler may have popped this frame already.
    signal_fence(memory_order::seq_cst);
 

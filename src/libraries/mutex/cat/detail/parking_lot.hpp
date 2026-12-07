@@ -510,9 +510,7 @@ park_until(
 }
 
 template <typename Callback>
-   requires requires(Callback callback, unpark_result const& result) {
-               { $fwd(callback)(result) } -> is_convertible<unpark_token>;
-            }
+   requires(is_invocable_r<unpark_token, Callback, unpark_result const&>)
 auto
 unpark_one(uword key, Callback&& callback) -> unpark_result {
    bucket* const p_bucket = lock_bucket(key);

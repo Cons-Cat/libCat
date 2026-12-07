@@ -80,7 +80,8 @@ file_handle::operator=(file_handle&& other) -> file_handle& {
    return *this;
 }
 
-file_handle::~file_handle() {
+file_handle::~file_handle() noexcept {
+   scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
    auto _ = close();
 }
 

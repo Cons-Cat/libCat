@@ -108,7 +108,7 @@ union map_slot {
    constexpr map_slot() {
    }
 
-   constexpr ~map_slot()
+   constexpr ~map_slot() noexcept
       requires(is_trivially_destructible<tuple<Key, T>>)
    = default;
 
@@ -166,12 +166,12 @@ struct map_group {
       guard.commit();
    }
 
-   constexpr ~map_group()
+   constexpr ~map_group() noexcept
       requires(is_trivially_destructible<tuple<Key, T>>)
    = default;
 
    // Only occupied slots are destroyed.
-   constexpr ~map_group() noexcept(is_nothrow_destructible<tuple<Key, T>>) {
+   constexpr ~map_group() noexcept {
       for (idx i = 0u; i < 15u; ++i) {
          if (is_occupied(i)) {
             map_slots[i].value.~tuple();
@@ -536,7 +536,7 @@ class [[gsl::Owner]] map_base {
    // Destroy every entry while keeping storage.
    [[clang::reinitializes]]
    constexpr void
-   clear() noexcept(is_nothrow_destructible<tuple<Key, T>>) {
+   clear() noexcept {
       for (group_type& group : m_groups) {
          for (idx i = 0u; i < group_slots; ++i) {
             if (group.is_occupied(i)) {
@@ -616,9 +616,7 @@ class [[gsl::Owner]] map_base {
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
       m_groups.free(allocator);
       m_size = 0u;
       m_max_load = 0u;
@@ -629,7 +627,7 @@ class [[gsl::Owner]] map_base {
    // Deallocate this `map`'s storage from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       return free<allocator_dyn>(allocator);
    }
 
@@ -637,9 +635,7 @@ class [[gsl::Owner]] map_base {
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   cfree(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_ref<Allocator> allocator) noexcept {
       m_groups.cfree(allocator);
       m_size = 0u;
       m_max_load = 0u;
@@ -650,7 +646,7 @@ class [[gsl::Owner]] map_base {
    // Deallocate this `map`'s storage from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   cfree(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   cfree(allocator_dyn allocator) noexcept {
       return cfree<allocator_dyn>(allocator);
    }
 
@@ -701,7 +697,7 @@ class [[gsl::Owner]] map_base {
       return *this;
    }
 
-   constexpr ~map_base() = default;
+   constexpr ~map_base() noexcept = default;
 
  private:
    // Take the counters of `other`, whose groups were just moved, and leave it

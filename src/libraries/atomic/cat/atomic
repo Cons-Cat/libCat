@@ -522,7 +522,7 @@ class atomic_flag {
    static constexpr bool wait_is_always_signal_safe = true;
 
    constexpr atomic_flag() = default;
-   ~atomic_flag() = default;
+   ~atomic_flag() noexcept = default;
    atomic_flag(atomic_flag const&) = delete;
    auto
    operator=(atomic_flag const&) noexcept(!__has_feature(cxx_exceptions))
@@ -612,7 +612,7 @@ class atomic<T> {
        : m_value(desired) {
    }
 
-   ~atomic() = default;
+   ~atomic() noexcept = default;
    atomic(atomic const&) = delete;
    auto
    operator=(atomic const&) noexcept -> atomic& = delete;
@@ -1455,7 +1455,7 @@ class atomic<T&> {
    static constexpr bool wait_is_always_signal_safe = true;
 
    atomic() = delete;
-   ~atomic() = default;
+   ~atomic() noexcept = default;
 
    constexpr atomic(T& value [[clang::lifetimebound]]) noexcept
        : m_p_value(&value) {

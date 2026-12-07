@@ -272,6 +272,33 @@ struct forwarding_sink {
 };
 }  // namespace
 
+$test(meta_invocable_r) {
+   using namespace cat;
+
+   auto make_int = [] -> int {
+      return 1;
+   };
+   auto make_int_nothrow = [] noexcept -> int {
+      return 1;
+   };
+   auto take_int = [](int) {
+   };
+
+   // Any result converts to `void`.
+   static_assert(is_invocable_r<void, decltype(make_int)>);
+   static_assert(is_invocable_r<long, decltype(make_int)>);
+   static_assert(!is_invocable_r<int*, decltype(make_int)>);
+   static_assert(is_invocable_r<void, decltype(take_int), int>);
+   static_assert(!is_invocable_r<void, decltype(take_int), int*>);
+   // Binding a reference to the returned temporary would dangle.
+   static_assert(!is_invocable_r<int const&, decltype(make_int)>);
+
+   static_assert(!is_nothrow_invocable_r<int, decltype(make_int)>);
+   static_assert(is_nothrow_invocable_r<int, decltype(make_int_nothrow)>);
+   static_assert(is_nothrow_invocable_r<void, decltype(make_int_nothrow)>);
+   static_assert(!is_nothrow_invocable_r<int*, decltype(make_int_nothrow)>);
+}
+
 $test(meta_value_category_forwarding) {
    using namespace cat;
 

@@ -617,30 +617,26 @@ class
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
       m_core.free(allocator);
    }
 
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       return free<allocator_dyn>(allocator);
    }
 
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   cfree(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_ref<Allocator> allocator) noexcept {
       m_core.cfree(allocator);
    }
 
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   cfree(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   cfree(allocator_dyn allocator) noexcept {
       return cfree<allocator_dyn>(allocator);
    }
 
@@ -789,13 +785,16 @@ class
 
    [[clang::reinitializes]]
    constexpr void
-   clear() noexcept(!__has_feature(cxx_exceptions)) {
+   clear() noexcept {
       if constexpr (!flags.str.is_null_terminated) {
          m_core.clear();
       } else {
          if (m_core.size() == 0u) {
             return;
          }
+
+         scoped_assert_handler _ =
+            detail::get_current_or_nothrow_assert_handler();
          this->erase_raw(0u, content_size());
       }
    }

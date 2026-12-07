@@ -343,7 +343,7 @@ class [[gsl::Owner]] io_uring {
    io_uring(io_uring const&) = delete;
 
    // This does not release the ring, so call `.free(allocator)` first.
-   ~io_uring() = default;
+   ~io_uring() noexcept = default;
 
    // Ring ownership cannot be copied.
    auto
@@ -444,9 +444,9 @@ class [[gsl::Owner]] io_uring {
    template <cat::is_allocator Allocator>
    [[clang::reinitializes]]
    void
-   free(cat::allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(cat::allocator_ref<Allocator> allocator) noexcept {
+      cat::scoped_assert_handler _ =
+         cat::detail::get_current_or_nothrow_assert_handler();
       cat::span<cat::byte> const memory = destroy();
       if (memory.data() != nullptr) {
          allocator.free_multi(memory);
@@ -456,7 +456,7 @@ class [[gsl::Owner]] io_uring {
    // Destroy the ring, then deallocate its memory from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    void
-   free(cat::allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(cat::allocator_dyn allocator) noexcept {
       free<cat::allocator_dyn>(allocator);
    }
 
@@ -465,9 +465,9 @@ class [[gsl::Owner]] io_uring {
    template <cat::is_allocator Allocator>
    [[clang::reinitializes]]
    void
-   cfree(cat::allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(cat::allocator_ref<Allocator> allocator) noexcept {
+      cat::scoped_assert_handler _ =
+         cat::detail::get_current_or_nothrow_assert_handler();
       cat::span<cat::byte> const memory = destroy();
       if (memory.data() != nullptr) {
          allocator.cfree_multi(memory);
@@ -477,16 +477,14 @@ class [[gsl::Owner]] io_uring {
    // Destroy the ring, then zero and deallocate its memory from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    void
-   cfree(cat::allocator_dyn allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(cat::allocator_dyn allocator) noexcept {
       cfree<cat::allocator_dyn>(allocator);
    }
 
    // Exchange complete ring ownership and queue state. Existing queue
    // references and mapped entry pointers must not be retained.
    void
-   swap(io_uring& other);
+   swap(io_uring& other) noexcept;
 
  private:
    template <cat::is_allocator Allocator>

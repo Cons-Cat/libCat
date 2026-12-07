@@ -1027,7 +1027,7 @@ class connection : detail::connection_state {
 
    // Close the socket. This does not deallocate buffers, so call
    // `.free(allocator)` first.
-   ~connection();
+   ~connection() noexcept;
 
    // This must not own buffers, so call `.free(allocator)` first.
    auto
@@ -1520,7 +1520,7 @@ class connection : detail::connection_state {
    // `allocator`. Later calls fail with `nix::linux_error::badf`.
    [[clang::reinitializes]]
    void
-   free(cat::allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions));
+   free(cat::allocator_dyn allocator) noexcept;
 
  private:
    // Every request begins with this.

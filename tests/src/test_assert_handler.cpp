@@ -22,6 +22,22 @@ block_handler(cat::source_location const& /*unused*/) {
 }
 
 void
+wrong_signature_handler(int /*unused*/) {
+}
+
+// Only functions with an assert handler's signature install a scope.
+static_assert(
+   cat::is_constructible<cat::scoped_assert_handler, decltype(&block_handler)>
+);
+static_assert(
+   cat::is_constructible<
+      cat::scoped_assert_handler, decltype(&cat::nothrow_assert_handler)>
+);
+static_assert(!cat::is_constructible<
+              cat::scoped_assert_handler, decltype(&wrong_signature_handler)>);
+static_assert(!cat::is_constructible<cat::scoped_assert_handler, int>);
+
+void
 inner_handler(cat::source_location const& /*unused*/) {
    ++inner_hits;
 }

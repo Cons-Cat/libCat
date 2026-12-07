@@ -1,3 +1,5 @@
+#include <cat/array>
+#include <cat/tuple>
 #include <cat/unique>
 #include <cat/utility>
 
@@ -27,6 +29,20 @@ struct move_only_value {
       return *this;
    }
 };
+
+static_assert(cat::is_swappable<int>);
+static_assert(cat::is_nothrow_swappable<int>);
+static_assert(cat::is_swappable_with<int&, int&>);
+static_assert(!cat::is_swappable_with<int&, long&>);
+static_assert(!cat::is_swappable<int const>);
+static_assert(cat::is_swappable<move_only_value>);
+static_assert(!cat::is_nothrow_swappable<move_only_value>);
+static_assert(cat::is_nothrow_swappable<int[3]>);
+static_assert(!cat::is_nothrow_swappable<move_only_value[2]>);
+static_assert(cat::is_nothrow_swappable<cat::array<int4, 3u>>);
+static_assert(!cat::is_nothrow_swappable<cat::array<move_only_value, 2u>>);
+static_assert(cat::is_nothrow_swappable<cat::tuple<int4, idx>>);
+static_assert(!cat::is_nothrow_swappable<cat::tuple<int4, move_only_value>>);
 
 }  // namespace
 

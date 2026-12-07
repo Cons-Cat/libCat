@@ -35,6 +35,8 @@ class basic_thread {
    operator=(basic_thread&&) noexcept -> basic_thread& = delete;
 
    ~basic_thread() noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
+
       if (m_core.is_empty()) {
          return;
       }
@@ -79,13 +81,13 @@ class basic_thread {
 
    [[clang::reinitializes]]
    void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 
    [[clang::reinitializes]]
    void
-   cfree() noexcept(!__has_feature(cxx_exceptions)) {
+   cfree() noexcept {
       m_core.cfree(m_allocator);
    }
 

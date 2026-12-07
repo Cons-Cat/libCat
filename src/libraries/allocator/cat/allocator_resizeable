@@ -176,7 +176,7 @@ allocator_resizeable
       other.m_p_free_head = nullptr;
    }
 
-   ~allocator_resizeable() noexcept(!__has_feature(cxx_exceptions));
+   ~allocator_resizeable() noexcept;
 
    // Reset the wrapper: drain the free list (it lives inside chunks that
    // are about to be released), then return each chunk to `Backing`. This

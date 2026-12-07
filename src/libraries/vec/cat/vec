@@ -220,9 +220,7 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    }
 
    constexpr void
-   swap(basic_vec& other) noexcept(
-      is_nothrow_relocatable && !__has_feature(cxx_exceptions)
-   ) {
+   swap(basic_vec& other) noexcept(is_nothrow_relocatable) {
       // Swapping elements requires assigning them.
       if constexpr (
          detail::vec_storage<T, flags>::is_inline && is_assignable<T&, T&&>
@@ -966,9 +964,8 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       idx const old_size = size();
       idx const old_capacity = capacity();
       destroy_n_elements(data(), old_size);
@@ -986,7 +983,7 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    // Deallocate this `vec`'s storage from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       return free<allocator_dyn>(allocator);
    }
 
@@ -994,9 +991,8 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   cfree(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       idx const old_size = size();
       idx const old_capacity = capacity();
       destroy_n_elements(data(), old_size);
@@ -1019,7 +1015,7 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    // Deallocate this `vec`'s storage from `allocator`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   cfree(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   cfree(allocator_dyn allocator) noexcept {
       return cfree<allocator_dyn>(allocator);
    }
 

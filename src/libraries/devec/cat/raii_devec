@@ -68,7 +68,8 @@ devec : public container_interface<devec<T, Allocator>, T>,
    }
 
    constexpr void
-   swap(devec& other) noexcept(!__has_feature(cxx_exceptions)) {
+   swap(devec& other) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }
@@ -166,7 +167,7 @@ devec : public container_interface<devec<T, Allocator>, T>,
    // Deallocate this `devec`'s storage through its bound allocator.
    [[clang::reinitializes]]
    constexpr void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 

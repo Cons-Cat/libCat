@@ -50,6 +50,32 @@ swap(T (&left)[extent], T (&right)[extent]) noexcept(
    }
 }
 
+// `cat::swap()` can exchange a `T` and a `U` in either order.
+template <typename T, typename U>
+concept is_swappable_with = requires(T&& left, U&& right) {
+                               cat::swap($fwd(left), $fwd(right));
+                               cat::swap($fwd(right), $fwd(left));
+                            };
+
+// `cat::swap()` can exchange two `T` l-values.
+template <typename T>
+concept is_swappable = is_swappable_with<T&, T&>;
+
+// `cat::swap()` can exchange a `T` and a `U` in either order without throwing.
+template <typename T, typename U>
+concept is_nothrow_swappable_with = requires(T&& left, U&& right) {
+                                       {
+                                          cat::swap($fwd(left), $fwd(right))
+                                       } noexcept;
+                                       {
+                                          cat::swap($fwd(right), $fwd(left))
+                                       } noexcept;
+                                    };
+
+// `cat::swap()` can exchange two `T` l-values without throwing.
+template <typename T>
+concept is_nothrow_swappable = is_nothrow_swappable_with<T&, T&>;
+
 template <typename T>
 constexpr auto
 unconst(T const& value [[clang::lifetimebound]]) noexcept -> T& {

@@ -41,7 +41,7 @@ struct forward_list_node {
    constexpr forward_list_node() {
    }
 
-   constexpr ~forward_list_node() {
+   constexpr ~forward_list_node() noexcept {
    }
 };
 
@@ -183,13 +183,13 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    }
 
    // Destroy the `cat::basic_forward_list` and release elements.
-   constexpr ~basic_forward_list() {
+   constexpr ~basic_forward_list() noexcept {
       clear();
    }
 
    // Swap contents with another `cat::basic_forward_list`.
    constexpr void
-   swap(basic_forward_list& other) {
+   swap(basic_forward_list& other) noexcept {
       cat::swap(m_storage, other.m_storage);
       cat::swap(m_size, other.m_size);
    }
@@ -249,9 +249,8 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       clear();
       node_type* _Nullable p_current = m_storage.m_p_spare;
       while (p_current != nullptr) {
@@ -266,7 +265,7 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    // Free nodes using `cat::allocator_dyn`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       return free<allocator_dyn>(allocator);
    }
 

@@ -23,7 +23,7 @@ class demangled_name {
    operator=(demangled_name&& other) noexcept(!__has_feature(cxx_exceptions))
       -> demangled_name&;
 
-   ~demangled_name() noexcept(!__has_feature(cxx_exceptions));
+   ~demangled_name() noexcept;
 
    [[nodiscard]]
    operator str_view() const noexcept [[clang::lifetimebound]] {

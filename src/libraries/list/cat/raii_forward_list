@@ -156,13 +156,14 @@ basic_forward_list
 
    // Destroy the `cat::raii::basic_forward_list` and release resources using
    // allocator.
-   constexpr ~basic_forward_list() {
+   constexpr ~basic_forward_list() noexcept {
       free();
    }
 
    // Swap contents; requires matching allocators.
    constexpr void
-   swap(basic_forward_list& other) noexcept(!__has_feature(cxx_exceptions)) {
+   swap(basic_forward_list& other) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       cat::assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }
@@ -205,7 +206,7 @@ basic_forward_list
    // Free all nodes using the stored allocator.
    [[clang::reinitializes]]
    constexpr void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 

@@ -1679,9 +1679,8 @@ basic_allocator_musl<is_shared>::operator=(
 }
 
 template <bool is_shared>
-basic_allocator_musl<is_shared>::~basic_allocator_musl() noexcept(
-   !__has_feature(cxx_exceptions)
-) {
+basic_allocator_musl<is_shared>::~basic_allocator_musl() noexcept {
+   scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
    reset();
 }
 

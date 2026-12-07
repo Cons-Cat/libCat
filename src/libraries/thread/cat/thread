@@ -153,9 +153,9 @@ struct thread {
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
+
 #ifdef CAT_USE_PTHREAD
       if (!is_empty()) {
          allocator.free_multi(m_handle.memory);
@@ -169,7 +169,7 @@ struct thread {
    // Deallocate this `thread`'s stack from `allocator`. Call after `join()`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       free<allocator_dyn>(allocator);
    }
 
@@ -177,9 +177,9 @@ struct thread {
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    void
-   cfree(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
+
 #ifdef CAT_USE_PTHREAD
       if (!is_empty()) {
          allocator.cfree_multi(m_handle.memory);
@@ -193,7 +193,7 @@ struct thread {
    // Deallocate this `thread`'s stack from `allocator`. Call after `join()`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    void
-   cfree(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   cfree(allocator_dyn allocator) noexcept {
       cfree<allocator_dyn>(allocator);
    }
 

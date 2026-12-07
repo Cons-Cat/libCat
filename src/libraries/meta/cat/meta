@@ -829,24 +829,24 @@ template <typename To, typename From>
 concept is_nothrow_assignable = __is_nothrow_assignable(To, From);
 
 template <typename T>
-concept is_copy_assignable = __is_assignable(T, T const&);
+concept is_copy_assignable = __is_assignable(T&, T const&);
 
 template <typename T>
-concept is_trivially_copy_assignable = __is_trivially_assignable(T, T const&);
+concept is_trivially_copy_assignable = __is_trivially_assignable(T&, T const&);
 
 // Replaces the deprecated `__has_nothrow_assign()` Clang builtin.
 template <typename T>
-concept is_nothrow_copy_assignable = __is_nothrow_assignable(T, T const&);
+concept is_nothrow_copy_assignable = __is_nothrow_assignable(T&, T const&);
 
 template <typename T>
-concept is_move_assignable = __is_assignable(T, T&&);
+concept is_move_assignable = __is_assignable(T&, T&&);
 
 template <typename T>
-concept is_trivially_move_assignable = __is_trivially_assignable(T, T&&);
+concept is_trivially_move_assignable = __is_trivially_assignable(T&, T&&);
 
 // Replaces the deprecated `__has_nothrow_move_assign()` Clang builtin.
 template <typename T>
-concept is_nothrow_move_assignable = __is_nothrow_assignable(T, T&&);
+concept is_nothrow_move_assignable = __is_nothrow_assignable(T&, T&&);
 
 template <typename T>
 concept is_trivially_copyable = __is_trivially_copyable(T);
@@ -1057,6 +1057,43 @@ concept is_nothrow_invocable =
       { __builtin_invoke($fwd(callback), $fwd(arguments)...) } noexcept;
    };
 #endif
+
+// `Callback` is invocable with `Args`, and its result implicitly converts to
+// `Result` without binding a reference to a temporary. Any result converts to
+// `void`.
+template <typename Result, typename Callback, typename... Args>
+concept is_invocable_r =
+   is_invocable<Callback, Args...>
+   && (is_void<Result> || requires(Callback callback, Args&&... arguments) {
+                             {
+                                __builtin_invoke(
+                                   $fwd(callback), $fwd(arguments)...
+                                )
+                             } -> is_convertible<Result>;
+                             requires(!__reference_converts_from_temporary(
+                                Result, decltype(__builtin_invoke(
+                                           $fwd(callback), $fwd(arguments)...
+                                        ))
+                             ));
+                          });
+
+// `Callback` is nothrow invocable with `Args`, and its result nothrow converts
+// to `Result` without binding a reference to a temporary.
+template <typename Result, typename Callback, typename... Args>
+concept is_nothrow_invocable_r =
+   is_nothrow_invocable<Callback, Args...>
+   && (is_void<Result> || requires(Callback callback, Args&&... arguments) {
+                             {
+                                __builtin_invoke(
+                                   $fwd(callback), $fwd(arguments)...
+                                )
+                             } -> is_nothrow_convertible<Result>;
+                             requires(!__reference_converts_from_temporary(
+                                Result, decltype(__builtin_invoke(
+                                           $fwd(callback), $fwd(arguments)...
+                                        ))
+                             ));
+                          });
 
 // Like `is_invocable`, but the result and its negation are implicitly
 // convertible to `bool`.

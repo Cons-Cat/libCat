@@ -47,6 +47,9 @@ class basic_process {
    }
 
    ~basic_process() noexcept {
+      cat::scoped_assert_handler _ =
+         cat::detail::get_current_or_nothrow_assert_handler();
+
       if (m_core.is_empty()) {
          return;
       }
@@ -89,13 +92,13 @@ class basic_process {
 
    [[clang::reinitializes]]
    void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 
    [[clang::reinitializes]]
    void
-   cfree() noexcept(!__has_feature(cxx_exceptions)) {
+   cfree() noexcept {
       m_core.cfree(m_allocator);
    }
 

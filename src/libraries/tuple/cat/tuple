@@ -341,7 +341,7 @@ struct tuple : detail::tuple_storage<
    }
 
    constexpr void
-   swap(tuple& other) {
+   swap(tuple& other) noexcept((is_nothrow_swappable<Types> && ...)) {
       swap_impl(other, index_sequence_over_types<Types...>{});
    }
 
@@ -529,7 +529,9 @@ struct tuple : detail::tuple_storage<
  private:
    template <idx... indices>
    constexpr void
-   swap_impl(tuple& other, index_list_type<indices...> /*unused*/) {
+   swap_impl(tuple& other, index_list_type<indices...> /*unused*/) noexcept(
+      (is_nothrow_swappable<Types> && ...)
+   ) {
       (cat::swap(this->template get<indices>(), other.template get<indices>()),
        ...);
    }

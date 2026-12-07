@@ -76,12 +76,12 @@ struct throwing_destructor {
    }
 };
 
-// A group's destructor may throw iff its entries' destructors may throw.
+// A group's destructor never throws, even if its entries' destructors may.
 static_assert(cat::is_nothrow_destructible<cat::detail::map_group<int4, int4>>);
 static_assert(
    cat::is_nothrow_destructible<cat::detail::map_group<int4, tracked>>
 );
-static_assert(!cat::is_nothrow_destructible<
+static_assert(cat::is_nothrow_destructible<
               cat::detail::map_group<int4, throwing_destructor>>);
 static_assert(cat::is_nothrow_destructible<
               cat::detail::map_slot<int4, throwing_destructor>>);

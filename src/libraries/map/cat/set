@@ -140,7 +140,7 @@ class [[gsl::Owner]] set_base
    operator=(set_base const&) -> set_base& = default;
    constexpr auto
    operator=(set_base&&) -> set_base& = default;
-   constexpr ~set_base() = default;
+   constexpr ~set_base() noexcept = default;
 };
 
 }  // namespace cat::detail
@@ -279,36 +279,28 @@ class [[gsl::Pointer]] set_ref {
    // Deallocate the referenced set's storage from `allocator`.
    template <is_allocator Allocator>
    constexpr void
-   free(allocator_ref<Allocator> allocator) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) const noexcept {
       m_p_set->free(allocator);
    }
 
    // Deallocate the referenced set's storage from `allocator`.
    [[gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_dyn allocator) const noexcept {
       free<allocator_dyn>(allocator);
    }
 
    // Deallocate the referenced set's storage from `allocator`.
    template <is_allocator Allocator>
    constexpr void
-   cfree(allocator_ref<Allocator> allocator) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_ref<Allocator> allocator) const noexcept {
       m_p_set->cfree(allocator);
    }
 
    // Deallocate the referenced set's storage from `allocator`.
    [[gnu::always_inline, gnu::nodebug]]
    constexpr void
-   cfree(allocator_dyn allocator) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_dyn allocator) const noexcept {
       cfree<allocator_dyn>(allocator);
    }
 };

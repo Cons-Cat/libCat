@@ -80,6 +80,8 @@ class source_location {
 
 #include <cat/detail/str_flags.hpp>
 
+#include <cat/meta>
+
 namespace cat {
 
 template <typename CharT, str_flags flags>
@@ -141,6 +143,12 @@ assert_failed(
 
 void
 reset_local_assert_handlers() noexcept;
+
+void
+push_assert_handler_frame(assert_handler_frame& frame) noexcept;
+
+void
+pop_assert_handler_frame(assert_handler_frame const& frame) noexcept;
 }  // namespace detail
 
 #ifndef CAT_NO_STACKTRACE
@@ -152,10 +160,35 @@ default_assert_handler(source_location const& callsite) noexcept(
    !__has_feature(cxx_exceptions)
 );
 
+// Prompt like `default_assert_handler()`, but without the option to throw. This
+// is installed in destructors and `swap()`s, which must not throw.
+#ifndef CAT_NO_STACKTRACE
+// Tail call optimization puts `cat::fmt()` calls into the stack trace.
+[[clang::disable_tail_calls]]
+#endif
+void
+nothrow_assert_handler(source_location const& callsite) noexcept;
+
 // Get the assert handler at the caller's scope.
 [[nodiscard]]
 auto
 current_assert_handler() noexcept -> assert_handler;
+
+namespace detail {
+// Get the assert handler at the caller's scope, but substitute
+// `nothrow_assert_handler()` for `default_assert_handler()` without
+// intercepting users' arbitrary assert handlers.
+[[nodiscard]]
+constexpr auto
+get_current_or_nothrow_assert_handler() noexcept -> assert_handler {
+   if consteval {
+      return nothrow_assert_handler;
+   }
+   assert_handler const p_handler = current_assert_handler();
+   return (p_handler == default_assert_handler) ? nothrow_assert_handler
+                                                : p_handler;
+}
+}  // namespace detail
 
 // This changes the process-wide fallback handler. This operation is atomic, but
 // not thread-safe. It's susceptible to data races, but will always store a
@@ -175,7 +208,17 @@ reset_thread_local_assert_handler() noexcept;
 // RAII block-scope guard for setting an assert handler.
 class [[nodiscard]] scoped_assert_handler {
  public:
-   explicit scoped_assert_handler(assert_handler p_handler) noexcept;
+   template <typename Handler>
+      requires(
+         is_invocable_r<void, Handler, source_location const&>
+         && is_convertible<Handler, assert_handler>
+      )
+   constexpr scoped_assert_handler(Handler p_handler) noexcept
+       : m_frame{.handler = p_handler} {
+      if !consteval {
+         detail::push_assert_handler_frame(m_frame);
+      }
+   }
 
    scoped_assert_handler(scoped_assert_handler const&) = delete;
    scoped_assert_handler(scoped_assert_handler&&) = delete;
@@ -185,7 +228,11 @@ class [[nodiscard]] scoped_assert_handler {
    auto
    operator=(scoped_assert_handler&&) -> scoped_assert_handler& = delete;
 
-   ~scoped_assert_handler() noexcept;
+   constexpr ~scoped_assert_handler() noexcept {
+      if !consteval {
+         detail::pop_assert_handler_frame(m_frame);
+      }
+   }
 
  private:
    detail::assert_handler_frame m_frame;

@@ -1131,7 +1131,8 @@ basic_dyn {
       m_type_descriptor = other.m_type_descriptor;
    }
 
-   constexpr ~basic_dyn() {
+   constexpr ~basic_dyn() noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       destroy_held();
       release_storage();
    }
@@ -1410,7 +1411,7 @@ class [[gsl::Owner]] dyn_inplace {
       }
    }
 
-   constexpr ~dyn_inplace() {
+   constexpr ~dyn_inplace() noexcept {
       destroy_held();
    }
 

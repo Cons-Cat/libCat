@@ -279,7 +279,7 @@ class socket_handle {
    auto
    operator=(socket_handle&& other) -> socket_handle&;
 
-   ~socket_handle();
+   ~socket_handle() noexcept;
 
    [[nodiscard]]
    static constexpr auto

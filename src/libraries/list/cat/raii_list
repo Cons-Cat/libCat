@@ -136,13 +136,14 @@ basic_list : public container_interface<basic_list<T, Allocator>, T>,
 
    // Destroy the `cat::raii::basic_list` and release resources using its
    // allocator.
-   constexpr ~basic_list() {
+   constexpr ~basic_list() noexcept {
       free();
    }
 
    // Swap contents; requires matching allocators.
    constexpr void
-   swap(basic_list& other) noexcept(!__has_feature(cxx_exceptions)) {
+   swap(basic_list& other) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       cat::assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }
@@ -192,7 +193,7 @@ basic_list : public container_interface<basic_list<T, Allocator>, T>,
    // Free all elements using the stored allocator.
    [[clang::reinitializes]]
    constexpr void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 

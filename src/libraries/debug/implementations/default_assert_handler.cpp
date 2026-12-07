@@ -2,6 +2,7 @@
 
 #include <cat/allocator_page>
 #include <cat/debug>
+#include <cat/exception>
 #include <cat/format>
 #include <cat/iterable>
 #include <cat/linux>
@@ -23,6 +24,8 @@ using assert_failed_message_function = void (*_Nonnull)(
 auto
 is_assert_internal_function(void* _Nullable p_function) -> bool {
    return p_function == __builtin_bit_cast(void*, &cat::default_assert_handler)
+          || p_function
+                == __builtin_bit_cast(void*, &cat::nothrow_assert_handler)
           || p_function
                 == __builtin_bit_cast(
                    void*, static_cast<assert_failed_function>(
@@ -76,14 +79,32 @@ cat::detail::print_assert_location(source_location const& callsite) noexcept {
    eprintln(callsite.function_name()).or_exit();
 }
 
+namespace {
+
+// The prompt's choices, in the order that they are numbered.
+enum class assert_choice : unsigned char {
+   resume,
+   debug,
+#ifndef CAT_NO_STACKTRACE
+   stack_trace,
+   verbose_stack_trace,
+#endif
+   abort,
+#ifdef __cpp_exceptions
+   raise,
+#endif
+};
+
 #ifndef CAT_NO_STACKTRACE
 // Tail call optimization puts `cat::fmt()` calls into the stack trace.
 [[clang::disable_tail_calls]]
 #endif
 void
-cat::default_assert_handler(source_location const& callsite) noexcept(
-   !__has_feature(cxx_exceptions)
-) {
+prompt_assert(
+   cat::source_location const& callsite, [[maybe_unused]] bool can_throw
+) noexcept(!__has_feature(cxx_exceptions)) {
+   using namespace cat;
+
    // We can't propagate internal errors out of assert handlers, so they fail
    // fast.
    detail::print_assert_location(callsite);
@@ -95,94 +116,131 @@ cat::default_assert_handler(source_location const& callsite) noexcept(
 
    // TODO: Colorize this input prompt.
 #ifdef CAT_NO_STACKTRACE
-   constexpr str_view prompt = "Press: 1 (Continue), 2 (Debug), 3 (Abort)\n";
+   constexpr str_view prompt = "Press: 1 (Continue), 2 (Debug), 3 (Abort)";
+   constexpr str_view throw_prompt = ", 4 (Throw)";
 #else
    constexpr str_view prompt = "Press: 1 (Continue), 2 (Debug), 3 (Stack "
-                               "trace), 4 (Verbose stack trace), 5 (Abort)\n";
+                               "trace), 4 (Verbose stack trace), 5 (Abort)";
+   constexpr str_view throw_prompt = ", 6 (Throw)";
 #endif
-   print(prompt).or_exit();
+#ifdef __cpp_exceptions
+   assert_choice const last_choice =
+      can_throw ? assert_choice::raise : assert_choice::abort;
+#else
+   assert_choice const last_choice = assert_choice::abort;
+#endif
+   auto const print_prompt = [&] {
+      auto _ = print(prompt);
+      if (last_choice != assert_choice::abort) {
+         auto _ = print(throw_prompt);
+      }
+      // Any failures to print text will cascade to the last `print()` call, so
+      // only handle failure there.
+      print("\n").or_exit();
+   };
+   print_prompt();
 
    while (true) {
       unsigned char const input = nix::read_char().or_exit();
-#ifdef CAT_NO_STACKTRACE
-      if (input >= '1' && input <= '3') {
-#else
-      if (input >= '1' && input <= '5') {
-#endif
-         // ASCII trick that converts an inputted `char` to a digit.
-         uint1 const digit = input - 49_u1;
+      // ASCII trick that converts an inputted `char` to a digit.
+      uint1 const digit = input - 49_u1;
 
-         // The value of `digit` is one less than what was inputted.
-         switch (digit.raw) {
-            case 0:
-               // Ignore the assert failure.
-               return;
-            case 1:
-               // Break into a debugger.
-               breakpoint();
-               return;
-            case 2:
-#ifndef CAT_NO_STACKTRACE
-               {
-                  // Print a trace, then ask again.
-                  allocator_page allocator;
-                  scaredy_alloc<stacktrace> const trace =
-                     stacktrace::current(allocator);
-                  if (trace.has_value()) {
-                     detail::symbolizer* _Nullable const p_symbolizer =
-                        detail::load_symbolizer();
-                     span<stacktrace_entry const> trace_frames(trace.value());
-                     auto const trace_failure =
-                        trace_frames
-                        | drop_while([p_symbolizer](stacktrace_entry entry) {
-                             return is_assert_frame(p_symbolizer, entry);
-                          });
-                     eprint_fmt(allocator, "\n{}\n", trace_failure).or_exit();
-                     detail::unload_symbolizer(p_symbolizer);
-                  } else {
-                     eprint("\nStack trace is unavailable!\n\n").or_exit();
-                  }
-                  print(prompt).or_exit();
-                  continue;
-               }
-            case 3:
-               {
-                  // Print a verbose stack trace, then ask again.
-                  allocator_page allocator;
-                  scaredy_alloc<stacktrace> const trace =
-                     stacktrace::current(allocator);
-                  if (trace.has_value()) {
-                     detail::symbolizer* _Nullable const p_symbolizer =
-                        detail::load_symbolizer();
-                     span<stacktrace_entry const> trace_frames(trace.value());
-                     auto const trace_failure =
-                        trace_frames
-                        | drop_while([p_symbolizer](stacktrace_entry entry) {
-                             return is_assert_frame(p_symbolizer, entry);
-                          });
-                     eprint_fmt(allocator, "\n{:?}\n", trace_failure).or_exit();
-                     detail::unload_symbolizer(p_symbolizer);
-                  } else {
-                     eprint("\nStack trace is unavailable!\n\n").or_exit();
-                  }
-                  print(prompt).or_exit();
-                  continue;
-               }
-#endif
-               // When stack traces are disabled, `case 2` maps to `case 4`.
-               [[fallthrough]];
-            case 4:
-               {
-                  // Abort the program.
-                  eprint("\nProgram aborted!\n").or_exit();
-                  exit(1);
-               }
-            default:
-               __builtin_unreachable();
-         }
-
-         return;
+      // The value of `digit` is one less than what was inputted.
+      if (input < '1' || digit.raw > static_cast<unsigned char>(last_choice)) {
+         eprint("Invalid input!\n").or_exit();
+         continue;
       }
-      eprint("Invalid input!\n").or_exit();
+
+      switch (static_cast<assert_choice>(digit.raw)) {
+         case assert_choice::resume:
+            // Ignore the assert failure.
+            return;
+         case assert_choice::debug:
+            // Break into a debugger.
+            breakpoint();
+            return;
+#ifndef CAT_NO_STACKTRACE
+         case assert_choice::stack_trace:
+            {
+               // Print a trace, then ask again.
+               allocator_page allocator;
+               scaredy_alloc<stacktrace> const trace =
+                  stacktrace::current(allocator);
+               if (trace.has_value()) {
+                  detail::symbolizer* _Nullable const p_symbolizer =
+                     detail::load_symbolizer();
+                  span<stacktrace_entry const> trace_frames(trace.value());
+                  auto const trace_failure =
+                     trace_frames
+                     | drop_while([p_symbolizer](stacktrace_entry entry) {
+                          return is_assert_frame(p_symbolizer, entry);
+                       });
+                  eprint_fmt(allocator, "\n{}\n", trace_failure).or_exit();
+                  detail::unload_symbolizer(p_symbolizer);
+               } else {
+                  eprint("\nStack trace is unavailable!\n\n").or_exit();
+               }
+               print_prompt();
+               continue;
+            }
+         case assert_choice::verbose_stack_trace:
+            {
+               // Print a verbose stack trace, then ask again.
+               allocator_page allocator;
+               scaredy_alloc<stacktrace> const trace =
+                  stacktrace::current(allocator);
+               if (trace.has_value()) {
+                  detail::symbolizer* _Nullable const p_symbolizer =
+                     detail::load_symbolizer();
+                  span<stacktrace_entry const> trace_frames(trace.value());
+                  auto const trace_failure =
+                     trace_frames
+                     | drop_while([p_symbolizer](stacktrace_entry entry) {
+                          return is_assert_frame(p_symbolizer, entry);
+                       });
+                  eprint_fmt(allocator, "\n{:?}\n", trace_failure).or_exit();
+                  detail::unload_symbolizer(p_symbolizer);
+               } else {
+                  eprint("\nStack trace is unavailable!\n\n").or_exit();
+               }
+               print_prompt();
+               continue;
+            }
+#endif
+         case assert_choice::abort:
+            {
+               // Abort the program.
+               eprint("\nProgram aborted!\n").or_exit();
+               exit(1);
+            }
+#ifdef __cpp_exceptions
+         case assert_choice::raise:
+            // Unwind out of the failed assert's caller.
+            throw exception("assert failed!", callsite);
+#endif
+      }
+      __builtin_unreachable();
    }
+}
+
+}  // namespace
+
+#ifndef CAT_NO_STACKTRACE
+// Tail call optimization puts `cat::fmt()` calls into the stack trace.
+[[clang::disable_tail_calls]]
+#endif
+void
+cat::default_assert_handler(source_location const& callsite) noexcept(
+   !__has_feature(cxx_exceptions)
+) {
+   prompt_assert(callsite, true);
+}
+
+#ifndef CAT_NO_STACKTRACE
+// Tail call optimization puts `cat::fmt()` calls into the stack trace.
+[[clang::disable_tail_calls]]
+#endif
+void
+cat::nothrow_assert_handler(source_location const& callsite) noexcept {
+   prompt_assert(callsite, false);
 }

@@ -2,6 +2,7 @@
 // vim: set ft=cpp:
 #pragma once
 
+#include <cat/debug>
 #include <cat/meta>
 
 namespace cat::detail {
@@ -15,7 +16,8 @@ class deferrer_callback {
    deferrer_callback(Callback&& f) : m_callback(f) {  // NOLINT
    }
 
-   ~deferrer_callback() noexcept(noexcept(declval<Callback&>()())) {
+   ~deferrer_callback() noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       m_callback();
    }
 };

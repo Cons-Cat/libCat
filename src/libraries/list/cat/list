@@ -44,7 +44,7 @@ struct list_node {
    constexpr list_node() {
    }
 
-   constexpr ~list_node() {
+   constexpr ~list_node() noexcept {
    }
 };
 
@@ -187,13 +187,13 @@ class [[clang::preferred_name(list<T>), gsl::Owner]] basic_list
    }
 
    // Destroy the `cat::basic_list` and release contained elements.
-   constexpr ~basic_list() {
+   constexpr ~basic_list() noexcept {
       clear();
    }
 
    // Swap contents with another `cat::basic_list`.
    constexpr void
-   swap(basic_list& other) {
+   swap(basic_list& other) noexcept {
       cat::swap(m_storage, other.m_storage);
       cat::swap(m_size, other.m_size);
    }
@@ -258,9 +258,8 @@ class [[clang::preferred_name(list<T>), gsl::Owner]] basic_list
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       clear();
       node_type* _Nullable p_current = m_storage.m_p_spare;
       while (p_current != nullptr) {
@@ -275,7 +274,7 @@ class [[clang::preferred_name(list<T>), gsl::Owner]] basic_list
    // Free nodes using `cat::allocator_dyn`.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       return free<allocator_dyn>(allocator);
    }
 

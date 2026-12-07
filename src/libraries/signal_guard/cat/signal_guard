@@ -71,7 +71,7 @@ struct signal_guard_frame {
    void
    push() noexcept;
 
-   ~signal_guard_frame();
+   ~signal_guard_frame() noexcept;
 };
 
 // The innermost guarded section of this thread.

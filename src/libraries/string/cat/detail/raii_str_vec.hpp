@@ -729,7 +729,8 @@ class
    }
 
    constexpr void
-   swap(basic_str_vec& other) noexcept(!__has_feature(cxx_exceptions)) {
+   swap(basic_str_vec& other) noexcept {
+      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       cat::assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }
@@ -811,13 +812,13 @@ class
 
    [[clang::reinitializes]]
    constexpr void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 
    [[clang::reinitializes]]
    constexpr void
-   cfree() noexcept(!__has_feature(cxx_exceptions)) {
+   cfree() noexcept {
       m_core.cfree(m_allocator);
    }
 

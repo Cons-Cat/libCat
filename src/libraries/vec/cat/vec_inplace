@@ -125,7 +125,7 @@ vec_inplace : public container_interface<vec_inplace<T, inline_capacity>, T>,
       requires(!is_move_constructible<T>)
    = delete;
 
-   constexpr ~vec_inplace() {
+   constexpr ~vec_inplace() noexcept {
       clear();
    }
 
@@ -516,7 +516,9 @@ vec_inplace : public container_interface<vec_inplace<T, inline_capacity>, T>,
    }
 
    constexpr void
-   swap(vec_inplace& other) noexcept(is_nothrow_move_constructible<T>)
+   swap(
+      vec_inplace& other
+   ) noexcept(is_nothrow_move_constructible<T> && is_nothrow_swappable<T>)
       requires(is_move_constructible<T>)
    {
       if (this == __builtin_addressof(other)) {

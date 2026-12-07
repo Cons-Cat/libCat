@@ -2428,3 +2428,18 @@ $test(maybe_format) {
    allocator.reset();
    cat::verify(cat::fmt(allocator, "[{:}]", none).verify() == "[nullopt]");
 }
+
+$test(maybe_swap) {
+   cat::maybe<int4> left = 1;
+   cat::maybe<int4> right = 2;
+   left.swap(right);
+   cat::verify(left.value() == 2);
+   cat::verify(right.value() == 1);
+
+   cat::maybe<int4> empty{cat::nullopt};
+   cat::swap(left, empty);
+   cat::verify(!left.has_value());
+   cat::verify(empty.value() == 2);
+
+   static_assert(cat::is_nothrow_swappable<cat::maybe<int4>>);
+}

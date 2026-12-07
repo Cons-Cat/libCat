@@ -43,7 +43,7 @@ class [[gsl::Owner]] connection {
       return *this;
    }
 
-   ~connection() noexcept(!__has_feature(cxx_exceptions)) {
+   ~connection() noexcept {
       m_core.free(m_allocator);
    }
 

@@ -292,7 +292,7 @@ nix::manual::io_uring::destroy() noexcept(!__has_feature(cxx_exceptions))
 }
 
 void
-nix::manual::io_uring::swap(io_uring& other) {
+nix::manual::io_uring::swap(io_uring& other) noexcept {
    cat::swap(m_ring, other.m_ring);
    cat::swap(m_enter_flags, other.m_enter_flags);
    cat::swap(m_params, other.m_params);

@@ -53,7 +53,7 @@ array : public container_interface<array<T, length>, T>,
    }
 
    constexpr void
-   swap(array& other) {
+   swap(array& other) noexcept(is_nothrow_swappable<T>) {
       for (idx index = 0u; index < length; ++index) {
          cat::swap(m_data[index], other.m_data[index]);
       }

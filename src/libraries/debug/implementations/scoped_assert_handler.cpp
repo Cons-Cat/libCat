@@ -46,13 +46,15 @@ cat::detail::reset_local_assert_handlers() noexcept {
    thread_assert_handler = nullptr;
 }
 
-cat::scoped_assert_handler::scoped_assert_handler(
-   assert_handler p_handler
-) noexcept
-    : m_frame{p_handler, p_assert_handler_frames} {
-   p_assert_handler_frames = &m_frame;
+void
+cat::detail::push_assert_handler_frame(assert_handler_frame& frame) noexcept {
+   frame.p_previous = p_assert_handler_frames;
+   p_assert_handler_frames = &frame;
 }
 
-cat::scoped_assert_handler::~scoped_assert_handler() noexcept {
-   p_assert_handler_frames = m_frame.p_previous;
+void
+cat::detail::pop_assert_handler_frame(
+   assert_handler_frame const& frame
+) noexcept {
+   p_assert_handler_frames = frame.p_previous;
 }

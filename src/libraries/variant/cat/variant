@@ -73,9 +73,9 @@ struct variant_node<Alternative> {
    constexpr variant_node() noexcept {
    }
 
-   constexpr ~variant_node() = default;
+   constexpr ~variant_node() noexcept = default;
 
-   constexpr ~variant_node()
+   constexpr ~variant_node() noexcept
       requires(!is_trivially_destructible<Alternative>)
    {
    }
@@ -101,9 +101,9 @@ struct variant_node<Alternative, Remaining...> {
    constexpr variant_node() noexcept {
    }
 
-   constexpr ~variant_node() = default;
+   constexpr ~variant_node() noexcept = default;
 
-   constexpr ~variant_node()
+   constexpr ~variant_node() noexcept
       requires(
          !is_trivially_destructible<Alternative>
          || (!is_trivially_destructible<Remaining> || ...)
@@ -611,9 +611,9 @@ class variant_base {
 
    // Destructor: destroy the active alternative if any. Trivially-destructible
    // alternatives use the implicitly-generated trivial destructor.
-   constexpr ~variant_base() = default;
+   constexpr ~variant_base() noexcept = default;
 
-   constexpr ~variant_base()
+   constexpr ~variant_base() noexcept
       requires(
          !is_reference_variant
          && (!is_trivially_destructible<Alternatives> || ...)

@@ -880,9 +880,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    template <is_allocator Allocator>
    [[clang::reinitializes]]
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
       m_words.free(allocator);
       m_bit_size = 0u;
    }
@@ -890,7 +888,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    // Free all storage through a type-erased allocator.
    [[clang::reinitializes, gnu::always_inline, gnu::nodebug]]
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       free<allocator_dyn>(allocator);
    }
 

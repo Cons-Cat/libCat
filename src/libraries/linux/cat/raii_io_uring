@@ -30,7 +30,7 @@ io_uring : public manual::io_uring {
 
    io_uring(io_uring&&) = default;
 
-   ~io_uring() {
+   ~io_uring() noexcept {
       free();
    }
 
@@ -57,14 +57,14 @@ io_uring : public manual::io_uring {
    // See `manual::io_uring::free()`.
    [[clang::reinitializes]]
    void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       manual::io_uring::free<Allocator>(m_allocator);
    }
 
    // See `manual::io_uring::cfree()`.
    [[clang::reinitializes]]
    void
-   cfree() noexcept(!__has_feature(cxx_exceptions)) {
+   cfree() noexcept {
       manual::io_uring::cfree<Allocator>(m_allocator);
    }
 

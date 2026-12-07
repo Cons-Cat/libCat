@@ -172,7 +172,7 @@ socket_handle::operator=(socket_handle&& other) -> socket_handle& {
    return *this;
 }
 
-socket_handle::~socket_handle() {
+socket_handle::~socket_handle() noexcept {
    close();
 }
 

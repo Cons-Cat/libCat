@@ -1686,12 +1686,9 @@ static_assert(is_nothrow_destroying<cat::vec_big_fixed<throwing>>);
 static_assert(is_nothrow_destroying<cat::vec_small_fixed<throwing, 1u>>);
 static_assert(is_nothrow_destroying<cat::raii::vec<throwing>>);
 static_assert(is_nothrow_destroying<cat::raii::vec_big<throwing>>);
-// `raii::vec::free()` frees through an allocator, which may assert, and an
-// assert handler may throw.
-static_assert(
-   noexcept(cat::declval<cat::raii::vec<throwing>&>().free())
-   == !__has_feature(cxx_exceptions)
-);
+// `raii::vec::free()` frees through an allocator, which may assert, but an
+// assert handler may not throw from it.
+static_assert(noexcept(cat::declval<cat::raii::vec<throwing>&>().free()));
 
 template <typename Vector, cat::idx count>
 void

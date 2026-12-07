@@ -161,7 +161,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
       return *this;
    }
 
-   constexpr ~basic_vec() {
+   constexpr ~basic_vec() noexcept {
       free();
    }
 
@@ -173,7 +173,9 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    //                          bounds!");
 
    constexpr void
-   swap(basic_vec& other) noexcept(!__has_feature(cxx_exceptions)) {
+   swap(
+      basic_vec& other
+   ) noexcept(is_nothrow_swappable<cat::basic_vec<T, flags>>) {
       assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }
@@ -250,14 +252,14 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // Deallocate this `vec`'s storage through its owned allocator.
    [[clang::reinitializes]]
    constexpr void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 
    // Deallocate this `vec`'s storage through its owned allocator.
    [[clang::reinitializes]]
    constexpr void
-   cfree() noexcept(!__has_feature(cxx_exceptions)) {
+   cfree() noexcept {
       m_core.cfree(m_allocator);
    }
 
@@ -343,7 +345,7 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    // also release the allocation.
    [[clang::reinitializes]]
    constexpr void
-   clear()
+   clear() noexcept
       requires(!flags.is_fixed_size)
    {
       m_core.clear();

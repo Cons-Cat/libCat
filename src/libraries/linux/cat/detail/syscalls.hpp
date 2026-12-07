@@ -1820,7 +1820,7 @@ struct io_vector : cat::span<cat::byte> {
    constexpr io_vector() = default;
    io_vector(io_vector const&) = default;
    constexpr io_vector(io_vector&&) = default;
-   ~io_vector() = default;
+   ~io_vector() noexcept = default;
 
    // Construct from any reasonable pointer type.
    constexpr io_vector(

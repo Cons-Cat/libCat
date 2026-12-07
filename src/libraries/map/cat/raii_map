@@ -52,7 +52,7 @@ raii_map_base {
    }
 
    // This may throw iff destroying `m_core`'s entries may throw.
-   constexpr ~raii_map_base() {
+   constexpr ~raii_map_base() noexcept {
       free();
    }
 
@@ -88,7 +88,7 @@ raii_map_base {
    // Destroy every entry while keeping storage.
    [[clang::reinitializes]]
    constexpr void
-   clear() noexcept(noexcept(m_core.clear())) {
+   clear() noexcept {
       m_core.clear();
    }
 
@@ -107,14 +107,14 @@ raii_map_base {
    // Deallocate this container's storage through its owned allocator.
    [[clang::reinitializes]]
    constexpr void
-   free() noexcept(!__has_feature(cxx_exceptions)) {
+   free() noexcept {
       m_core.free(m_allocator);
    }
 
    // Deallocate this container's storage through its owned allocator.
    [[clang::reinitializes]]
    constexpr void
-   cfree() noexcept(!__has_feature(cxx_exceptions)) {
+   cfree() noexcept {
       m_core.cfree(m_allocator);
    }
 

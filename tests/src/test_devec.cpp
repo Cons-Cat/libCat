@@ -513,11 +513,8 @@ static_assert(noexcept(cat::declval<cat::devec<int4> const&>().capacity()));
 static_assert(
    noexcept(cat::declval<cat::devec<int4> const&>().front_capacity())
 );
-static_assert(
-   noexcept(cat::declval<cat::devec<int4>&>()
-               .free(cat::declval<cat::allocator_dyn>()))
-   == is_without_exceptions
-);
+static_assert(noexcept(cat::declval<cat::devec<int4>&>()
+                          .free(cat::declval<cat::allocator_dyn>())));
 static_assert(!noexcept(cat::declval<cat::devec<int4>&>().erase(0u)));
 static_assert(
    !noexcept(cat::declval<cat::devec<int4>&>().push_back(g_tests_alloc, 1))
@@ -527,15 +524,9 @@ static_assert(
    == is_without_exceptions
 );
 static_assert(cat::is_nothrow_move_constructible<cat::raii::devec<int4>>);
-static_assert(
-   noexcept(cat::declval<cat::raii::devec<int4>&>().free())
-   == is_without_exceptions
-);
-static_assert(
-   noexcept(cat::declval<cat::raii::devec<int4>&>()
-               .swap(cat::declval<cat::raii::devec<int4>&>()))
-   == is_without_exceptions
-);
+static_assert(noexcept(cat::declval<cat::raii::devec<int4>&>().free()));
+static_assert(noexcept(cat::declval<cat::raii::devec<int4>&>()
+                          .swap(cat::declval<cat::raii::devec<int4>&>())));
 static_assert(noexcept(cat::declval<cat::raii::devec<int4>&>().clear()));
 static_assert(!cat::is_copy_constructible<cat::devec<int4>>);
 static_assert(cat::is_random_access_collection<cat::devec<int4>>);

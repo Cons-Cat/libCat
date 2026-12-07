@@ -394,7 +394,7 @@ make_allocated_coroutine(
    struct restore {
       coro_frame_allocator previous;
 
-      ~restore() {
+      ~restore() noexcept {
          current_coro_frame_allocator = previous;
       }
    } const restorer{previous};

@@ -1675,27 +1675,23 @@ basic_file_path
 
    template <is_allocator Allocator>
    constexpr void
-   free(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   free(allocator_ref<Allocator> allocator) noexcept {
       m_storage.free(allocator);
    }
 
    constexpr void
-   free(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   free(allocator_dyn allocator) noexcept {
       m_storage.free(allocator);
    }
 
    template <is_allocator Allocator>
    constexpr void
-   cfree(allocator_ref<Allocator> allocator) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   cfree(allocator_ref<Allocator> allocator) noexcept {
       m_storage.cfree(allocator);
    }
 
    constexpr void
-   cfree(allocator_dyn allocator) noexcept(!__has_feature(cxx_exceptions)) {
+   cfree(allocator_dyn allocator) noexcept {
       m_storage.cfree(allocator);
    }
 
