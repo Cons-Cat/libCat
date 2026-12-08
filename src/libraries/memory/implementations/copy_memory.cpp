@@ -12,6 +12,7 @@
 
 namespace cat::detail {
 
+[[clang::no_builtin("memcpy")]]
 void
 copy_memory_impl(
    byte const* _Nonnull __restrict p_source,

@@ -1662,7 +1662,9 @@ $test(devec_resize_uninit) {
    cat::verify(values.size() == 4u);
    values.free(g_tests_alloc);
 
-   cat::raii::devec<int4, __typeof_unqual(g_tests_alloc)> managed(g_tests_alloc);
+   cat::raii::devec<int4, __typeof_unqual(g_tests_alloc)> managed(
+      g_tests_alloc
+   );
    managed.resize_uninit(9u).verify();
    cat::verify(managed.size() == 9u);
 }
