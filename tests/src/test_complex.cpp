@@ -54,6 +54,12 @@ $test(complex_aliases) {
    static_assert(cat::is_same<cat::complex_float8::raw_type, _Complex double>);
    static_assert(sizeof(cat::complex_float8) == 2u * sizeof(double));
 
+   // Passing by value in registers, like `_Complex`, needs a type that is
+   // trivial for calls.
+   static_assert(cat::is_trivially_copyable<cat::complex_float4>);
+   static_assert(cat::is_trivially_copyable<cat::complex_float8>);
+   static_assert(cat::is_trivially_copyable<cat::sat_complex_int8>);
+
    // The aliases are visible through `cat::arithmetic` like `int4`.
    static_assert(
       cat::is_same<
@@ -533,6 +539,28 @@ $test(complex_overflow_policies) {
    static_assert((big + big).real() == -2);
    static_assert((big * 2).real() == -2);
    static_assert(cat::is_same<decltype(big * 2), wrap_complex_int4>);
+   // (100 + 50i)(2 + 1i) = 150 + 200i, which wraps to -106 - 56i.
+   static_assert(
+      wrap_complex_int1(cat::wrap_int1(100), cat::wrap_int1(50))
+         * wrap_complex_int1(cat::wrap_int1(2), cat::wrap_int1(1))
+      == wrap_complex_int1(cat::wrap_int1(-106), cat::wrap_int1(-56))
+   );
+   constexpr wrap_complex_int8 wrap_most_negative{
+      cat::wrap_int8(cat::limits<__INT64_TYPE__>::min()),
+      cat::wrap_int8(cat::limits<__INT64_TYPE__>::min())
+   };
+   static_assert(
+      wrap_most_negative * wrap_most_negative
+      == wrap_complex_int8(cat::wrap_int8(0), cat::wrap_int8(0))
+   );
+   constexpr wrap_complex_uint8 wrap_widest{
+      cat::wrap_uint8(cat::limits<__UINT64_TYPE__>::max()),
+      cat::wrap_uint8(cat::limits<__UINT64_TYPE__>::max())
+   };
+   static_assert(
+      wrap_widest * wrap_widest
+      == wrap_complex_uint8(cat::wrap_uint8(0u), cat::wrap_uint8(2u))
+   );
 
    // `saturate` saturates each part.
    constexpr sat_complex_int1 saturating(

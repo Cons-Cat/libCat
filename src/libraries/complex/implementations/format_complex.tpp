@@ -84,110 +84,47 @@ format_complex(
    return monostate;
 }
 
+template <typename Complex, typename CharT>
+struct complex_formatter : formatter_base<CharT> {
+   template <is_allocator Allocator>
+   auto
+   format(
+      allocator_ref<Allocator> allocator, Complex const& value,
+      format_context context
+   ) const -> scaredy_format<void> {
+      return format_complex<Complex, CharT>(allocator, value, context);
+   }
+
+   auto
+   format(
+      allocator_dyn allocator, Complex const& value, format_context context
+   ) const -> scaredy_format<void> {
+      return format<allocator_dyn>(allocator, value, context);
+   }
+};
+
 }  // namespace detail
 
 template <typename T, overflow_policies policy, auto quantity, typename CharT>
 struct formatter<basic_complex_int<T, policy, quantity>, CharT>
-    : formatter_base<CharT> {
-   template <is_allocator Allocator>
-   auto
-   format(
-      allocator_ref<Allocator> allocator,
-      basic_complex_int<T, policy, quantity> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      return detail::format_complex<
-         basic_complex_int<T, policy, quantity>, CharT>(
-         allocator, value, context
-      );
-   }
-
-   auto
-   format(
-      allocator_dyn allocator,
-      basic_complex_int<T, policy, quantity> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      return format<allocator_dyn>(allocator, value, context);
-   }
+    : detail::complex_formatter<basic_complex_int<T, policy, quantity>, CharT> {
 };
 
 template <
    typename T, precision_policies precision, auto quantity, typename CharT>
 struct formatter<basic_complex_float<T, precision, quantity>, CharT>
-    : formatter_base<CharT> {
-   template <is_allocator Allocator>
-   auto
-   format(
-      allocator_ref<Allocator> allocator,
-      basic_complex_float<T, precision, quantity> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      return detail::format_complex<
-         basic_complex_float<T, precision, quantity>, CharT>(
-         allocator, value, context
-      );
-   }
-
-   auto
-   format(
-      allocator_dyn allocator,
-      basic_complex_float<T, precision, quantity> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      return format<allocator_dyn>(allocator, value, context);
-   }
-};
+    : detail::complex_formatter<
+         basic_complex_float<T, precision, quantity>, CharT> {};
 
 // A proxy reference formats as its value.
 template <typename Complex, precision_policies precision, typename CharT>
 struct formatter<complex_precision_reference<Complex, precision>, CharT>
-    : formatter_base<CharT> {
-   template <is_allocator Allocator>
-   auto
-   format(
-      allocator_ref<Allocator> allocator,
-      complex_precision_reference<Complex, precision> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      using view = detail::complex_reference_view<__typeof_unqual(value)>;
-      view const temporary = value;
-      return detail::format_complex<view, CharT>(allocator, temporary, context);
-   }
-
-   auto
-   format(
-      allocator_dyn allocator,
-      complex_precision_reference<Complex, precision> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      return format<allocator_dyn>(allocator, value, context);
-   }
-};
+    : detail::complex_formatter<
+         complex_precision_reference<Complex, precision>, CharT> {};
 
 template <typename Complex, overflow_policies overflow_policy, typename CharT>
 struct formatter<complex_overflow_reference<Complex, overflow_policy>, CharT>
-    : formatter_base<CharT> {
-   template <is_allocator Allocator>
-   auto
-   format(
-      allocator_ref<Allocator> allocator,
-      complex_overflow_reference<Complex, overflow_policy> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      using view = detail::complex_reference_view<__typeof_unqual(value)>;
-      view const temporary = value;
-      return detail::format_complex<view, CharT>(allocator, temporary, context);
-   }
-
-   auto
-   format(
-      allocator_dyn allocator,
-      complex_overflow_reference<Complex, overflow_policy> const& value,
-      format_context context
-   ) const -> scaredy_format<void> {
-      return format<allocator_dyn>(allocator, value, context);
-   }
-};
+    : detail::complex_formatter<
+         complex_overflow_reference<Complex, overflow_policy>, CharT> {};
 
 }  // namespace cat

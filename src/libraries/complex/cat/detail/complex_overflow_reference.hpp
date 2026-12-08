@@ -26,16 +26,13 @@ class complex_overflow_reference
          complex_overflow_reference<Complex, overflow_policy>>,
       public divide_interface<
          complex_overflow_reference<Complex, overflow_policy>> {
-   using base = detail::complex_reference<
-      complex_overflow_reference, Complex,
-      basic_complex_int<
-         typename remove_cv<Complex>::component_type, overflow_policy,
-         remove_cv<Complex>::quantity_reference>>;
-
    template <overflow_policies other_policy>
    using value_with = basic_complex_int<
       typename remove_cv<Complex>::component_type, other_policy,
       remove_cv<Complex>::quantity_reference>;
+
+   using base = detail::complex_reference<
+      complex_overflow_reference, Complex, value_with<overflow_policy>>;
 
    template <overflow_policies other_policy>
    using rebound = complex_overflow_reference<Complex, other_policy>;
@@ -113,9 +110,7 @@ struct complex_reference_view_trait<
       typename remove_cv<Complex>::component_type, policy,
       remove_cv<Complex>::quantity_reference>;
 };
-}  // namespace detail
 
-namespace detail {
 template <typename Complex, overflow_policies policy>
 inline constexpr bool
    is_complex_reference<complex_overflow_reference<Complex, policy>> = true;

@@ -22,16 +22,13 @@ class complex_precision_reference
       public multiply_interface<
          complex_precision_reference<Complex, precision>>,
       public divide_interface<complex_precision_reference<Complex, precision>> {
-   using base = detail::complex_reference<
-      complex_precision_reference, Complex,
-      basic_complex_float<
-         typename remove_cv<Complex>::component_type, precision,
-         remove_cv<Complex>::quantity_reference>>;
-
    template <precision_policies other_precision>
    using value_with = basic_complex_float<
       typename remove_cv<Complex>::component_type, other_precision,
       remove_cv<Complex>::quantity_reference>;
+
+   using base = detail::complex_reference<
+      complex_precision_reference, Complex, value_with<precision>>;
 
    template <precision_policies other_precision>
    using rebound = complex_precision_reference<Complex, other_precision>;
@@ -91,9 +88,7 @@ struct complex_reference_view_trait<
       typename remove_cv<Complex>::component_type, precision,
       remove_cv<Complex>::quantity_reference>;
 };
-}  // namespace detail
 
-namespace detail {
 template <typename Complex, precision_policies precision>
 inline constexpr bool
    is_complex_reference<complex_precision_reference<Complex, precision>> = true;

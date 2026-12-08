@@ -5,19 +5,6 @@
 #include <cat/complex>
 #include <cat/math>
 
-// `<cat/math>` functions of complex numbers. Each accepts a
-// `cat::basic_complex_float` or a raw `_Complex`, and returns a libCat
-// complex. The infinities, NaNs, and signed zeros of the results follow C's
-// Annex G. Every function is a constant expression, because it is built from
-// `<cat/math>` functions that are.
-//
-// The functions keep the quantity rules of their real counterparts:
-// `cat::abs()` keeps the parts' quantity, `cat::arg()`, `cat::asin()`,
-// `cat::acos()`, and `cat::atan()` produce radians, `cat::sin()`,
-// `cat::cos()`, and `cat::tan()` take radians or degrees, roots and
-// `cat::pow<numerator, denominator>()` raise the quantity, and the rest take
-// dimensionless numbers.
-//
 // `cat::min()`, `cat::max()`, `cat::clamp()`, `cat::floor()`, `cat::ceil()`,
 // and the rounding and divisibility functions have no complex form, because
 // complex numbers are not ordered.

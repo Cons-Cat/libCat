@@ -2,16 +2,16 @@
 // vim: set ft=cpp:
 #pragma once
 
+// `cat::basic_complex_int` and `cat::basic_complex_float` are functionally
+// equivalent to `std::complex`. They interoperate with C `_Complex` types,
+// support both integer and floating-point representation, and provide the
+// same overflow and precision policies as `basic_int` and `basic_float`.
+
 #include <cat/detail/tuple_fwd.hpp>
 
 #include <cat/arithmetic>
 #include <cat/math>
 #include <cat/meta>
-
-// `cat::basic_complex_int` and `cat::basic_complex_float` are functionally
-// equivalent to `std::complex`. They interoperates with C `_Complex` types,
-// support both integer and floating-point representation, and provide the
-// same overflow and precision policies as `basic_int`/`basic_float`.
 
 namespace cat {
 
@@ -384,6 +384,24 @@ complex_in_raw(Operand const& operand) noexcept -> complex_raw<Raw> {
    }
 }
 
+template <typename To, overflow_policies policy, typename From>
+[[nodiscard, gnu::always_inline, gnu::nodebug]]
+constexpr auto
+complex_narrow(From value) noexcept -> To {
+   if constexpr (policy == overflow_policies::saturate) {
+      if (value > static_cast<From>(limits<To>::max())) {
+         return limits<To>::max();
+      }
+
+      if (value < static_cast<From>(limits<To>::min())) {
+         return limits<To>::min();
+      }
+   }
+
+   // Converting to a narrower integer is modular.
+   return static_cast<To>(value);
+}
+
 // Arithmetic on `_Complex` values under an overflow or precision policy.
 template <typename Raw, auto policy>
 struct complex_operations;
@@ -396,32 +414,11 @@ struct complex_operations<Raw, policy> {
    using part = basic_int<Raw, policy>;
    static constexpr bool is_builtin = (policy == overflow_policies::undefined);
 
-   // Holds `a * c + b * d` and `a * c - b * d` exactly for any components,
-   // signed or unsigned, so a complex product or quotient is wrapped or
-   // saturated once instead of after each partial product. That takes two
-   // bits more than twice the component width, which a signed integer of four
-   // times the width holds. `int_fixed` stops at 16 bytes, so 64-bit
-   // components use a 130-bit `_BitInt`.
+   // Holds `a * c + b * d` and `a * c - b * d` exactly for any signedness
+   // and any overflow-policy components.
    using wide = conditional<
       (sizeof(Raw) < 8u),
       typename int_fixed<min(sizeof(Raw) * 4u, 16u)>::raw_type, _BitInt(130)>;
-
-   [[nodiscard, gnu::always_inline, gnu::nodebug]]
-   static constexpr auto
-   narrow(wide value) noexcept -> Raw {
-      if constexpr (policy == overflow_policies::saturate) {
-         if (value > wide(limits<Raw>::max())) {
-            return limits<Raw>::max();
-         }
-
-         if (value < wide(limits<Raw>::min())) {
-            return limits<Raw>::min();
-         }
-      }
-
-      // Converting to a narrower integer is modular.
-      return static_cast<Raw>(value);
-   }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    static constexpr auto
@@ -472,6 +469,15 @@ struct complex_operations<Raw, policy> {
    multiply(raw_type lhs, raw_type rhs) noexcept -> raw_type {
       if constexpr (is_builtin) {
          return lhs * rhs;
+      } else if constexpr (policy == overflow_policies::wrap) {
+         part const lhs_real(__real lhs);
+         part const lhs_imag(__imag lhs);
+         part const rhs_real(__real rhs);
+         part const rhs_imag(__imag rhs);
+         return make(
+            lhs_real * rhs_real - lhs_imag * rhs_imag,
+            lhs_real * rhs_imag + lhs_imag * rhs_real
+         );
       } else {
          wide const lhs_real = __real lhs;
          wide const lhs_imag = __imag lhs;
@@ -479,8 +485,12 @@ struct complex_operations<Raw, policy> {
          wide const rhs_imag = __imag rhs;
 
          return make_complex_raw<Raw>(
-            narrow(lhs_real * rhs_real - lhs_imag * rhs_imag),
-            narrow(lhs_real * rhs_imag + lhs_imag * rhs_real)
+            complex_narrow<Raw, policy>(
+               lhs_real * rhs_real - lhs_imag * rhs_imag
+            ),
+            complex_narrow<Raw, policy>(
+               lhs_real * rhs_imag + lhs_imag * rhs_real
+            )
          );
       }
    }
@@ -510,8 +520,12 @@ struct complex_operations<Raw, policy> {
          wide const denominator = rhs_real * rhs_real + rhs_imag * rhs_imag;
 
          return make_complex_raw<Raw>(
-            narrow((lhs_real * rhs_real + lhs_imag * rhs_imag) / denominator),
-            narrow((lhs_imag * rhs_real - lhs_real * rhs_imag) / denominator)
+            complex_narrow<Raw, policy>(
+               (lhs_real * rhs_real + lhs_imag * rhs_imag) / denominator
+            ),
+            complex_narrow<Raw, policy>(
+               (lhs_imag * rhs_real - lhs_real * rhs_imag) / denominator
+            )
          );
       }
    }
@@ -543,8 +557,6 @@ struct complex_operations<Raw, policy> {
    }
 };
 
-// `float_control` must begin a compound statement, so every branch repeats it.
-// Multiplication and division of two complex values call the Annex G helpers.
 // NOLINTBEGIN(bugprone-branch-clone)
 template <typename Raw, precision_policies precision>
 struct complex_operations<Raw, precision> {
@@ -703,8 +715,10 @@ complex_part_over_zero(Raw part, Raw divisor) noexcept -> Raw {
    if (part == Raw(0) || __builtin_isnan(part)) {
       return limits<Raw>::quiet_NaN();
    }
+
    bool const negative =
       (__builtin_signbit(part) != 0) != (__builtin_signbit(divisor) != 0);
+
    return negative ? make_raw_arithmetic(Value(-infinity))
                    : make_raw_arithmetic(Value(infinity));
 }
@@ -714,6 +728,7 @@ template <typename Result, typename Raw>
 constexpr auto
 complex_over_zero(complex_raw<Raw> dividend, Raw divisor) noexcept -> Result {
    using value = Result::value_type;
+
    return Result(
       make_complex_raw<Raw>(
          complex_part_over_zero<value>(__real dividend, divisor),
@@ -732,6 +747,7 @@ complex_add(Left lhs, Right rhs) noexcept {
    using result_quantity = complex_sum_quantity<Left, Right>;
    using raw = complex_common_raw<Left, Right>;
    using result_type = complex_result<Left, Right, result_quantity>;
+
    return result_type(
       complex_operations_for<result_type>::add(
          complex_in_quantity<raw, result_quantity>(lhs),
@@ -748,6 +764,7 @@ complex_subtract(Left lhs, Right rhs) noexcept {
    using result_quantity = complex_sum_quantity<Left, Right>;
    using raw = complex_common_raw<Left, Right>;
    using result_type = complex_result<Left, Right, result_quantity>;
+
    return result_type(
       complex_operations_for<result_type>::subtract(
          complex_in_quantity<raw, result_quantity>(lhs),
@@ -766,6 +783,7 @@ complex_multiply(Left lhs, Right rhs) noexcept {
    using raw = complex_common_raw<Left, Right>;
    using result_type = complex_result<Left, Right, result_quantity>;
    using operations = complex_operations_for<result_type>;
+
    // Scaling by a real number does not mix in the imaginary part.
    if constexpr (!is_basic_complex<Right>) {
       return result_type(
@@ -798,6 +816,7 @@ complex_divide(Left lhs, Right rhs) noexcept {
    using raw = complex_common_raw<Left, Right>;
    using result_type = complex_result<Left, Right, result_quantity>;
    using operations = complex_operations_for<result_type>;
+
    if constexpr (is_floating_point<raw>) {
       if constexpr (!is_basic_complex<Right>) {
          raw const divisor = make_raw_arithmetic(rhs);
@@ -850,25 +869,14 @@ complex_keep_width(Value value) noexcept {
       ) {
          return value;
       } else {
-         auto const narrow = [](value_raw part) -> left_raw {
-            if constexpr (Value::policy == overflow_policies::saturate) {
-               if (part > static_cast<value_raw>(limits<left_raw>::max())) {
-                  return limits<left_raw>::max();
-               }
-
-               if (part < static_cast<value_raw>(limits<left_raw>::min())) {
-                  return limits<left_raw>::min();
-               }
-            }
-
-            // Converting to a narrower integer is modular.
-            return static_cast<left_raw>(part);
-         };
-
          return result(
             make_complex_raw<left_raw>(
-               narrow(make_raw_arithmetic(value.real())),
-               narrow(make_raw_arithmetic(value.imag()))
+               complex_narrow<left_raw, Value::policy>(
+                  make_raw_arithmetic(value.real())
+               ),
+               complex_narrow<left_raw, Value::policy>(
+                  make_raw_arithmetic(value.imag())
+               )
             )
          );
       }
@@ -958,9 +966,7 @@ class complex_parts {
 
    // The arithmetic interfaces generate `+`, `-`, `*`, and `/` from these,
    // and their compound assignments where the result keeps this complex
-   // number's own type. The `_noncommutative`, `_from`, and `_into` hooks are
-   // for a left-hand operand that is not `Derived`, which determines the
-   // result's policy.
+   // number's own type.
    template <typename U>
       requires(is_complex_addable_pair<Derived, U>)
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -1087,9 +1093,7 @@ class
    }
 
    // A real number, with an imaginary part of zero. This is implicit only if
-   // the part converts implicitly. The argument is constrained so a raw
-   // `_Complex` is not tested as a `basic_int`: that conversion is not a
-   // substitution failure.
+   // the part converts implicitly.
    template <typename U>
       requires(!is_same<U, raw_type> && is_constructible<value_type, U>)
    [[gnu::always_inline, gnu::nodebug]]
@@ -1100,8 +1104,7 @@ class
    }
 
    // A raw `_Complex` of this component type. The parts are read with
-   // `__real` and `__imag`. Like a raw number, it becomes a quantity with a
-   // dimension only explicitly.
+   // `__real` and `__imag`.
    [[gnu::always_inline, gnu::nodebug]]
    constexpr explicit(
       !is_dimensionless_quantity<quantity_type>
@@ -1110,8 +1113,7 @@ class
    }
 
    // Convert from another complex number when the parts convert. This is
-   // implicit if the parts convert implicitly, which applies the same quantity,
-   // policy, and widening rules as `basic_int`.
+   // implicit iff the parts convert implicitly.
    template <typename U>
       requires(
          detail::is_basic_complex<U> && !is_same<U, basic_complex_int>
@@ -1235,9 +1237,8 @@ class
        : parts(real, imag) {
    }
 
-   // A real number, with an imaginary part of zero. This is implicit only if
-   // the part converts implicitly. A raw `_Complex` uses the constructor below
-   // instead of being read as a real `basic_float`.
+   // A real number, with an imaginary part of zero. This is implicit iff the
+   // part converts implicitly.
    template <typename U>
       requires(
          !is_same<U, raw_type> && !is_same<U, detail::infinity_type>
@@ -1268,8 +1269,7 @@ class
    }
 
    // Convert from another complex number when the parts convert. This is
-   // implicit if the parts convert implicitly, which applies the same quantity,
-   // policy, and widening rules as `basic_float`.
+   // implicit iff the parts convert implicitly.
    template <typename U>
       requires(
          detail::is_basic_complex<U> && !is_same<U, basic_complex_float>
