@@ -373,7 +373,7 @@ make_sign_from(T value) noexcept -> copy_sign_from<Sign, T> {
 
 template <is_integral Sign, is_integral T>
 constexpr auto
-make_sign_from(Sign, T value) noexcept -> copy_sign_from<Sign, T> {
+make_sign_from(Sign /*unused*/, T value) noexcept -> copy_sign_from<Sign, T> {
    return static_cast<copy_sign_from<Sign, T>>(value);
 }
 
@@ -810,7 +810,7 @@ sat_add(T lhs, T rhs) noexcept -> T {
    return __builtin_elementwise_add_sat(lhs, rhs);
 }
 
-// Erase redundant type information for `sat_add()`.
+// Erase type information for `sat_add()`.
 template <is_integral T, is_integral U>
    requires(is_safe_arithmetic_comparison<T, U>)
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -849,7 +849,7 @@ sat_sub(T lhs, T rhs) noexcept -> T {
    return __builtin_elementwise_sub_sat(lhs, rhs);
 }
 
-// Erase redundant type information for `sat_sub()`. Computes the difference in
+// Erase type information for `sat_sub()`. Computes the difference in
 // the wider operand's space and saturates back into the LHS raw type so the
 // result honors the LHS-shape rule for -.
 template <is_integral T, is_integral U>
@@ -870,8 +870,6 @@ template <is_integral T, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 wrap_sub(T lhs, U rhs) noexcept -> remove_constref<T> {
-   // Cast to a raw, unsigned, integer to guarantee wrapping semantics.
-   // Two's-complement truncation back to the LHS width preserves wrap.
    using wide = raw_arithmetic_type<make_unsigned_type<larger_type<T, U>>>;
    using lhs_raw = raw_arithmetic_type<T>;
    return remove_constref<T>(
@@ -888,10 +886,7 @@ sat_mul(T lhs, T rhs) noexcept -> T {
    bool overflow = __builtin_mul_overflow(lhs, rhs, &sum);
    if (overflow) {
       // For signed `T`, the true result's sign is the XOR of the operands'
-      // signs:
-      // same sign overflows positive, mixed sign overflows negative.
-      // (Neither operand can be zero on overflow). Unsigned `T` only overflows
-      // positive.
+      // signs.
       if constexpr (is_signed<T>) {
          return ((lhs ^ rhs) < 0) ? limits<T>::min() : limits<T>::max();
       } else {
@@ -901,7 +896,7 @@ sat_mul(T lhs, T rhs) noexcept -> T {
    return sum;
 }
 
-// Erase redundant type information for `sat_mul()`.
+// Erase type information for `sat_mul()`.
 template <is_integral T, is_integral U>
    requires(is_safe_arithmetic_comparison<T, U>)
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -932,8 +927,7 @@ constexpr auto
 sat_div(T lhs, T rhs) noexcept -> T {
    if constexpr (is_signed<T>) {
       // The only signed division that overflows is `min() / -1`, whose
-      // mathematical result is `-min() == max() + 1`. Saturate to `max()` and
-      // skip the divide that would otherwise be UB.
+      // mathematical result is `-min() == max() + 1`. Saturate to `max()`.
       if (rhs == T(-1) && lhs == limits<T>::min()) {
          return limits<T>::max();
       }
@@ -942,10 +936,7 @@ sat_div(T lhs, T rhs) noexcept -> T {
    return lhs / rhs;
 }
 
-// Erase redundant type information for `sat_div()`. The math is done in the
-// wider operand's space, but `|a / b| <= |a|` (with the lone exception of
-// signed `INT_MIN / -1`, which the inner `sat_div` already saturates), so the
-// result is then saturated back into the LHS raw type.
+// Erase type information for `sat_div()`.
 template <is_integral T, is_integral U>
    requires(is_safe_arithmetic_comparison<T, U>)
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -959,12 +950,6 @@ sat_div(T lhs, U rhs) noexcept -> remove_constref<T> {
 }
 
 // Divide two integers with wrapping overflow.
-//
-// Division can only overflow at signed `min() / -1` (mathematically `-min() ==
-// max() + 1`). Two's-complement wrap of that result is `min()` itself. Every
-// other division is in range, so just compute it in the wider operand's space
-// (preserving signed-ness so a negative result keeps its sign) and narrow back
-// to the LHS storage.
 template <is_integral T, is_integral U>
    requires(is_safe_arithmetic_comparison<T, U>)
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -982,9 +967,7 @@ wrap_div(T lhs, U rhs) noexcept -> remove_constref<T> {
    return remove_constref<T>(static_cast<lhs_raw>(wide_lhs / wide_rhs));
 }
 
-// Left bit-shifting two unsigned integers with saturating overflow. The highest
-// set bit lives at position `bits - 1 - clz(value)`. If `bits` would push it
-// past the most-significant position, saturate to `max()`.
+// Left bit-shifting two unsigned integers with saturating overflow.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_unsigned<T>)
 [[nodiscard]]
@@ -993,20 +976,15 @@ sat_shl(T value, U bits) noexcept -> T {
    if (value == 0u) {
       return 0u;
    }
-   // `cat/bit` is an extremely difficult circular include for `cat/arithmetic`,
-   // so use the intrinsic directly.
+   // `cat/bit` is an extremely difficult circular `#include` for
+   // `cat/arithmetic`, so use the intrinsic directly.
    if (bits > __builtin_stdc_leading_zeros(value)) {
       return limits<T>::max();
    }
    return static_cast<T>(value << bits);
 }
 
-// Left bit-shifting a signed integer with saturating overflow. C++20 signed
-// left shift wraps modulo 2^N, so we shift via the unsigned representation
-// (defined behavior) and detect overflow by round-tripping through an
-// arithmetic right shift. If `(result >> bits) != value`, the shift pushed bits
-// past the sign position. Positive overflow saturates to `max()`, negative
-// overflow saturates to `min()`.
+// Left bit-shifting a signed integer with saturating overflow.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_signed<T>)
 [[nodiscard]]
@@ -1026,10 +1004,7 @@ sat_shl(T value, U bits) noexcept -> T {
    return result;
 }
 
-// Erase redundant type information for `sat_shl()`. Result keeps the shifted
-// value's width. `bits` is a count, not a value to widen against. Saturation
-// runs in the wider space and is clamped back into the LHS raw type to honor
-// the LHS-shape rule for <<.
+// Erase type information for `sat_shl()`.
 template <is_integral T, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -1046,7 +1021,8 @@ template <is_raw_integral T, is_raw_integral U>
 [[nodiscard]]
 constexpr auto
 sat_shr(T value, U bits) noexcept -> T {
-   // `cat/bit` is an extremely difficult circular include for `cat/arithmetic`.
+   // `cat/bit` is an extremely difficult circular `#include` for
+   // `cat/arithmetic`.
    if (
       bits >= static_cast<U>(limits<T>::bits)
                  - static_cast<U>(__builtin_stdc_leading_zeros(value))
@@ -1056,12 +1032,7 @@ sat_shr(T value, U bits) noexcept -> T {
    return static_cast<T>(value >> bits);
 }
 
-// Right bit-shifting a signed integer with saturating overflow. The C++
-// arithmetic right shift never overflows (it divides by `2^bits` and rounds
-// toward `-inf`), so the only "saturation" needed is to guard against shift
-// counts at or above the bit width, which the C++ shift rules leave undefined.
-// Beyond the width, a positive value saturates to 0 and a negative value
-// saturates to -1 (sign bit fully replicated).
+// Right bit-shifting a signed integer with saturating overflow.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_signed<T>)
 [[nodiscard]]
@@ -1073,8 +1044,7 @@ sat_shr(T value, U bits) noexcept -> T {
    return static_cast<T>(value >> bits);
 }
 
-// Erase redundant type information for `sat_shr()`. Like `sat_shl`, the result
-// keeps the shifted value's width and is saturated back into the LHS raw type.
+// Erase type information for `sat_shr()`.
 template <is_integral T, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -1086,12 +1056,7 @@ sat_shr(T value, U bits) noexcept -> remove_constref<T> {
    );
 }
 
-// Left bit-rotation of an unsigned raw integer. Bits shifted out the high end
-// re-enter at the low end, so the value is permuted within its own bit width
-// with no information lost. The shift count is taken modulo the bit width of
-// `T`, so any non-negative count is valid -- a count of `N` is a no-op, `N + 1`
-// rotates by one, etc. This is the wrapping counterpart to `sat_shl` and is the
-// dispatch path for `wrap`-policy << on `basic_int`.
+// Left bit-rotation of an unsigned raw integer.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_unsigned<T>)
 [[nodiscard]]
@@ -1105,10 +1070,7 @@ wrap_shl(T value, U bits) noexcept -> T {
    return static_cast<T>((value << norm) | (value >> (width - norm)));
 }
 
-// Left bit-rotation of a signed raw integer. The bit pattern is rotated (sign
-// bit included) by going through the unsigned representation, which is
-// well-defined and matches the wrap-around behavior expected from a `wrap`
-// policy. `__builtin_bit_cast` round-trips the value losslessly.
+// Left bit-rotation of a signed raw integer.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_signed<T>)
 [[nodiscard]]
@@ -1120,8 +1082,7 @@ wrap_shl(T value, U bits) noexcept -> T {
    );
 }
 
-// Erase redundant type information for `wrap_shl`. Result keeps the shifted
-// value's width. `bits` is a count, not a value to widen against.
+// Erase type information for `wrap_shl`.
 template <is_integral T, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -1133,9 +1094,7 @@ wrap_shl(T value, U bits) noexcept -> remove_constref<T> {
    );
 }
 
-// Right bit-rotation of an unsigned raw integer. Mirror of `wrap_shl`.
-// Bits shifted out the low end re-enter at the high end, count is taken modulo
-// the bit width.
+// Right bit-rotation of an unsigned raw integer.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_unsigned<T>)
 [[nodiscard]]
@@ -1149,9 +1108,7 @@ wrap_shr(T value, U bits) noexcept -> T {
    return static_cast<T>((value >> norm) | (value << (width - norm)));
 }
 
-// Right bit-rotation of a signed raw integer. Same bit-cast trick as
-// `wrap_shl(signed)` so the rotation operates on the raw bit pattern with no
-// sign-extension and no UB.
+// Right bit-rotation of a signed raw integer.
 template <is_raw_integral T, is_raw_integral U>
    requires(is_signed<T>)
 [[nodiscard]]
@@ -1163,7 +1120,7 @@ wrap_shr(T value, U bits) noexcept -> T {
    );
 }
 
-// Erase redundant type information for `wrap_shr`.
+// Erase type information for `wrap_shr`.
 template <is_integral T, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -1176,18 +1133,14 @@ wrap_shr(T value, U bits) noexcept -> remove_constref<T> {
 }
 
 // Saturating cast for raw integers. Clamps `value` into `T`'s representable
-// range. Mixed-signed-ness pairs are handled without ever signed-converting an
-// out-of-range unsigned value, so this is well-defined for every operand.
+// range. Mixed-signed-ness pairs are widened for safety.
 template <is_raw_integral T, is_raw_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
 sat_cast(U value) noexcept -> T {
    if constexpr (is_signed<T> == is_signed<U>) {
       if constexpr (sizeof(T) >= sizeof(U)) {
-         // Widening or same-width within the same signedness fits exactly,
-         // so no bounds check is needed. (`static_cast<U>(limits<T>::max())`
-         // would truncate the destination's max into `U` and break the
-         // comparison.)
+         // `T` is already a strictly wider type.
          return static_cast<T>(value);
       } else {
          if (value > static_cast<U>(limits<T>::max())) {
@@ -1230,10 +1183,7 @@ namespace detail {
 
 // Convert `value` to `T` using the combined semantics of `dest_policy` and
 // `src_policy`. If either side is `saturate`, the result is clamped into `T`'s
-// range. Otherwise both `wrap` and `undefined` reuse `static_cast`'s
-// well-defined two's-complement modular reduction. `src_policy` defaults to
-// `make_overflow_policy<U>`, so callers can pass the original arithmetic value
-// (raw or `basic_*`) and have its source policy picked up automatically.
+// range.
 template <
    typename T, overflow_policies dest_policy, typename U,
    overflow_policies src_policy = make_overflow_policy<U>>
@@ -1469,7 +1419,7 @@ class
    }
 
    // An integer constant compares against `basic_float` only if it converts
-   // exactly. See the arithmetic operators below.
+   // exactly.
    template <is_integral U>
       requires(
          !is_safe_arithmetic_comparison<T, U>
@@ -1479,8 +1429,7 @@ class
    friend constexpr bool
    operator==(basic_float lhs, U rhs) noexcept __attribute__((enable_if(
       detail::raw_source_fits_implicit_storage<T>(rhs),
-      "value is out of range for implicit conversion to this "
-      "basic_float type"
+      "Unsafe narrowing comparisons are forbidden!"
    ))) {
       return lhs == static_cast<T>(make_raw_arithmetic(rhs));
    }
@@ -1494,25 +1443,24 @@ class
    friend constexpr auto
    operator<=>(basic_float lhs, U rhs) noexcept __attribute__((enable_if(
       detail::raw_source_fits_implicit_storage<T>(rhs),
-      "value is out of range for implicit conversion to this "
-      "basic_float type"
+      "Unsafe narrowing comparisons are forbidden!"
    ))) {
       return lhs <=> static_cast<T>(make_raw_arithmetic(rhs));
    }
 
-   // Other unsafe raw comparisons are rejected rather than reaching the
-   // built-in comparison of the raw conversion.
    template <typename U>
       requires(__is_arithmetic(U) && !is_safe_arithmetic_comparison<T, U>
                && is_dimensionless_quantity<quantity_type>)
    friend constexpr auto
-   operator==(basic_float, U) -> bool = delete;
+   operator==(basic_float, U)
+      -> bool = delete ("Unsafe narrowing comparisons are forbidden!");
 
    template <typename U>
       requires(__is_arithmetic(U) && !is_safe_arithmetic_comparison<T, U>
                && is_dimensionless_quantity<quantity_type>)
    friend constexpr auto
-   operator<=>(basic_float, U) -> void = delete;
+   operator<=>(basic_float, U)
+      -> void = delete ("Unsafe narrowing comparisons are forbidden!");
 
    constexpr auto
    operator=(basic_float const&) -> basic_float& = default;
@@ -1852,7 +1800,7 @@ basic_float<T, precision, quantity>::precise() const& noexcept
       basic_float<T, precision, quantity> const, precision_policies::precise> {
    return precision_reference<
       basic_float<T, precision, quantity> const, precision_policies::precise>{
-      *this
+      *this,
    };
 }
 
@@ -1871,7 +1819,7 @@ basic_float<T, precision, quantity>::fast() const& noexcept
       basic_float<T, precision, quantity> const, precision_policies::fast> {
    return precision_reference<
       basic_float<T, precision, quantity> const, precision_policies::fast>{
-      *this
+      *this,
    };
 }
 
@@ -1916,11 +1864,8 @@ class
    constexpr basic_int(basic_int const&) = default;
    constexpr basic_int(basic_int&&) = default;
 
-   // Sound implicit conversion. Unsafe pairings (e.g. `int4 -> int1`,
-   // `uint4 -> int4`) only enable this constructor when `enable_if` proves the
-   // value fits the destination at compile time. For runtime operands the
-   // predicate is non-constant, so Clang treats this overload as not viable,
-   // forcing the explicit / `policy_cast` catch-alls below to take over.
+   // Safe conversions are implicit. Unsafe conversions only resolve to this
+   // constructor when the value is constant and fits.
    template <is_arithmetic U>
       requires(
          !is_safe_arithmetic_conversion<U, T>
@@ -1930,19 +1875,11 @@ class
    [[gnu::always_inline, gnu::nodebug]]
    constexpr basic_int(U other) noexcept __attribute__((enable_if(
       detail::raw_source_fits_implicit_storage<T>(other),
-      "value is out of range for implicit conversion to this basic_int type"
+      "Value is out of range for implicit conversion to this `basic_int` type!"
    )))
        : raw(make_raw_arithmetic(other)) {
    }
 
-   // Compile-time out-of-range conversions to `undefined` are a HARD ERROR:
-   // this `consteval = delete` overload is only viable in a constant-evaluated
-   // context, and its `enable_if` only fires for out-of-range constants. By
-   // being deleted, it shadows the explicit catch-all below for compile-time
-   // unsound operands so that no silent truncation occurs. Runtime operands are
-   // unaffected (the predicate is not a constant expression, so this overload
-   // is not viable). Saturating sources opt out. A `sat_*` source is itself the
-   // opt-in to clamping during the narrow.
    template <is_arithmetic U>
       requires(!is_safe_arithmetic_conversion<U, T>
                && overflow_policy == overflow_policies::undefined
@@ -1951,8 +1888,8 @@ class
    [[gnu::always_inline, gnu::nodebug]]
    consteval basic_int(U other) noexcept __attribute__((enable_if(
       !detail::raw_source_fits_implicit_storage<T>(other),
-      "value is out of range for implicit conversion to this "
-      "basic_int type"
+      "Value is out of range for implicit conversion to this "
+      "`basic_int` type!"
    ))) = delete;
 
    // Constructing with safe conversions is implicit, but constructing with
@@ -1978,11 +1915,6 @@ class
          ) {
    }
 
-   // Runtime catch-all for `undefined` overflow policy. Unsafe operands must
-   // be cast explicitly, since at runtime we cannot prove the value fits.
-   // A saturating source clamps to `T`'s range instead of wrapping. The cast
-   // remains explicit so that implicit assignment into an `undefined`
-   // destination still requires the user to write a `static_cast`.
    template <is_arithmetic U>
       requires(
          !is_safe_arithmetic_conversion<U, T>
@@ -1994,15 +1926,6 @@ class
        : raw(detail::policy_cast<T, overflow_policies::undefined>(other)) {
    }
 
-   // Catch-all for `saturate`/`wrap` overflow policies. Saturating destinations
-   // clamp out-of-range values, wrapping destinations reduce them modulo
-   // `2 ** sizeof(T) * 8`. Both behaviors are well-defined, so construction is
-   // implicit -- choosing a sat/wrap type is itself an explicit opt-in to these
-   // semantics. This overload covers compile-time and runtime operands alike,
-   // including out-of-range constants which are honored through `policy_cast`
-   // (instead of being silently truncated). A saturating source clamps even
-   // when the destination is `wrap`, since the source's policy declares the
-   // values are already in its representable range.
    template <is_arithmetic U>
       requires(
          !is_safe_arithmetic_conversion<U, T>
@@ -2132,9 +2055,9 @@ class
       return 0 == rhs.raw;
    }
 
-   // Mixed-signed-ness <=> / ==. The body widens to `common_type` after peeling
-   // off the negative-signed-vs-unsigned case, so this works for any
-   // combination of widths and runs at runtime as well as `consteval`.
+   // Mixed-signed-ness <=> / ==. The body widens to `common_type` when
+   // compatible, so comparisons are safe.
+
    template <is_arithmetic U>
       requires(
          !is_safe_arithmetic_comparison<T, U> && !is_idx<basic_int>
@@ -2167,21 +2090,21 @@ class
       );
    }
 
-   // Unsafe raw floating-point comparisons are rejected rather than reaching
-   // the built-in comparison of the raw conversion.
    template <typename U>
       requires(__is_arithmetic(U)
                && is_floating_point<U> && !is_safe_arithmetic_comparison<T, U>
                && is_dimensionless_quantity<quantity_type>)
    friend constexpr auto
-   operator==(basic_int, U) -> bool = delete;
+   operator==(basic_int, U)
+      -> bool = delete ("Unsafe narrowing comparisons are forbidden!");
 
    template <typename U>
       requires(__is_arithmetic(U)
                && is_floating_point<U> && !is_safe_arithmetic_comparison<T, U>
                && is_dimensionless_quantity<quantity_type>)
    friend constexpr auto
-   operator<=>(basic_int, U) -> void = delete;
+   operator<=>(basic_int, U)
+      -> void = delete ("Unsafe narrowing comparisons are forbidden!");
 
    constexpr auto
    operator=(basic_int const&) -> basic_int& = default;
@@ -2563,18 +2486,6 @@ class
    }
 
    // Generate `operator%`. The result fits in LHS width `|a % b| < |a|`.
-   //
-   // For SIGNED LHS this is the C++ truncated remainder the sign of the result
-   // follows the dividend, so `(-7) % 3 == -1`. The RHS is narrowed to the LHS
-   // storage `T` before the % so that the usual C++ arithmetic conversions
-   // cannot quietly promote a signed dividend to unsigned (which would turn a
-   // negative LHS into a huge positive operand and produce the wrong
-   // remainder).
-   //
-   // For UNSIGNED LHS this is mathematical *modulo*. The result is always in
-   // `[0, |rhs|)`. With a signed RHS the absolute value is taken first. Just
-   // narrowing a negative RHS into the unsigned LHS storage would otherwise
-   // turn it into a huge value and collapse the modulo to the LHS itself.
    template <is_arithmetic U>
       requires(
          !has_quantity<basic_int> && detail::is_quantity_addable<basic_int, U>
@@ -2620,10 +2531,7 @@ class
       return raw % p_operand;
    }
 
-   // Generate `operator&`. Only available for unsigned integral storage. The
-   // RHS may be narrower than `T` (it zero-extends into `T`'s width with no
-   // truncation), but a wider RHS would have to be silently truncated to fit
-   // the LHS-shape result, so it is rejected at compile time.
+   // Generate `operator&` only for `unsigned` integers.
    template <is_unsigned_integral U>
       requires(is_unsigned_integral<T> && sizeof(T) >= sizeof(U))
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -2644,7 +2552,7 @@ class
       return p_operand & raw;
    }
 
-   // Generate `operator|`. Wider-or-equal LHS unsigned only. See `bit_and`.
+   // Generate `operator|` only for `unsigned` integers.
    template <is_unsigned_integral U>
       requires(is_unsigned_integral<T> && sizeof(T) >= sizeof(U))
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -2657,7 +2565,7 @@ class
    auto bit_or(overflow_reference<OtherInt, other_policy>) const =
       delete ("operator| cannot be given `cat::overflow_reference`!");
 
-   // Generate `operator^`. Wider-or-equal LHS unsigned only. See `bit_and`.
+   // Generate `operator^` only for `unsigned` integers.
    template <is_unsigned_integral U>
       requires(is_unsigned_integral<T> && sizeof(T) >= sizeof(U))
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -2670,9 +2578,6 @@ class
    auto bit_xor(overflow_reference<OtherInt, other_policy>) const =
       delete ("operator^ cannot be given `cat::overflow_reference`!");
 
-   // A signed constant converts into unsigned `basic_int` only if it fits. The
-   // operator checks it rather than the constructor, so that the integer is an
-   // exact match, which is preferred over the built-in operator.
    template <is_raw_integral Signed>
       requires(
          is_unsigned_integral<T>
@@ -2684,8 +2589,8 @@ class
    friend constexpr basic_int
    operator&(basic_int self, Signed other) noexcept __attribute__((enable_if(
       detail::raw_source_fits_implicit_storage<T>(other),
-      "value is out of range for implicit conversion to this "
-      "basic_int type"
+      "Value is out of range for implicit conversion to this "
+      "`basic_int` type!"
    ))) {
       return basic_int(self.raw & static_cast<T>(make_raw_arithmetic(other)));
    }
@@ -2701,8 +2606,8 @@ class
    friend constexpr basic_int
    operator|(basic_int self, Signed other) noexcept __attribute__((enable_if(
       detail::raw_source_fits_implicit_storage<T>(other),
-      "value is out of range for implicit conversion to this "
-      "basic_int type"
+      "Value is out of range for implicit conversion to this "
+      "`basic_int` type!"
    ))) {
       return basic_int(self.raw | static_cast<T>(make_raw_arithmetic(other)));
    }
@@ -2718,8 +2623,8 @@ class
    friend constexpr basic_int
    operator^(basic_int self, Signed other) noexcept __attribute__((enable_if(
       detail::raw_source_fits_implicit_storage<T>(other),
-      "value is out of range for implicit conversion to this "
-      "basic_int type"
+      "Value is out of range for implicit conversion to this "
+      "`basic_int` type!"
    ))) {
       return basic_int(self.raw ^ static_cast<T>(make_raw_arithmetic(other)));
    }
@@ -2841,16 +2746,7 @@ class
       return p_operand | raw;
    }
 
-   // Generate `operator<<`. `shift_left_by` is the dispatch path when this type
-   // is on the LHS. `shift_left_into` is the dispatch path when this type is on
-   // the RHS. Both are exposed for any integral storage so that << works in
-   // either position. For signed `T`, the underlying << is the C++ basic_int
-   // shift. With `saturate` policy a positive overflow clamps to `max()` and a
-   // negative overflow clamps to `min()`. With `wrap` policy the shift instead
-   // ROTATES the underlying bit pattern. Bits shifted out the high end re-enter
-   // at the low end, and the count is taken modulo the bit width so any
-   // non-negative count is valid. A negative shift count is undefined per the
-   // C++ shift rules and is the caller's responsibility to avoid.
+   // Generate `operator<<`.
    template <is_arithmetic U>
       requires(is_integral<T>)
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -2874,14 +2770,7 @@ class
       return other << raw;
    }
 
-   // Generate `operator>>`. Same dispatch story as <<. `shift_right_by` for the
-   // LHS path and `shift_right_into` for the RHS path. For signed `T`, the
-   // underlying >> is the C++ basic_int shift, which sign-extends negative LHS
-   // values. Right shift can never overflow, so `saturate` only adds a guard
-   // against shift counts at or above the bit width. Positive values clamp to
-   // 0, negative values clamp to -1. With `wrap` policy >> ROTATES instead:
-   // bits shifted out the low end re-enter at the high end, and the count is
-   // taken modulo the bit width.
+   // Generate `operator>>`.
    template <is_arithmetic U>
       requires(is_integral<T>)
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -2966,10 +2855,7 @@ class
       );
    }
 
-   // `iword` and `uword` are aliases for these `basic_int` parameterizations.
-   // `to_idx()` is defined at the end of `<cat/maybe>` so its body has access
-   // to the complete `maybe` type. The return type is deduced there so this
-   // declaration does not need to name `maybe<idx>`.
+   // TODO: Delete this.
    [[nodiscard]]
    constexpr auto
    to_idx() const noexcept
@@ -3005,7 +2891,9 @@ class [[clang::preferred_name(ualign)]] basic_ualign {
    constexpr basic_ualign(basic_ualign&&) = default;
 
    [[gnu::always_inline, gnu::nodebug]]
-   constexpr basic_ualign(detail::unchecked_ualign, raw_type value) noexcept
+   constexpr basic_ualign(
+      detail::unchecked_ualign /*unused*/, raw_type value
+   ) noexcept
        : raw(value) {
    }
 
@@ -3249,7 +3137,7 @@ basic_int<T, overflow_policy, quantity>::undef() & noexcept
       basic_int<T, overflow_policy, quantity>, overflow_policies::undefined> {
    return overflow_reference<
       basic_int<T, overflow_policy, quantity>, overflow_policies::undefined>{
-      *this
+      *this,
    };
 }
 
@@ -3280,7 +3168,7 @@ basic_int<T, overflow_policy, quantity>::wrap() const& noexcept
       basic_int<T, overflow_policy, quantity> const, overflow_policies::wrap> {
    return overflow_reference<
       basic_int<T, overflow_policy, quantity> const, overflow_policies::wrap>{
-      *this
+      *this,
    };
 }
 
@@ -3290,7 +3178,7 @@ basic_int<T, overflow_policy, quantity>::sat() & noexcept -> overflow_reference<
    basic_int<T, overflow_policy, quantity>, overflow_policies::saturate> {
    return overflow_reference<
       basic_int<T, overflow_policy, quantity>, overflow_policies::saturate>{
-      *this
+      *this,
    };
 }
 
@@ -3331,9 +3219,7 @@ basic_intptr :
    constexpr basic_intptr(basic_intptr&&) = default;
 
    // Implicit raw integral conversions when the value fits the storage at
-   // compile time. `enable_if`'s predicate is checked against the operand,
-   // which the compiler can only do for constant expressions, so runtime
-   // operands fall through to the generic constructor below.
+   // compile time.
    template <is_integral U>
       requires(is_integral<Storage>)
    [[gnu::always_inline, gnu::nodebug]]
@@ -3393,9 +3279,8 @@ basic_intptr :
       return __builtin_bit_cast(T const*, raw);
    }
 
-   // When `T` is already `const`-qualified (e.g. `const void`,
-   // `unsigned char const`), `T*` and `T const*` name the same type, so we
-   // disable this to disambiguate.
+   // When `T` is already `const`-qualified , `T*` and `T const*` name the same
+   // type, so this is disabled to disambiguate.
    [[gnu::always_inline, gnu::nodebug]]
    constexpr explicit
    operator T const* _Nullable() const noexcept
@@ -3464,9 +3349,8 @@ basic_intptr :
       return lhs.raw == make_raw_arithmetic(rhs);
    }
 
-   // Mixed-signed-ness <=> / ==. Routes through `raw_mixed_integral_spaceship`,
-   // which peels off the negative-vs-unsigned case before widening through
-   // `common_type`.
+   // Mixed-signed-ness <=> / ==. The body widens to `common_type` when
+   // compatible, so comparisons are safe.
    template <is_integral U>
       requires(
          !is_safe_arithmetic_comparison<Storage, U>
@@ -3804,7 +3688,7 @@ basic_intptr<T, Storage, overflow_policy>::undef() & noexcept
       basic_intptr<T, Storage, overflow_policy>, overflow_policies::undefined> {
    return overflow_reference<
       basic_intptr<T, Storage, overflow_policy>, overflow_policies::undefined>{
-      *this
+      *this,
    };
 }
 
@@ -3828,7 +3712,7 @@ basic_intptr<T, Storage, overflow_policy>::wrap() & noexcept
       basic_intptr<T, Storage, overflow_policy>, overflow_policies::wrap> {
    return overflow_reference<
       basic_intptr<T, Storage, overflow_policy>, overflow_policies::wrap>{
-      *this
+      *this,
    };
 }
 
@@ -3841,7 +3725,7 @@ basic_intptr<T, Storage, overflow_policy>::wrap() const& noexcept
       overflow_policies::wrap> {
    return overflow_reference<
       basic_intptr<T, Storage, overflow_policy> const, overflow_policies::wrap>{
-      *this
+      *this,
    };
 }
 
@@ -3853,7 +3737,7 @@ basic_intptr<T, Storage, overflow_policy>::sat() & noexcept
       basic_intptr<T, Storage, overflow_policy>, overflow_policies::saturate> {
    return overflow_reference<
       basic_intptr<T, Storage, overflow_policy>, overflow_policies::saturate>{
-      *this
+      *this,
    };
 }
 
@@ -4031,10 +3915,7 @@ basic_idx :
       return p_other + raw;
    }
 
-   // Generate `operator-`. For `undefined` policy, `basic_idx - integer`
-   // widens to `signed_distance` (iword) so an underflow stays representable.
-   // For `wrap` / `saturate`, the user opted into a fixed-width well-defined
-   // overflow domain, so the result keeps the LHS `basic_idx<policy>` shape.
+   // Generate `operator-`.
    template <is_integral T>
       requires(!is_same<remove_cvref<T>, basic_idx>)
    [[gnu::always_inline, gnu::nodebug]]
@@ -4116,21 +3997,21 @@ basic_idx :
    constexpr auto
    operator-=(T) =
       delete ("An integer cannot be subtracted from and then assigned to a "
-              "`cat::basic_idx` because "
-              "subtraction potentially underflows. Consider subtracting them "
-              "together and assigning the result to a `cat::iword` instead.");
+              "`cat::basic_idx` because subtraction may underflow! Consider "
+              "subtracting them together and assigning the result to a "
+              "`cat::iword` instead.");
 
    // Provide actionable error messages for `operator--`.
    constexpr auto
    operator--() =
       delete ("A `cat::basic_idx` cannot be decremented because "
-              "subtraction may underflow. Consider subtracting 1u from it"
+              "subtraction may underflow! Consider subtracting 1u from it"
               "and then assigning the result to a `cat::iword` instead.");
 
    constexpr auto
    operator--(int) =
       delete ("A `cat::basic_idx` cannot be decremented because "
-              "subtraction may underflow. Consider subtracting 1u from it"
+              "subtraction may underflow! Consider subtracting 1u from it"
               "and then assigning the result to a `cat::iword` instead.");
 
    // Generate `operator*`.
@@ -4162,14 +4043,7 @@ basic_idx :
       return p_other * raw;
    }
 
-   // Generate `operator/`. `divide_by(unsigned)` non-negative quotient. Keep
-   // `cat::basic_idx`.
-   //
-   // `divide_by(signed)`. Usual arithmetic conversions would mix
-   // `__SIZE_TYPE__` with a signed divisor so a negative `other` becomes a huge
-   // unsigned value. Evaluate in `signed long long`, same as `multiply` /
-   // `subtract_by`. The quotient may be negative, so return `signed_distance`
-   // (same as `add` with a signed operand), not `basic_idx`.
+   // Generate `operator/`.
    template <is_unsigned_integral T>
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
@@ -4197,13 +4071,6 @@ basic_idx :
       return basic_idx(self.raw / make_raw_arithmetic(other));
    }
 
-   // `divide_into(unsigned)`. The quotient fits the usual unsigned story.
-   // Narrow `T` still truncates the result like any explicit cast.
-   //
-   // `divide_into(signed)`. Do not cast `raw` to `T` (narrowing and mixed
-   // promotion with `T`). Use the same wide signed division as
-   // `divide_by(signed)` and return `signed_distance` so negative quotients are
-   // representable.
    template <is_unsigned_integral T>
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
@@ -4256,28 +4123,9 @@ basic_idx :
 
    // `cat::basic_idx` does not provide the bitwise operators (&, |, ~) because,
    // like signed types, it has a high bit with semantics that are confusing in
-   // a bitwise context. Treat an basic_idx as an opaque count-like value.
-   // Unwrap it via `.raw` for any bit-mask manipulation. Shifts are exposed
-   // below. An `basic_idx` is guaranteed to keep its high bit zero, so we can
-   // bitcast its raw storage to `signed __SIZE_TYPE__`, perform the C++
-   // arithmetic shift, and bitcast back without losing any bits. With
-   // `saturate` policy the shift goes through `sat_shl`/`sat_shr` on the signed
-   // bitcast, so the basic_idx's high-bit-zero invariant is preserved by
-   // saturating. to `signed_size`'s `max()` (which equals `basic_idx::max()`).
-   // With `wrap` policy the shift becomes a ROTATION over the lower (`bit_width
-   // - 1`) bits
-   // -- the high bit stays zero (so the `basic_idx` invariant is preserved),
-   // and any bit shifted off the top of the usable range re-enters at the
-   // bottom.
+   // a bitwise context.
 
-   // Generate `operator<<`. Implemented as a signed-bitcast shift so it matches
-   // `int` shift behavior. With `undefined` policy, the result is undefined if
-   // it would set the high bit, which would break the `basic_idx` invariant.
-   // With `saturate` policy the result is clamped to `basic_idx::max()` when
-   // the shift would otherwise push a bit into the sign position. With `wrap`
-   // policy the lower 63 bits are rotated as a ring (count taken modulo 63 so
-   // any non-negative count is valid) and the high bit is always cleared,
-   // preserving the `basic_idx` invariant.
+   // Generate `operator<<`.
    template <is_arithmetic U>
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
@@ -4303,13 +4151,7 @@ basic_idx :
       return other << raw;
    }
 
-   // Generate `operator>>`. The signed-bitcast result matches the C++
-   // arithmetic right shift. Because the high bit is always zero this is the
-   // same value the unsigned >> would produce. Right shift can never overflow,
-   // so `saturate` only adds the C++-shift width guard via `sat_shr`.
-   // With `wrap` policy >> mirrors <<. The lower 63 bits are rotated as a ring
-   // (count taken modulo 63), bits shifted off the bottom re-enter at the top
-   // of the ring, and the high bit is always cleared.
+   // Generate `operator>>`.
    template <is_arithmetic U>
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
@@ -4343,7 +4185,7 @@ basic_idx :
    undef() const& noexcept -> overflow_reference<
       basic_idx<overflow_policy> const, overflow_policies::undefined>;
 
-   [[gnu::always_inline, gnu::nodebug]]
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    undef() const&& noexcept -> basic_idx<overflow_policies::undefined> {
       return basic_idx<overflow_policies::undefined>(raw);
@@ -4357,7 +4199,7 @@ basic_idx :
    wrap() const& noexcept -> overflow_reference<
       basic_idx<overflow_policy> const, overflow_policies::wrap>;
 
-   [[gnu::always_inline, gnu::nodebug]]
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    wrap() const&& noexcept -> basic_idx<overflow_policies::wrap> {
       return basic_idx<overflow_policies::wrap>(raw);
@@ -4371,7 +4213,7 @@ basic_idx :
    sat() const& noexcept -> overflow_reference<
       basic_idx<overflow_policy> const, overflow_policies::saturate>;
 
-   [[gnu::always_inline, gnu::nodebug]]
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    sat() const&& noexcept -> basic_idx<overflow_policies::saturate> {
       return basic_idx<overflow_policies::saturate>(raw);
@@ -4404,11 +4246,10 @@ struct default_compact_trait<basic_idx<overflow_policy>>
     : identity_trait<compact<
          basic_idx<overflow_policy>,
          &basic_idx_maybe_has_value<overflow_policy>, [] constexpr -> iword {
-            // All bits set: `-1` as a signed `iword`,
-            // `size_t::max()` as an unsigned `basic_idx`.
-            // The predicate accepts the high bit being set,
-            // so this bit pattern decodes as the empty
-            // state for either signedness.
+            // All bits set: `-1` as a signed `iword`, `size_t::max()` as an
+            // unsigned `basic_idx`. The predicate accepts the high bit being
+            // set, so this bit pattern decodes as the empty state for either
+            // signedness.
             return __builtin_bit_cast(iword, limits<__SIZE_TYPE__>::max());
          }>> {};
 
@@ -4477,10 +4318,7 @@ template <overflow_policies policy>
 inline constexpr bool is_integral_detail<basic_idx<policy>> = true;
 }  // namespace detail
 
-// Saturating left shift of a `cat::basic_idx`. A `basic_idx` high bit is always
-// zero, so the shift is performed on a signed bitcast of the raw storage and
-// saturates to `signed __SIZE_TYPE__`'s `max()` -- which has the same bit
-// pattern as `basic_idx::max()`. The `basic_idx` invariant is preserved.
+// Saturating left shift of a `cat::basic_idx`.
 template <overflow_policies policy, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -4493,9 +4331,7 @@ sat_shl(basic_idx<policy> value, U bits) noexcept -> basic_idx<policy> {
    );
 }
 
-// Saturating right shift of a `cat::basic_idx`. Because the high bit is always
-// zero the value is non-negative, so a signed arithmetic right shift cannot
-// introduce a set sign bit and the `basic_idx` invariant is preserved.
+// Saturating right shift of a `cat::basic_idx`.
 template <overflow_policies policy, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -4508,10 +4344,7 @@ sat_shr(basic_idx<policy> value, U bits) noexcept -> basic_idx<policy> {
    );
 }
 
-// Left bit-rotation of a `cat::basic_idx`. Rotation happens over the lower
-// `bit_width - 1` bits so the high bit stays zero and the `basic_idx`
-// invariant is preserved. The shift count is taken modulo that ring width, so
-// any non-negative count is valid.
+// Left bit-rotation of a `cat::basic_idx`.
 template <overflow_policies policy, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -4529,8 +4362,7 @@ wrap_shl(basic_idx<policy> value, U bits) noexcept -> basic_idx<policy> {
    );
 }
 
-// Right bit-rotation mirror of `wrap_shl(basic_idx)`. Bits rotated off the
-// bottom re-enter at the top of the 63-bit ring. The high bit stays zero.
+// Right bit-rotation mirror of `wrap_shl(basic_idx)`.
 template <overflow_policies policy, is_integral U>
 [[nodiscard, gnu::always_inline, gnu::nodebug]]
 constexpr auto
@@ -4709,7 +4541,7 @@ inline namespace literals {
 inline namespace arithmetic_literals {
 consteval auto
 operator""_idx(unsigned long long input) noexcept -> cat::idx {
-   return cat::idx(input);
+   return {input};
 }
 
 consteval auto
@@ -4734,7 +4566,7 @@ operator""_i8(unsigned long long input) noexcept -> cat::int8 {
 
 consteval auto
 operator""_i16(unsigned long long input) noexcept -> cat::int16 {
-   return cat::int16(input);
+   return {input};
 }
 
 consteval auto
