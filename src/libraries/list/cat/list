@@ -1222,7 +1222,12 @@ make_list_filled_random(
    Generator&& generator
 ) -> scaredy_alloc<basic_list<T>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`list`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    basic_list<T> new_list;
    $prop(new_list.resize(allocator, count));
    new_list.fill_random($fwd(generator));
@@ -1240,8 +1245,10 @@ make_list_filled_random(
 ) -> scaredy_alloc<basic_list<T>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`list`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    basic_list<T> new_list;
    $prop(new_list.resize(allocator, count));

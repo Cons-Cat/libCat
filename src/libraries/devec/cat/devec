@@ -1739,7 +1739,12 @@ make_devec_filled_random(
    Generator&& generator
 ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`devec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    devec<T> new_devec;
    $prop(new_devec.resize_uninit(allocator, count));
    new_devec.fill_random($fwd(generator));
@@ -1757,8 +1762,10 @@ make_devec_filled_random(
 ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`devec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    devec<T> new_devec;
    $prop(new_devec.resize_uninit(allocator, count));
@@ -1773,6 +1780,12 @@ make_devec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator
 ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`devec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return manual::make_devec_filled_random<T, allocator_dyn>(
       allocator, count, $fwd(generator)
    );
@@ -1785,6 +1798,12 @@ make_devec_filled_random(
    allocator_dyn allocator [[clang::lifetimebound]], idx count,
    Generator&& generator, Distribution&& distribution
 ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<devec<T>> {
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`devec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return manual::make_devec_filled_random<T, allocator_dyn>(
       allocator, count, $fwd(generator), $fwd(distribution)
    );

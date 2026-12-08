@@ -712,7 +712,12 @@ constexpr auto
 make_vec_inplace_filled_random(idx count, Generator&& generator)
    -> maybe<vec_inplace<T, inline_capacity>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec_inplace`! Consider using a different generator or passing it into "
+      "a distribution generator."
+   );
    vec_inplace<T, inline_capacity> result;
    $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator));
@@ -729,8 +734,10 @@ make_vec_inplace_filled_random(
 ) -> maybe<vec_inplace<T, inline_capacity>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec_inplace`! Consider using a different generator or passing it into "
+      "a distribution generator."
    );
    vec_inplace<T, inline_capacity> result;
    $prop(result.resize_uninit(count));

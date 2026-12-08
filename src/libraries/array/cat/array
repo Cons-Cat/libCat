@@ -125,7 +125,12 @@ template <idx length, typename T, is_random_generator Generator>
 [[nodiscard]]
 constexpr auto
 make_array_filled_random(Generator&& generator) -> array<T, length> {
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`array`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    array<T, length> result;
    result.fill_random($fwd(generator));
    return result;
@@ -138,8 +143,10 @@ constexpr auto
 make_array_filled_random(Generator&& generator, Distribution&& distribution)
    -> array<T, length> {
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`array`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    array<T, length> result;
    result.fill_random($fwd(generator), $fwd(distribution));

@@ -627,7 +627,12 @@ make_list_filled_random(
    Generator&& generator
 ) -> scaredy_alloc<raii::basic_list<T, Allocator>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`list`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    raii::basic_list<T, Allocator> new_list(allocator);
    $prop(new_list.resize(count));
    new_list.fill_random($fwd(generator));
@@ -645,8 +650,10 @@ make_list_filled_random(
 ) -> scaredy_alloc<raii::basic_list<T, Allocator>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`list`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    raii::basic_list<T, Allocator> new_list(allocator);
    $prop(new_list.resize(count));
@@ -662,7 +669,12 @@ make_list_filled_random(
    Generator&& generator
 ) -> scaredy_alloc<raii::basic_list<T, allocator_dyn>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`list`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return cat::raii::make_list_filled_random<T, allocator_dyn>(
       allocator_ref<allocator_dyn>(allocator), count, $fwd(generator)
    );
@@ -677,8 +689,10 @@ make_list_filled_random(
 ) -> scaredy_alloc<raii::basic_list<T, allocator_dyn>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`list`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return cat::raii::make_list_filled_random<T, allocator_dyn>(
       allocator_ref<allocator_dyn>(allocator), count, $fwd(generator),

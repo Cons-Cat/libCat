@@ -2240,7 +2240,12 @@ template <
    Generator&& generator
 ) -> scaredy_alloc<vec<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    vec<T, flags> new_vector;
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(allocator, count));
@@ -2266,8 +2271,10 @@ template <
 ) -> scaredy_alloc<vec<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    vec<T, flags> new_vector;
    if constexpr (flags.is_fixed_size) {
@@ -2292,7 +2299,12 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
       Generator&& generator
    ) -> scaredy_alloc<vec<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator)
    );
@@ -2308,8 +2320,10 @@ template <
    ) -> scaredy_alloc<vec<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2324,7 +2338,12 @@ template <
    Generator&& generator
 ) -> scaredy_alloc<vec_small<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_filled_random<
       T, Allocator, container_flags::inline_storage(inline_count) | flags>(
       allocator, count, $fwd(generator)
@@ -2340,8 +2359,10 @@ template <
 ) -> scaredy_alloc<vec_small<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_filled_random<
       T, Allocator, container_flags::inline_storage(inline_count) | flags>(
@@ -2358,7 +2379,12 @@ template <
       Generator&& generator
    ) -> scaredy_alloc<vec_small<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_small_filled_random<T, inline_count, allocator_dyn, flags>(
       allocator, count, $fwd(generator)
    );
@@ -2374,8 +2400,10 @@ template <
    ) -> scaredy_alloc<vec_small<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_small_filled_random<T, inline_count, allocator_dyn, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2390,7 +2418,12 @@ template <
    Generator&& generator
 ) -> scaredy_alloc<vec_big<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_filled_random<
       T, Allocator, vec_flags::initial_growth(4u) | flags>(
       allocator, count, $fwd(generator)
@@ -2406,8 +2439,10 @@ template <
 ) -> scaredy_alloc<vec_big<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_filled_random<
       T, Allocator, vec_flags::initial_growth(4u) | flags>(
@@ -2422,7 +2457,12 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
       Generator&& generator
    ) -> scaredy_alloc<vec_big<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_big_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator)
    );
@@ -2438,8 +2478,10 @@ template <
    ) -> scaredy_alloc<vec_big<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_big_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2454,7 +2496,12 @@ template <
    Generator&& generator
 ) -> scaredy_alloc<vec_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_filled_random<T, Allocator, vec_flags::fixed_size | flags>(
       allocator, count, $fwd(generator)
    );
@@ -2469,8 +2516,10 @@ template <
 ) -> scaredy_alloc<vec_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_fixed_filled_random<T, Allocator, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2484,7 +2533,12 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
       Generator&& generator
    ) -> scaredy_alloc<vec_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_fixed_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator)
    );
@@ -2500,8 +2554,10 @@ template <
    ) -> scaredy_alloc<vec_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_fixed_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2516,7 +2572,12 @@ template <
    Generator&& generator
 ) -> scaredy_alloc<vec_small_fixed<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_small_filled_random<
       T, inline_count, Allocator, vec_flags::fixed_size | flags>(
       allocator, count, $fwd(generator)
@@ -2532,8 +2593,10 @@ template <
 ) -> scaredy_alloc<vec_small_fixed<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_small_fixed_filled_random<T, inline_count, Allocator, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2549,7 +2612,12 @@ template <
       Generator&& generator
    ) -> scaredy_alloc<vec_small_fixed<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_small_fixed_filled_random<
       T, inline_count, allocator_dyn, flags>(allocator, count, $fwd(generator));
 }
@@ -2564,8 +2632,10 @@ template <
    ) -> scaredy_alloc<vec_small_fixed<T, inline_count, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_small_fixed_filled_random<
       T, inline_count, allocator_dyn, flags>(
@@ -2581,7 +2651,12 @@ template <
    Generator&& generator
 ) -> scaredy_alloc<vec_big_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_big_filled_random<
       T, Allocator, vec_flags::fixed_size | flags>(
       allocator, count, $fwd(generator)
@@ -2597,8 +2672,10 @@ template <
 ) -> scaredy_alloc<vec_big_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_big_fixed_filled_random<T, Allocator, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
@@ -2612,7 +2689,12 @@ template <typename T, vec_flags flags = {}, is_random_generator Generator>
       Generator&& generator
    ) -> scaredy_alloc<vec_big_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
-   static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
+   static_assert(
+      is_same_unqual<T, typename remove_reference<Generator>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
+   );
    return make_vec_big_fixed_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator)
    );
@@ -2628,8 +2710,10 @@ template <
    ) -> scaredy_alloc<vec_big_fixed<T, flags>> {
    static_assert(is_default_constructible<T>);
    static_assert(
-      is_assignable<
-         T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
+      is_same_unqual<T, typename remove_reference<Distribution>::result_type>,
+      "The random generator must produce exactly the `value_type` of this "
+      "`vec`! Consider using a different generator or passing it into a "
+      "distribution generator."
    );
    return make_vec_big_fixed_filled_random<T, allocator_dyn, flags>(
       allocator, count, $fwd(generator), $fwd(distribution)
