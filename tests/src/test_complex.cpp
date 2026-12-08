@@ -2127,7 +2127,9 @@ $test(complex_math_edges) {
 
       // `atanh`, which `atan` rotates.
       auto const area_tangent =
-         cat::detail::complex_atanh<double>(cat::detail::complex_load(z));
+         cat::detail::complex_atanh<double, cat::precision_policies::precise>(
+            cat::detail::complex_load(z)
+         );
       double const nr = __real area_tangent;
       double const ni = __imag area_tangent;
       if (x == 0.0 && y == 0.0) {
@@ -2188,7 +2190,9 @@ $test(complex_math_edges) {
          is_identical(imag_of(circular_tangent), -real_of(hyperbolic_tangent))
       );
       auto const rotated_area_tangent =
-         cat::detail::complex_atanh<double>(cat::detail::complex_load(rotated));
+         cat::detail::complex_atanh<double, cat::precision_policies::precise>(
+            cat::detail::complex_load(rotated)
+         );
       auto const arctangent = cat::atan(z);
       cat::verify(
          is_identical(real_of(arctangent), __imag rotated_area_tangent)

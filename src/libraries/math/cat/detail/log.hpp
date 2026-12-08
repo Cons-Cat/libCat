@@ -78,7 +78,16 @@ log(Float argument) noexcept -> Float {
    if consteval {
       return Float(detail::emulated_log(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_log(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_log(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_log(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 }  // namespace cat

@@ -348,9 +348,21 @@ simd_floating_fma_policy(
    // Hardware FMA is a single-rounding op on both x86-64 (vfmadd...ps) and
    // NEON (vfmaq), so the surrounding precision policy does not change the
    // result.
-   return cat::simd<T, Abi>(
-      __builtin_elementwise_fma(multiplicand.raw, multiplier.raw, addend.raw)
-   );
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (
+      simd_float_precision_policy<T> == precision_policies::precise
+   ) {
+#pragma float_control(precise, on)
+      return cat::simd<T, Abi>(
+         __builtin_elementwise_fma(multiplicand.raw, multiplier.raw, addend.raw)
+      );
+   } else {
+#pragma float_control(precise, off)
+      return cat::simd<T, Abi>(
+         __builtin_elementwise_fma(multiplicand.raw, multiplier.raw, addend.raw)
+      );
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 }  // namespace cat::detail

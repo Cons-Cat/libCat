@@ -305,7 +305,16 @@ raw_sin(Float argument) noexcept -> Float {
    if consteval {
       return Float(emulated_sin(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_sin(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_sin(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_sin(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -316,7 +325,16 @@ raw_cos(Float argument) noexcept -> Float {
    if consteval {
       return Float(emulated_cos(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_cos(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_cos(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_cos(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -327,7 +345,16 @@ raw_tan(Float argument) noexcept -> Float {
    if consteval {
       return Float(emulated_tan(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_tan(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_tan(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_tan(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 }  // namespace detail
@@ -343,7 +370,16 @@ sin(Float argument) noexcept -> detail::rebind_quantity_type<Float, scalar> {
    if consteval {
       return result_type(detail::emulated_sin(raw_argument));
    }
-   return result_type(__builtin_elementwise_sin(raw_argument));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return result_type(__builtin_elementwise_sin(raw_argument));
+   } else {
+#pragma float_control(precise, off)
+      return result_type(__builtin_elementwise_sin(raw_argument));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -362,7 +398,16 @@ cos(Float argument) noexcept -> detail::rebind_quantity_type<Float, scalar> {
    if consteval {
       return result_type(detail::emulated_cos(raw_argument));
    }
-   return result_type(__builtin_elementwise_cos(raw_argument));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return result_type(__builtin_elementwise_cos(raw_argument));
+   } else {
+#pragma float_control(precise, off)
+      return result_type(__builtin_elementwise_cos(raw_argument));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -381,7 +426,16 @@ tan(Float argument) noexcept -> detail::rebind_quantity_type<Float, scalar> {
    if consteval {
       return result_type(detail::emulated_tan(raw_argument));
    }
-   return result_type(__builtin_elementwise_tan(raw_argument));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return result_type(__builtin_elementwise_tan(raw_argument));
+   } else {
+#pragma float_control(precise, off)
+      return result_type(__builtin_elementwise_tan(raw_argument));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -399,9 +453,20 @@ asin(Float argument) noexcept {
          Float(detail::emulated_asin(make_raw_arithmetic(argument)))
       );
    }
-   return detail::attach_quantity<units::radian>(
-      Float(__builtin_elementwise_asin(make_raw_arithmetic(argument)))
-   );
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return detail::attach_quantity<units::radian>(
+         Float(__builtin_elementwise_asin(make_raw_arithmetic(argument)))
+      );
+   } else {
+#pragma float_control(precise, off)
+      return detail::attach_quantity<units::radian>(
+         Float(__builtin_elementwise_asin(make_raw_arithmetic(argument)))
+      );
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -419,9 +484,20 @@ acos(Float argument) noexcept {
          Float(detail::emulated_acos(make_raw_arithmetic(argument)))
       );
    }
-   return detail::attach_quantity<units::radian>(
-      Float(__builtin_elementwise_acos(make_raw_arithmetic(argument)))
-   );
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return detail::attach_quantity<units::radian>(
+         Float(__builtin_elementwise_acos(make_raw_arithmetic(argument)))
+      );
+   } else {
+#pragma float_control(precise, off)
+      return detail::attach_quantity<units::radian>(
+         Float(__builtin_elementwise_acos(make_raw_arithmetic(argument)))
+      );
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -439,9 +515,20 @@ atan(Float argument) noexcept {
          Float(detail::emulated_atan(make_raw_arithmetic(argument)))
       );
    }
-   return detail::attach_quantity<units::radian>(
-      Float(__builtin_elementwise_atan(make_raw_arithmetic(argument)))
-   );
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return detail::attach_quantity<units::radian>(
+         Float(__builtin_elementwise_atan(make_raw_arithmetic(argument)))
+      );
+   } else {
+#pragma float_control(precise, off)
+      return detail::attach_quantity<units::radian>(
+         Float(__builtin_elementwise_atan(make_raw_arithmetic(argument)))
+      );
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -465,9 +552,20 @@ atan2(Y y, X x) noexcept {
          Y(detail::emulated_atan2(raw_y, raw_x))
       );
    }
-   return detail::attach_quantity<units::radian>(
-      Y(__builtin_elementwise_atan2(raw_y, raw_x))
-   );
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Y> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return detail::attach_quantity<units::radian>(
+         Y(__builtin_elementwise_atan2(raw_y, raw_x))
+      );
+   } else {
+#pragma float_control(precise, off)
+      return detail::attach_quantity<units::radian>(
+         Y(__builtin_elementwise_atan2(raw_y, raw_x))
+      );
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Y, is_floating_point X>
@@ -485,7 +583,16 @@ sinh(Float argument) noexcept -> Float {
    if consteval {
       return Float(detail::emulated_sinh(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_sinh(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_sinh(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_sinh(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -496,7 +603,16 @@ cosh(Float argument) noexcept -> Float {
    if consteval {
       return Float(detail::emulated_cosh(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_cosh(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_cosh(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_cosh(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point Float>
@@ -507,7 +623,16 @@ tanh(Float argument) noexcept -> Float {
    if consteval {
       return Float(detail::emulated_tanh(make_raw_arithmetic(argument)));
    }
-   return Float(__builtin_elementwise_tanh(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return Float(__builtin_elementwise_tanh(make_raw_arithmetic(argument)));
+   } else {
+#pragma float_control(precise, off)
+      return Float(__builtin_elementwise_tanh(make_raw_arithmetic(argument)));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 }  // namespace cat

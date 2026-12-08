@@ -99,10 +99,11 @@ inline constexpr T complex_infinity = T(__builtin_inf());
 
 // `sqrt(x * x + y * y)` without overflow. An infinite part makes it infinite,
 // even when the other part is a NaN.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_hypot(T x, T y) noexcept -> T {
+   using part = basic_float<T, precision>;
    if (__builtin_isinf(x) || __builtin_isinf(y)) {
       return complex_infinity<T>;
    }
@@ -123,35 +124,47 @@ complex_hypot(T x, T y) noexcept -> T {
       return T(0);
    }
 
-   T const ratio = smaller / larger;
-   return larger * make_raw_arithmetic(cat::sqrt(T(1) + (ratio * ratio)));
-}
-
-template <typename T>
-[[nodiscard]]
-constexpr auto
-complex_arg(complex_raw<T> value) noexcept -> T {
-   return make_raw_arithmetic(cat::atan2(__imag value, __real value));
-}
-
-template <typename T>
-[[nodiscard]]
-constexpr auto
-complex_log(complex_raw<T> value) noexcept -> complex_raw<T> {
-   return make_complex_raw<T>(
-      cat::log(complex_hypot(__real value, __imag value)), complex_arg<T>(value)
+   part const ratio = part(smaller) / part(larger);
+   return make_raw_arithmetic(
+      part(larger) * cat::sqrt(part(T(1)) + (ratio * ratio))
    );
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
+[[nodiscard]]
+constexpr auto
+complex_arg(complex_raw<T> value) noexcept -> T {
+   using part = basic_float<T, precision>;
+   return make_raw_arithmetic(
+      cat::atan2(part(__imag value), part(__real value))
+   );
+}
+
+template <typename T, precision_policies precision>
+[[nodiscard]]
+constexpr auto
+complex_log(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
+   return make_complex_raw<T>(
+      make_raw_arithmetic(
+         cat::log(part(complex_hypot<T, precision>(__real value, __imag value)))
+      ),
+      complex_arg<T, precision>(value)
+   );
+}
+
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_exp(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
    T const real = __real value;
    T imag = __imag value;
 
    if (imag == T(0)) {
-      return make_complex_raw<T>(cat::exp(real), imag);
+      return make_complex_raw<T>(
+         make_raw_arithmetic(cat::exp(part(real))), imag
+      );
    }
 
    if (__builtin_isinf(real)) {
@@ -168,30 +181,34 @@ complex_exp(complex_raw<T> value) noexcept -> complex_raw<T> {
       }
    }
 
-   T const magnitude = cat::exp(real);
+   part const magnitude = cat::exp(part(real));
    return make_complex_raw<T>(
-      magnitude * raw_cos(imag), magnitude * raw_sin(imag)
+      make_raw_arithmetic(magnitude * raw_cos(part(imag))),
+      make_raw_arithmetic(magnitude * raw_sin(part(imag)))
    );
 }
 
 // `value * value`, with one rounding in the real part.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_square(complex_raw<T> value) noexcept -> complex_raw<T> {
-   T const real = __real value;
-   T const imag = __imag value;
+   using part = basic_float<T, precision>;
+   part const real(__real value);
+   part const imag(__imag value);
    return make_complex_raw<T>(
-      (real - imag) * (real + imag), T(2) * real * imag
+      make_raw_arithmetic((real - imag) * (real + imag)),
+      make_raw_arithmetic(part(T(2)) * real * imag)
    );
 }
 
 // The principal square root. The real part is never negative, and the
 // imaginary part has the sign of `value`'s imaginary part.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_sqrt(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
    T real = __real value;
    T imag = __imag value;
 
@@ -224,29 +241,40 @@ complex_sqrt(complex_raw<T> value) noexcept -> complex_raw<T> {
    T scale = T(1);
    constexpr T large = limits<T>::max() / T(4);
    if (complex_absolute(real) > large || complex_absolute(imag) > large) {
-      real *= T(0.25);
-      imag *= T(0.25);
+      real = make_raw_arithmetic(part(real) * part(T(0.25)));
+      imag = make_raw_arithmetic(part(imag) * part(T(0.25)));
       scale = T(2);
    }
 
-   T const root = make_raw_arithmetic(
-      cat::sqrt((complex_absolute(real) + complex_hypot(real, imag)) * T(0.5))
+   part const root = cat::sqrt(
+      (part(complex_absolute(real))
+       + part(complex_hypot<T, precision>(real, imag)))
+      * part(T(0.5))
    );
+   part const twice_root = part(T(2)) * root;
 
    if (real >= T(0)) {
-      return make_complex_raw<T>(scale * root, scale * (imag / (T(2) * root)));
+      return make_complex_raw<T>(
+         make_raw_arithmetic(part(scale) * root),
+         make_raw_arithmetic(part(scale) * (part(imag) / twice_root))
+      );
    }
 
    return make_complex_raw<T>(
-      scale * (complex_absolute(imag) / (T(2) * root)),
-      scale * complex_copy_sign(root, imag)
+      make_raw_arithmetic(
+         part(scale) * (part(complex_absolute(imag)) / twice_root)
+      ),
+      make_raw_arithmetic(
+         part(scale) * part(complex_copy_sign(make_raw_arithmetic(root), imag))
+      )
    );
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_sinh(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -263,14 +291,16 @@ complex_sinh(complex_raw<T> value) noexcept -> complex_raw<T> {
    }
 
    return make_complex_raw<T>(
-      cat::sinh(real) * raw_cos(imag), cat::cosh(real) * raw_sin(imag)
+      make_raw_arithmetic(cat::sinh(part(real)) * raw_cos(part(imag))),
+      make_raw_arithmetic(cat::cosh(part(real)) * raw_sin(part(imag)))
    );
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_cosh(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -291,14 +321,16 @@ complex_cosh(complex_raw<T> value) noexcept -> complex_raw<T> {
    }
 
    return make_complex_raw<T>(
-      cat::cosh(real) * raw_cos(imag), cat::sinh(real) * raw_sin(imag)
+      make_raw_arithmetic(cat::cosh(part(real)) * raw_cos(part(imag))),
+      make_raw_arithmetic(cat::sinh(part(real)) * raw_sin(part(imag)))
    );
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_tanh(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -309,7 +341,9 @@ complex_tanh(complex_raw<T> value) noexcept -> complex_raw<T> {
       }
 
       return make_complex_raw<T>(
-         one, complex_copy_sign(T(0), raw_sin(T(2) * imag))
+         one, complex_copy_sign(
+                 T(0), make_raw_arithmetic(raw_sin(part(T(2)) * part(imag)))
+              )
       );
    }
 
@@ -317,26 +351,33 @@ complex_tanh(complex_raw<T> value) noexcept -> complex_raw<T> {
       return value;
    }
 
-   T const twice_real = T(2) * real;
-   T const twice_imag = T(2) * imag;
-   T const denominator = cat::cosh(twice_real) + raw_cos(twice_imag);
-   T const numerator = cat::sinh(twice_real);
+   part const twice_real = part(T(2)) * part(real);
+   part const twice_imag = part(T(2)) * part(imag);
+   part const denominator = cat::cosh(twice_real) + raw_cos(twice_imag);
+   part const numerator = cat::sinh(twice_real);
+   T const raw_numerator = make_raw_arithmetic(numerator);
 
-   if (__builtin_isinf(numerator) && __builtin_isinf(denominator)) {
+   if (
+      __builtin_isinf(raw_numerator)
+      && __builtin_isinf(make_raw_arithmetic(denominator))
+   ) {
       return make_complex_raw<T>(
-         numerator > T(0) ? T(1) : T(-1), twice_imag > T(0) ? T(0) : T(-0.)
+         raw_numerator > T(0) ? T(1) : T(-1),
+         make_raw_arithmetic(twice_imag) > T(0) ? T(0) : T(-0.)
       );
    }
 
    return make_complex_raw<T>(
-      numerator / denominator, raw_sin(twice_imag) / denominator
+      make_raw_arithmetic(numerator / denominator),
+      make_raw_arithmetic(raw_sin(twice_imag) / denominator)
    );
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_asinh(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using operations = complex_operations<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -372,18 +413,22 @@ complex_asinh(complex_raw<T> value) noexcept -> complex_raw<T> {
       );
    }
 
+   complex_raw<T> const root = complex_sqrt<T, precision>(
+      operations::add(complex_square<T, precision>(value), T(1))
+   );
    complex_raw<T> const result =
-      complex_log<T>(value + complex_sqrt<T>(complex_square<T>(value) + T(1)));
+      complex_log<T, precision>(operations::add(value, root));
    return make_complex_raw<T>(
       complex_copy_sign(__real result, real),
       complex_copy_sign(__imag result, imag)
    );
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_atanh(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using operations = complex_operations<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -418,8 +463,11 @@ complex_atanh(complex_raw<T> value) noexcept -> complex_raw<T> {
       );
    }
 
+   complex_raw<T> const ratio = operations::divide(
+      operations::add(value, T(1)), operations::subtract(T(1), value)
+   );
    complex_raw<T> const result =
-      complex_log<T>((T(1) + value) / (T(1) - value)) / T(2);
+      operations::divide(complex_log<T, precision>(ratio), T(2));
    return make_complex_raw<T>(
       complex_copy_sign(__real result, real),
       complex_copy_sign(__imag result, imag)
@@ -427,19 +475,21 @@ complex_atanh(complex_raw<T> value) noexcept -> complex_raw<T> {
 }
 
 // `asin(z)` is `-i asinh(iz)`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_asin(complex_raw<T> value) noexcept -> complex_raw<T> {
-   complex_raw<T> const result =
-      complex_asinh<T>(make_complex_raw<T>(-__imag value, __real value));
+   complex_raw<T> const result = complex_asinh<T, precision>(
+      make_complex_raw<T>(-__imag value, __real value)
+   );
    return make_complex_raw<T>(__imag result, -__real result);
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_acos(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using operations = complex_operations<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -479,8 +529,11 @@ complex_acos(complex_raw<T> value) noexcept -> complex_raw<T> {
       return make_complex_raw<T>(pi<T> / T(2), -imag);
    }
 
+   complex_raw<T> const root = complex_sqrt<T, precision>(
+      operations::subtract(complex_square<T, precision>(value), T(1))
+   );
    complex_raw<T> const result =
-      complex_log<T>(value + complex_sqrt<T>(complex_square<T>(value) - T(1)));
+      complex_log<T, precision>(operations::add(value, root));
    if (__builtin_signbit(imag)) {
       return make_complex_raw<T>(
          complex_absolute(__imag result), complex_absolute(__real result)
@@ -493,54 +546,61 @@ complex_acos(complex_raw<T> value) noexcept -> complex_raw<T> {
 }
 
 // `atan(z)` is `-i atanh(iz)`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_atan(complex_raw<T> value) noexcept -> complex_raw<T> {
-   complex_raw<T> const result =
-      complex_atanh<T>(make_complex_raw<T>(-__imag value, __real value));
+   complex_raw<T> const result = complex_atanh<T, precision>(
+      make_complex_raw<T>(-__imag value, __real value)
+   );
    return make_complex_raw<T>(__imag result, -__real result);
 }
 
 // `sin(z)` is `-i sinh(iz)`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_sin(complex_raw<T> value) noexcept -> complex_raw<T> {
-   complex_raw<T> const result =
-      complex_sinh<T>(make_complex_raw<T>(-__imag value, __real value));
+   complex_raw<T> const result = complex_sinh<T, precision>(
+      make_complex_raw<T>(-__imag value, __real value)
+   );
    return make_complex_raw<T>(__imag result, -__real result);
 }
 
 // `cos(z)` is `cosh(iz)`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_cos(complex_raw<T> value) noexcept -> complex_raw<T> {
-   return complex_cosh<T>(make_complex_raw<T>(-__imag value, __real value));
+   return complex_cosh<T, precision>(
+      make_complex_raw<T>(-__imag value, __real value)
+   );
 }
 
 // `tan(z)` is `-i tanh(iz)`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_tan(complex_raw<T> value) noexcept -> complex_raw<T> {
-   complex_raw<T> const result =
-      complex_tanh<T>(make_complex_raw<T>(-__imag value, __real value));
+   complex_raw<T> const result = complex_tanh<T, precision>(
+      make_complex_raw<T>(-__imag value, __real value)
+   );
    return make_complex_raw<T>(__imag result, -__real result);
 }
 
 // `exp(exponent * log(base))`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_pow(complex_raw<T> base, complex_raw<T> exponent) noexcept
    -> complex_raw<T> {
-   return complex_exp<T>(exponent * complex_log<T>(base));
+   return complex_exp<T, precision>(complex_operations<T, precision>::multiply(
+      exponent, complex_log<T, precision>(base)
+   ));
 }
 
 // The principal `root`th root.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_nroot(complex_raw<T> value, iword root) noexcept -> complex_raw<T> {
@@ -548,12 +608,13 @@ complex_nroot(complex_raw<T> value, iword root) noexcept -> complex_raw<T> {
       return value;
    }
 
-   return complex_exp<T>(
-      complex_log<T>(value) / static_cast<T>(make_raw_arithmetic(root))
-   );
+   return complex_exp<T, precision>(complex_operations<T, precision>::divide(
+      complex_log<T, precision>(value),
+      static_cast<T>(make_raw_arithmetic(root))
+   ));
 }
 
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_rnroot(complex_raw<T> value, iword root) noexcept -> complex_raw<T> {
@@ -561,22 +622,26 @@ complex_rnroot(complex_raw<T> value, iword root) noexcept -> complex_raw<T> {
       return value;
    }
 
-   return T(1) / complex_nroot<T>(value, root);
+   return complex_operations<T, precision>::divide(
+      make_complex_raw<T>(T(1), T(0)), complex_nroot<T, precision>(value, root)
+   );
 }
 
 // `sin(pi * value)` and `cos(pi * value)` as the real and imaginary parts.
 // `value` is reduced by halves exactly, so a large `value` stays accurate.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 sine_cosine_pi(T value) noexcept -> complex_raw<T> {
-   T const halves = cat::floor((T(2) * value) + T(0.5));
-   T const reduced = value - (halves * T(0.5));
-   int const quadrant =
-      static_cast<int>(halves - (T(4) * cat::floor(halves * T(0.25))));
-   T const angle = pi<T> * reduced;
-   T const sine = raw_sin(angle);
-   T const cosine = raw_cos(angle);
+   using part = basic_float<T, precision>;
+   part const halves = cat::floor((part(T(2)) * part(value)) + part(T(0.5)));
+   part const reduced = part(value) - (halves * part(T(0.5)));
+   int const quadrant = static_cast<int>(make_raw_arithmetic(
+      halves - (part(T(4)) * cat::floor(halves * part(T(0.25))))
+   ));
+   part const angle = part(pi<T>) * reduced;
+   T const sine = make_raw_arithmetic(raw_sin(angle));
+   T const cosine = make_raw_arithmetic(raw_cos(angle));
    switch (quadrant) {
       case 1:
          return make_complex_raw<T>(cosine, -sine);
@@ -591,35 +656,52 @@ sine_cosine_pi(T value) noexcept -> complex_raw<T> {
 
 // Stirling's series, which is accurate once `value` is at least 7 from the
 // negative real axis.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_stirling_lgamma(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using operations = complex_operations<T, precision>;
    constexpr T half_log_two_pi = T(0x1.d67f1c864beb5p-1);
-   complex_raw<T> const reciprocal = T(1) / value;
-   complex_raw<T> const squared = reciprocal * reciprocal;
+   complex_raw<T> const reciprocal =
+      operations::divide(make_complex_raw<T>(T(1), T(0)), value);
+   complex_raw<T> const squared = operations::multiply(reciprocal, reciprocal);
 
    // `B(2k) / (2k (2k - 1))`, from the last term to the first.
    complex_raw<T> series = make_complex_raw<T>(T(-3617. / 122400.), T(0));
-   series = (series * squared) + T(1. / 156.);
-   series = (series * squared) - T(691. / 360360.);
-   series = (series * squared) + T(1. / 1188.);
-   series = (series * squared) - T(1. / 1680.);
-   series = (series * squared) + T(1. / 1260.);
-   series = (series * squared) - T(1. / 360.);
-   series = (series * squared) + T(1. / 12.);
+   series =
+      operations::add(operations::multiply(series, squared), T(1. / 156.));
+   series = operations::subtract(
+      operations::multiply(series, squared), T(691. / 360360.)
+   );
+   series =
+      operations::add(operations::multiply(series, squared), T(1. / 1188.));
+   series = operations::subtract(
+      operations::multiply(series, squared), T(1. / 1680.)
+   );
+   series =
+      operations::add(operations::multiply(series, squared), T(1. / 1260.));
+   series =
+      operations::subtract(operations::multiply(series, squared), T(1. / 360.));
+   series = operations::add(operations::multiply(series, squared), T(1. / 12.));
 
-   return ((value - T(0.5)) * complex_log<T>(value)) - value + half_log_two_pi
-          + (series * reciprocal);
+   complex_raw<T> const leading = operations::multiply(
+      operations::subtract(value, T(0.5)), complex_log<T, precision>(value)
+   );
+   return operations::add(
+      operations::add(operations::subtract(leading, value), half_log_two_pi),
+      operations::multiply(series, reciprocal)
+   );
 }
 
 // The principal branch of `log(gamma(value))`, which is continuous everywhere
 // except across the negative real axis. Its real part is `cat::lgamma()` of
 // the magnitude, and `lgamma(value + 1)` is `lgamma(value) + log(value)`.
-template <typename T>
+template <typename T, precision_policies precision>
 [[nodiscard]]
 constexpr auto
 complex_lgamma(complex_raw<T> value) noexcept -> complex_raw<T> {
+   using part = basic_float<T, precision>;
+   using operations = complex_operations<T, precision>;
    T const real = __real value;
    T const imag = __imag value;
 
@@ -649,7 +731,9 @@ complex_lgamma(complex_raw<T> value) noexcept -> complex_raw<T> {
 
    if (imag == T(0)) {
       if (real > T(0)) {
-         return make_complex_raw<T>(cat::lgamma(real), imag);
+         return make_complex_raw<T>(
+            make_raw_arithmetic(cat::lgamma(part(real))), imag
+         );
       }
 
       // A pole has no limiting phase.
@@ -659,29 +743,43 @@ complex_lgamma(complex_raw<T> value) noexcept -> complex_raw<T> {
 
       // The negative real axis is the branch cut. Its phase is `-pi` times the
       // number of poles between `real` and zero, approached from `+0i`.
-      T const poles = cat::floor(-real) + T(1);
+      part const poles = cat::floor(part(-real)) + part(T(1));
       return make_complex_raw<T>(
-         cat::lgamma(real), complex_copy_sign(pi<T> * poles, -imag)
+         make_raw_arithmetic(cat::lgamma(part(real))),
+         complex_copy_sign(make_raw_arithmetic(part(pi<T>) * poles), -imag)
       );
    }
 
    if (complex_absolute(imag) >= T(14) || real >= T(7)) {
-      return complex_stirling_lgamma<T>(value);
+      return complex_stirling_lgamma<T, precision>(value);
    }
 
    if (real < T(0.5)) {
       // Reflection: `gamma(z) gamma(1 - z) = pi / sin(pi z)`. The multiple of
       // `2 pi i` keeps the result on the principal branch.
-      complex_raw<T> const sine_cosine = sine_cosine_pi(real);
-      T const scaled_imag = pi<T> * imag;
+      complex_raw<T> const sine_cosine = sine_cosine_pi<T, precision>(real);
+      part const scaled_imag = part(pi<T>) * part(imag);
       complex_raw<T> const sine = make_complex_raw<T>(
-         __real sine_cosine * cat::cosh(scaled_imag),
-         __imag sine_cosine * cat::sinh(scaled_imag)
+         make_raw_arithmetic(part(__real sine_cosine) * cat::cosh(scaled_imag)),
+         make_raw_arithmetic(part(__imag sine_cosine) * cat::sinh(scaled_imag))
       );
-      T const branch = complex_copy_sign(T(2) * pi<T>, imag)
-                       * cat::floor((real * T(0.5)) + T(0.25));
-      return make_complex_raw<T>(cat::log(pi<T>), branch) - complex_log<T>(sine)
-             - complex_lgamma<T>(make_complex_raw<T>(T(1) - real, -imag));
+      T const branch = make_raw_arithmetic(
+         part(complex_copy_sign(T(2) * pi<T>, imag))
+         * cat::floor((part(real) * part(T(0.5))) + part(T(0.25)))
+      );
+      complex_raw<T> const reflected =
+         complex_lgamma<T, precision>(make_complex_raw<T>(
+            make_raw_arithmetic(part(T(1)) - part(real)), -imag
+         ));
+      return operations::subtract(
+         operations::subtract(
+            make_complex_raw<T>(
+               make_raw_arithmetic(cat::log(part(pi<T>))), branch
+            ),
+            complex_log<T, precision>(sine)
+         ),
+         reflected
+      );
    }
 
    // Shift into Stirling's range with `lgamma(z) = lgamma(z + 1) - log(z)`.
@@ -689,11 +787,13 @@ complex_lgamma(complex_raw<T> value) noexcept -> complex_raw<T> {
    complex_raw<T> logs = make_complex_raw<T>(T(0), T(0));
    while (__real shifted < T(7)) {
       // Clang cannot constant-evaluate compound assignment to a `_Complex`.
-      logs = logs + complex_log<T>(shifted);
-      shifted = shifted + T(1);
+      logs = operations::add(logs, complex_log<T, precision>(shifted));
+      shifted = operations::add(shifted, T(1));
    }
 
-   return complex_stirling_lgamma<T>(shifted) - logs;
+   return operations::subtract(
+      complex_stirling_lgamma<T, precision>(shifted), logs
+   );
 }
 
 }  // namespace detail
@@ -707,7 +807,9 @@ abs(T value) noexcept -> detail::complex_class<T>::value_type {
    using raw = complex_type::component_type;
    auto const parts = detail::complex_load(complex_type(value));
    return typename complex_type::value_type(
-      detail::complex_hypot<raw>(__real parts, __imag parts)
+      detail::complex_hypot<raw, complex_type::precision_policy>(
+         __real parts, __imag parts
+      )
    );
 }
 
@@ -720,7 +822,9 @@ arg(T value) noexcept {
    using raw = complex_type::component_type;
    return detail::attach_quantity<units::radian>(
       basic_float<raw, complex_type::precision_policy>(
-         detail::complex_arg<raw>(detail::complex_load(complex_type(value)))
+         detail::complex_arg<raw, complex_type::precision_policy>(
+            detail::complex_load(complex_type(value))
+         )
       )
    );
 }
@@ -732,7 +836,9 @@ exp(T value) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_exp<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_exp<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -744,7 +850,9 @@ log(T value) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_log<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_log<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -763,7 +871,9 @@ sqrt(T value) noexcept {
    using part =
       decltype(cat::sqrt(declval<typename complex_type::value_type>()));
    return complex<part>(
-      detail::complex_sqrt<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_sqrt<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -781,8 +891,12 @@ rsqrt(T value) noexcept {
    using part =
       decltype(cat::rsqrt(declval<typename complex_type::value_type>()));
    return complex<part>(
-      raw(1)
-      / detail::complex_sqrt<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_operations<raw, complex_type::precision_policy>::divide(
+         detail::make_complex_raw<raw>(raw(1), raw(0)),
+         detail::complex_sqrt<raw, complex_type::precision_policy>(
+            detail::complex_load(complex_type(value))
+         )
+      )
    );
 }
 
@@ -794,7 +908,7 @@ nroot(T value, iword root) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_nroot<raw>(
+      detail::complex_nroot<raw, complex_type::precision_policy>(
          detail::complex_load(complex_type(value)), root
       )
    );
@@ -815,9 +929,11 @@ nroot(T value) noexcept {
    using raw = complex_type::component_type;
    using part =
       decltype(cat::nroot<root>(declval<typename complex_type::value_type>()));
-   return complex<part>(detail::complex_nroot<raw>(
-      detail::complex_load(complex_type(value)), root
-   ));
+   return complex<part>(
+      detail::complex_nroot<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value)), root
+      )
+   );
 }
 
 template <detail::is_floating_complex T>
@@ -839,7 +955,7 @@ rnroot(T value, iword root) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_rnroot<raw>(
+      detail::complex_rnroot<raw, complex_type::precision_policy>(
          detail::complex_load(complex_type(value)), root
       )
    );
@@ -860,9 +976,11 @@ rnroot(T value) noexcept {
    using raw = complex_type::component_type;
    using part =
       decltype(cat::rnroot<root>(declval<typename complex_type::value_type>()));
-   return complex<part>(detail::complex_rnroot<raw>(
-      detail::complex_load(complex_type(value)), root
-   ));
+   return complex<part>(
+      detail::complex_rnroot<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value)), root
+      )
+   );
 }
 
 template <detail::is_floating_complex T>
@@ -955,7 +1073,7 @@ pow(T base, U exponent) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_pow<raw>(
+      detail::complex_pow<raw, complex_type::precision_policy>(
          detail::complex_load(complex_type(base)),
          detail::complex_load(detail::complex_class<U>(exponent))
       )
@@ -974,7 +1092,7 @@ pow(T base, U exponent) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_pow<raw>(
+      detail::complex_pow<raw, complex_type::precision_policy>(
          detail::complex_load(complex_type(base)),
          detail::make_complex_raw<raw>(make_raw_arithmetic(exponent), raw(0))
       )
@@ -993,7 +1111,7 @@ pow(T base, U exponent) noexcept -> detail::complex_class<U> {
    using complex_type = detail::complex_class<U>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_pow<raw>(
+      detail::complex_pow<raw, complex_type::precision_policy>(
          detail::make_complex_raw<raw>(make_raw_arithmetic(base), raw(0)),
          detail::complex_load(complex_type(exponent))
       )
@@ -1025,12 +1143,15 @@ pow(T base) noexcept {
          detail::complex_load(detail::complex_integer_power(scalar, numerator))
       );
    } else {
-      return complex<part>(detail::complex_pow<raw>(
-         detail::complex_load(scalar),
-         detail::make_complex_raw<raw>(
-            static_cast<raw>(numerator) / static_cast<raw>(denominator), raw(0)
+      return complex<part>(
+         detail::complex_pow<raw, complex_type::precision_policy>(
+            detail::complex_load(scalar),
+            detail::make_complex_raw<raw>(
+               static_cast<raw>(numerator) / static_cast<raw>(denominator),
+               raw(0)
+            )
          )
-      ));
+      );
    }
 }
 
@@ -1044,10 +1165,12 @@ sin(T value) noexcept {
    using raw = complex_type::component_type;
    complex_type const number = value;
    return basic_complex_float<raw, complex_type::precision_policy>(
-      detail::complex_sin<raw>(detail::make_complex_raw<raw>(
-         make_raw_arithmetic(detail::make_radian_argument(number.real())),
-         make_raw_arithmetic(detail::make_radian_argument(number.imag()))
-      ))
+      detail::complex_sin<raw, complex_type::precision_policy>(
+         detail::make_complex_raw<raw>(
+            make_raw_arithmetic(detail::make_radian_argument(number.real())),
+            make_raw_arithmetic(detail::make_radian_argument(number.imag()))
+         )
+      )
    );
 }
 
@@ -1064,10 +1187,12 @@ cos(T value) noexcept {
    using raw = complex_type::component_type;
    complex_type const number = value;
    return basic_complex_float<raw, complex_type::precision_policy>(
-      detail::complex_cos<raw>(detail::make_complex_raw<raw>(
-         make_raw_arithmetic(detail::make_radian_argument(number.real())),
-         make_raw_arithmetic(detail::make_radian_argument(number.imag()))
-      ))
+      detail::complex_cos<raw, complex_type::precision_policy>(
+         detail::make_complex_raw<raw>(
+            make_raw_arithmetic(detail::make_radian_argument(number.real())),
+            make_raw_arithmetic(detail::make_radian_argument(number.imag()))
+         )
+      )
    );
 }
 
@@ -1084,10 +1209,12 @@ tan(T value) noexcept {
    using raw = complex_type::component_type;
    complex_type const number = value;
    return basic_complex_float<raw, complex_type::precision_policy>(
-      detail::complex_tan<raw>(detail::make_complex_raw<raw>(
-         make_raw_arithmetic(detail::make_radian_argument(number.real())),
-         make_raw_arithmetic(detail::make_radian_argument(number.imag()))
-      ))
+      detail::complex_tan<raw, complex_type::precision_policy>(
+         detail::make_complex_raw<raw>(
+            make_raw_arithmetic(detail::make_radian_argument(number.real())),
+            make_raw_arithmetic(detail::make_radian_argument(number.imag()))
+         )
+      )
    );
 }
 
@@ -1114,7 +1241,9 @@ asin(T value) noexcept -> detail::complex_radian_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return detail::complex_radian_class<T>(
-      detail::complex_asin<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_asin<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -1129,7 +1258,9 @@ acos(T value) noexcept -> detail::complex_radian_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return detail::complex_radian_class<T>(
-      detail::complex_acos<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_acos<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -1144,7 +1275,9 @@ atan(T value) noexcept -> detail::complex_radian_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return detail::complex_radian_class<T>(
-      detail::complex_atan<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_atan<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -1159,7 +1292,9 @@ sinh(T value) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_sinh<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_sinh<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -1170,7 +1305,9 @@ cosh(T value) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_cosh<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_cosh<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -1181,7 +1318,9 @@ tanh(T value) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_tanh<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_tanh<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 
@@ -1193,7 +1332,9 @@ lgamma(T value) noexcept -> detail::complex_class<T> {
    using complex_type = detail::complex_class<T>;
    using raw = complex_type::component_type;
    return complex_type(
-      detail::complex_lgamma<raw>(detail::complex_load(complex_type(value)))
+      detail::complex_lgamma<raw, complex_type::precision_policy>(
+         detail::complex_load(complex_type(value))
+      )
    );
 }
 

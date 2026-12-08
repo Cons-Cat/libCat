@@ -127,9 +127,12 @@ pow(T base) noexcept {
    if constexpr (is_integral<T>) {
       return result_type(detail::pow_integral(raw_base, numerator));
    } else {
+      using scalar_type = detail::rebind_quantity_type<T, scalar>;
       raw_type const exponent =
          static_cast<raw_type>(numerator) / static_cast<raw_type>(denominator);
-      return result_type(cat::pow(raw_base, exponent));
+      return result_type(
+         make_raw_arithmetic(cat::pow(scalar_type(raw_base), exponent))
+      );
    }
 }
 
@@ -157,9 +160,20 @@ pow(T base, U exponent) noexcept -> T {
          )
       );
    }
-   return T(__builtin_elementwise_pow(
-      make_raw_arithmetic(base), static_cast<raw_type>(exponent)
-   ));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<T> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return T(__builtin_elementwise_pow(
+         make_raw_arithmetic(base), static_cast<raw_type>(exponent)
+      ));
+   } else {
+#pragma float_control(precise, off)
+      return T(__builtin_elementwise_pow(
+         make_raw_arithmetic(base), static_cast<raw_type>(exponent)
+      ));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 }  // namespace cat

@@ -19,7 +19,10 @@ constexpr auto
 nroot(T x) noexcept {
    using result_quantity = powered_quantity<arithmetic_quantity<T>, 1, root>;
    using result_type = detail::rebind_quantity_type<T, result_quantity{}>;
-   return result_type(cat::nroot(make_raw_arithmetic(x), root));
+   using scalar_type = detail::rebind_quantity_type<T, scalar>;
+   return result_type(
+      make_raw_arithmetic(cat::nroot(scalar_type(make_raw_arithmetic(x)), root))
+   );
 }
 
 template <is_floating_point T>
@@ -36,9 +39,9 @@ nroot(T x, iword n) noexcept -> T {
       return x;
    }
 
-   raw_type const abs_x = raw_x < 0 ? -raw_x : raw_x;
-   raw_type const inv_n = raw_type(1) / static_cast<raw_type>(n);
-   raw_type const root_magnitude = cat::pow(abs_x, inv_n);
+   T const abs_x = raw_x < 0 ? -raw_x : raw_x;
+   T const inv_n = T(1) / T(static_cast<raw_type>(n));
+   T const root_magnitude = cat::pow(abs_x, inv_n);
 
    if (raw_x < 0) {
       if ((n.raw & 1u) != 0) {
@@ -71,7 +74,10 @@ constexpr auto
 rnroot(T x) noexcept {
    using result_quantity = powered_quantity<arithmetic_quantity<T>, -1, root>;
    using result_type = detail::rebind_quantity_type<T, result_quantity{}>;
-   return result_type(cat::rnroot(make_raw_arithmetic(x), root));
+   using scalar_type = detail::rebind_quantity_type<T, scalar>;
+   return result_type(make_raw_arithmetic(
+      cat::rnroot(scalar_type(make_raw_arithmetic(x)), root)
+   ));
 }
 
 template <is_floating_point T>
@@ -80,13 +86,17 @@ template <is_floating_point T>
 constexpr auto
 rnroot(T x, iword n) noexcept -> T {
    using raw_type = raw_arithmetic_type<T>;
+   using one_type = basic_float<raw_type, make_precision_policy<T>>;
+
    if (n <= 0) {
       return x;
    }
    if (n == 1) {
-      return T(raw_type(1) / make_raw_arithmetic(x));
+      return T(make_raw_arithmetic(one_type(1) / make_raw_arithmetic(x)));
    }
-   return T(raw_type(1) / make_raw_arithmetic(cat::nroot(x, n)));
+   return T(
+      make_raw_arithmetic(one_type(1) / make_raw_arithmetic(cat::nroot(x, n)))
+   );
 }
 
 template <is_floating_point T>

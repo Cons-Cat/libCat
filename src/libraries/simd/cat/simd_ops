@@ -1425,11 +1425,25 @@ struct simd_sin_impl : simd_elementwise_interface<simd_sin_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_sin, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_sin, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_sin, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_sin, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_sin(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_sin(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_sin, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_sin, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_sin(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1437,13 +1451,29 @@ struct simd_sin_impl : simd_elementwise_interface<simd_sin_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_sinf(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_sinf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(__builtin_sin(static_cast<raw_type>(make_raw_arithmetic(x))));
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_sinf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(__builtin_sin(static_cast<raw_type>(make_raw_arithmetic(x))));
       }
-      return T(__builtin_sin(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1455,11 +1485,25 @@ struct simd_cos_impl : simd_elementwise_interface<simd_cos_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_cos, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_cos, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_cos, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_cos, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_cos(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_cos(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_cos, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_cos, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_cos(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1467,13 +1511,29 @@ struct simd_cos_impl : simd_elementwise_interface<simd_cos_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_cosf(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_cosf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(__builtin_cos(static_cast<raw_type>(make_raw_arithmetic(x))));
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_cosf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(__builtin_cos(static_cast<raw_type>(make_raw_arithmetic(x))));
       }
-      return T(__builtin_cos(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1485,11 +1545,25 @@ struct simd_tan_impl : simd_elementwise_interface<simd_tan_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_tan, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_tan, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_tan, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_tan, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_tan(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_tan(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_tan, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_tan, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_tan(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1497,13 +1571,29 @@ struct simd_tan_impl : simd_elementwise_interface<simd_tan_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_tanf(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_tanf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(__builtin_tan(static_cast<raw_type>(make_raw_arithmetic(x))));
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_tanf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(__builtin_tan(static_cast<raw_type>(make_raw_arithmetic(x))));
       }
-      return T(__builtin_tan(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1515,11 +1605,25 @@ struct simd_asin_impl : simd_elementwise_interface<simd_asin_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_asin, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_asin, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_asin, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_asin, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_asin(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_asin(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_asin, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_asin, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_asin(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1527,13 +1631,33 @@ struct simd_asin_impl : simd_elementwise_interface<simd_asin_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_asinf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_asinf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_asin(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_asinf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_asin(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_asin(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1545,11 +1669,25 @@ struct simd_acos_impl : simd_elementwise_interface<simd_acos_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_acos, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_acos, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_acos, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_acos, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_acos(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_acos(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_acos, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_acos, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_acos(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1557,13 +1695,33 @@ struct simd_acos_impl : simd_elementwise_interface<simd_acos_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_acosf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_acosf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_acos(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_acosf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_acos(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_acos(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1575,11 +1733,25 @@ struct simd_atan_impl : simd_elementwise_interface<simd_atan_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_atan, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_atan, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_atan, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_atan, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_atan(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_atan(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_atan, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_atan, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_atan(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1587,13 +1759,33 @@ struct simd_atan_impl : simd_elementwise_interface<simd_atan_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_atanf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_atanf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_atan(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_atanf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_atan(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_atan(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1605,11 +1797,25 @@ struct simd_sinh_impl : simd_elementwise_interface<simd_sinh_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_sinh, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_sinh, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_sinh, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_sinh, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_sinh(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_sinh(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_sinh, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_sinh, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_sinh(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1617,13 +1823,33 @@ struct simd_sinh_impl : simd_elementwise_interface<simd_sinh_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_sinhf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_sinhf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_sinh(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_sinhf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_sinh(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_sinh(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1635,11 +1861,25 @@ struct simd_cosh_impl : simd_elementwise_interface<simd_cosh_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_cosh, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_cosh, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_cosh, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_cosh, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_cosh(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_cosh(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_cosh, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_cosh, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_cosh(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1647,13 +1887,33 @@ struct simd_cosh_impl : simd_elementwise_interface<simd_cosh_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_coshf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_coshf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_cosh(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_coshf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_cosh(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_cosh(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1665,11 +1925,25 @@ struct simd_tanh_impl : simd_elementwise_interface<simd_tanh_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_tanh, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_tanh, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_tanh, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_tanh, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_tanh(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_tanh(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_tanh, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_tanh, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_tanh(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1677,13 +1951,33 @@ struct simd_tanh_impl : simd_elementwise_interface<simd_tanh_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_tanhf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_tanhf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_tanh(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_tanhf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_tanh(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_tanh(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1743,11 +2037,25 @@ struct simd_log_impl : simd_elementwise_interface<simd_log_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_log, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_log, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_log, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_log, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_log(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_log(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_log, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_log, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_log(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1755,14 +2063,35 @@ struct simd_log_impl : simd_elementwise_interface<simd_log_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_logf(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_logf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_log(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       } else {
-         return T(__builtin_log(static_cast<raw_type>(make_raw_arithmetic(x))));
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_logf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_log(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1774,11 +2103,25 @@ struct simd_log2_impl : simd_elementwise_interface<simd_log2_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_log2, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_log2, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_log2, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_log2, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_log2(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_log2(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_log2, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_log2, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_log2(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1786,16 +2129,35 @@ struct simd_log2_impl : simd_elementwise_interface<simd_log2_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_log2f(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_log2f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_log2(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       } else {
-         return T(
-            __builtin_log2(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_log2f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_log2(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1807,11 +2169,25 @@ struct simd_log10_impl : simd_elementwise_interface<simd_log10_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_log10, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_log10, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_log10, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_log10, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_log10(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_log10(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_log10, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_log10, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_log10(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1819,16 +2195,35 @@ struct simd_log10_impl : simd_elementwise_interface<simd_log10_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_log10f(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_log10f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_log10(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       } else {
-         return T(
-            __builtin_log10(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_log10f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_log10(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1840,11 +2235,25 @@ struct simd_exp_impl : simd_elementwise_interface<simd_exp_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_exp, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_exp, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_exp, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_exp, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_exp(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_exp(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_exp, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_exp, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_exp(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1852,14 +2261,35 @@ struct simd_exp_impl : simd_elementwise_interface<simd_exp_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_expf(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_expf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_exp(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       } else {
-         return T(__builtin_exp(static_cast<raw_type>(make_raw_arithmetic(x))));
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_expf(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_exp(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1871,11 +2301,25 @@ struct simd_exp2_impl : simd_elementwise_interface<simd_exp2_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_exp2, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_exp2, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_exp2, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_exp2, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_exp2(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_exp2(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_exp2, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_exp2, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_exp2(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1883,16 +2327,35 @@ struct simd_exp2_impl : simd_elementwise_interface<simd_exp2_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(
-            __builtin_exp2f(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_exp2f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_exp2(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       } else {
-         return T(
-            __builtin_exp2(static_cast<raw_type>(make_raw_arithmetic(x)))
-         );
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_exp2f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         } else {
+            return T(
+               __builtin_exp2(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -1904,11 +2367,25 @@ struct simd_exp10_impl : simd_elementwise_interface<simd_exp10_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_exp10, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_exp10, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_exp10, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_exp10, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_exp10(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_exp10(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_exp10, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_exp10, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_exp10(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -1916,13 +2393,33 @@ struct simd_exp10_impl : simd_elementwise_interface<simd_exp10_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_exp10f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
          return T(
-            __builtin_exp10f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            __builtin_exp10(static_cast<raw_type>(make_raw_arithmetic(x)))
+         );
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(
+               __builtin_exp10f(static_cast<raw_type>(make_raw_arithmetic(x)))
+            );
+         }
+         return T(
+            __builtin_exp10(static_cast<raw_type>(make_raw_arithmetic(x)))
          );
       }
-      return T(__builtin_exp10(static_cast<raw_type>(make_raw_arithmetic(x))));
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -2206,13 +2703,29 @@ struct simd_pow_impl : simd_elementwise_binary_interface<simd_pow_impl> {
    constexpr auto
    invoke_full(simd<T, Abi> left, simd<T, Abi> right) const noexcept
       -> simd<T, Abi> {
-      if constexpr (has_simd_abi_binary_full<simd_abi::op_pow, T, Abi>) {
-         return simd_abi_apply_binary_full<simd_abi::op_pow, T, Abi>(
-            left, right
-         );
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_binary_full<simd_abi::op_pow, T, Abi>) {
+            return simd_abi_apply_binary_full<simd_abi::op_pow, T, Abi>(
+               left, right
+            );
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_pow(left.raw, right.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_pow(left.raw, right.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_binary_full<simd_abi::op_pow, T, Abi>) {
+            return simd_abi_apply_binary_full<simd_abi::op_pow, T, Abi>(
+               left, right
+            );
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_pow(left.raw, right.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -2220,17 +2733,116 @@ struct simd_pow_impl : simd_elementwise_binary_interface<simd_pow_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_lanewise(T left, T right) const noexcept -> T {
-      using raw_type = raw_arithmetic_type<T>;
-      if constexpr (is_same<raw_type, float>) {
-         return T(__builtin_powf(
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(__builtin_powf(
+               static_cast<raw_type>(make_raw_arithmetic(left)),
+               static_cast<raw_type>(make_raw_arithmetic(right))
+            ));
+         }
+         return T(__builtin_pow(
+            static_cast<raw_type>(make_raw_arithmetic(left)),
+            static_cast<raw_type>(make_raw_arithmetic(right))
+         ));
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(__builtin_powf(
+               static_cast<raw_type>(make_raw_arithmetic(left)),
+               static_cast<raw_type>(make_raw_arithmetic(right))
+            ));
+         }
+         return T(__builtin_pow(
             static_cast<raw_type>(make_raw_arithmetic(left)),
             static_cast<raw_type>(make_raw_arithmetic(right))
          ));
       }
-      return T(__builtin_pow(
-         static_cast<raw_type>(make_raw_arithmetic(left)),
-         static_cast<raw_type>(make_raw_arithmetic(right))
-      ));
+      // NOLINTEND(bugprone-branch-clone)
+   }
+};
+
+struct simd_atan2_impl : simd_elementwise_binary_interface<simd_atan2_impl> {
+   constexpr simd_atan2_impl() = default;
+
+   template <typename T, typename Abi>
+      requires(is_floating_point<T>)
+   [[nodiscard]]
+   constexpr auto
+   invoke_full(simd<T, Abi> left, simd<T, Abi> right) const noexcept
+      -> simd<T, Abi> {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_binary_full<simd_abi::op_atan2, T, Abi>) {
+            return simd_abi_apply_binary_full<simd_abi::op_atan2, T, Abi>(
+               left, right
+            );
+         } else {
+            return simd<T, Abi>(
+               __builtin_elementwise_atan2(left.raw, right.raw)
+            );
+         }
+      } else {
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_binary_full<simd_abi::op_atan2, T, Abi>) {
+            return simd_abi_apply_binary_full<simd_abi::op_atan2, T, Abi>(
+               left, right
+            );
+         } else {
+            return simd<T, Abi>(
+               __builtin_elementwise_atan2(left.raw, right.raw)
+            );
+         }
+      }
+      // NOLINTEND(bugprone-branch-clone)
+   }
+
+   template <typename T>
+      requires(is_floating_point<T>)
+   [[nodiscard]]
+   constexpr auto
+   invoke_lanewise(T left, T right) const noexcept -> T {
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(__builtin_atan2f(
+               static_cast<raw_type>(make_raw_arithmetic(left)),
+               static_cast<raw_type>(make_raw_arithmetic(right))
+            ));
+         } else {
+            return T(__builtin_atan2(
+               static_cast<raw_type>(make_raw_arithmetic(left)),
+               static_cast<raw_type>(make_raw_arithmetic(right))
+            ));
+         }
+      } else {
+#pragma float_control(precise, off)
+         using raw_type = raw_arithmetic_type<T>;
+         if constexpr (is_same<raw_type, float>) {
+            return T(__builtin_atan2f(
+               static_cast<raw_type>(make_raw_arithmetic(left)),
+               static_cast<raw_type>(make_raw_arithmetic(right))
+            ));
+         } else {
+            return T(__builtin_atan2(
+               static_cast<raw_type>(make_raw_arithmetic(left)),
+               static_cast<raw_type>(make_raw_arithmetic(right))
+            ));
+         }
+      }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 
@@ -2280,7 +2892,6 @@ struct simd_pow_impl : simd_elementwise_binary_interface<simd_pow_impl> {
       }                                                                     \
    };
 
-CAT_DETAIL_SIMD_BINARY_FLOAT(atan2, atan2, atan2)
 CAT_DETAIL_SIMD_BINARY_FLOAT(copysign, copysign, copysign)
 CAT_DETAIL_SIMD_BINARY_FLOAT(fmod, fmod, fmod)
 CAT_DETAIL_SIMD_BINARY_FLOAT(minnum, minnum, fmin)
@@ -2557,11 +3168,25 @@ struct simd_sqrt_impl : simd_elementwise_interface<simd_sqrt_impl> {
    [[nodiscard]]
    constexpr auto
    invoke_full(simd<T, Abi> input) const noexcept -> simd<T, Abi> {
-      if constexpr (has_simd_abi_unary_full<simd_abi::op_sqrt, T, Abi>) {
-         return simd_abi_apply_unary_full<simd_abi::op_sqrt, T, Abi>(input);
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_sqrt, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_sqrt, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_sqrt(input.raw));
+         }
       } else {
-         return simd<T, Abi>(__builtin_elementwise_sqrt(input.raw));
+#pragma float_control(precise, off)
+         if constexpr (has_simd_abi_unary_full<simd_abi::op_sqrt, T, Abi>) {
+            return simd_abi_apply_unary_full<simd_abi::op_sqrt, T, Abi>(input);
+         } else {
+            return simd<T, Abi>(__builtin_elementwise_sqrt(input.raw));
+         }
       }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -2570,7 +3195,10 @@ struct simd_sqrt_impl : simd_elementwise_interface<simd_sqrt_impl> {
    constexpr auto
    invoke_lanewise(T x) const noexcept -> T {
       using raw_type = raw_arithmetic_type<T>;
-      return T(cat::sqrt(static_cast<raw_type>(make_raw_arithmetic(x))));
+      using scalar_type = basic_float<raw_type, simd_float_precision_policy<T>>;
+      return T(make_raw_arithmetic(
+         cat::sqrt(scalar_type(static_cast<raw_type>(make_raw_arithmetic(x))))
+      ));
    }
 };
 
@@ -2580,10 +3208,12 @@ template <typename T>
 constexpr auto
 simd_rsqrt_lane(T x) noexcept -> T {
    using raw_type = raw_arithmetic_type<T>;
+   using scalar_type = basic_float<raw_type, simd_float_precision_policy<T>>;
    raw_type const rx = static_cast<raw_type>(make_raw_arithmetic(x));
    return T(
       simd_float_divide<simd_float_precision_policy<T>>(
-         static_cast<raw_type>(1), cat::sqrt(rx)
+         static_cast<raw_type>(1),
+         make_raw_arithmetic(cat::sqrt(scalar_type(rx)))
       )
    );
 }
@@ -2604,7 +3234,7 @@ struct simd_rsqrt_impl : simd_elementwise_interface<simd_rsqrt_impl> {
       } else {
          simd<T, Abi> one{T(1)};
          return simd_float_divide<simd_float_precision_policy<T>>(
-            one, simd<T, Abi>(__builtin_elementwise_sqrt(input.raw))
+            one, simd_sqrt_impl{}.invoke_full(input)
          );
       }
    }
@@ -2623,6 +3253,7 @@ template <typename T, typename Abi>
 [[nodiscard, gnu::always_inline]]
 constexpr auto
 simd_dot_associative(simd<T, Abi> left, simd<T, Abi> right) noexcept -> T {
+#pragma float_control(precise, off)
    auto const product = left.raw * right.raw;
    if constexpr (Abi::lanes == 1u) {
       return product[0u];
@@ -2742,19 +3373,21 @@ simd_nroot_lane(T x, iword n) noexcept -> T {
    }
    T abs_x = raw_x < 0 ? -x : x;
    T const root_magnitude = [&]() -> T {
-      auto const abs_raw = make_raw_arithmetic(abs_x);
+      using scalar_type =
+         basic_float<raw_arithmetic_type<T>, simd_float_precision_policy<T>>;
+      scalar_type const abs_scalar(make_raw_arithmetic(abs_x));
       if constexpr (is_same<raw_arithmetic_type<T>, float>) {
-         return pow(
-            abs_raw, simd_float_divide<simd_float_precision_policy<T>>(
-                        1.f, static_cast<float>(n)
-                     )
-         );
+         return T(make_raw_arithmetic(pow(
+            abs_scalar, simd_float_divide<simd_float_precision_policy<T>>(
+                           1.f, static_cast<float>(n)
+                        )
+         )));
       } else {
-         return pow(
-            abs_raw, simd_float_divide<simd_float_precision_policy<T>>(
-                        1., static_cast<double>(n)
-                     )
-         );
+         return T(make_raw_arithmetic(pow(
+            abs_scalar, simd_float_divide<simd_float_precision_policy<T>>(
+                           1., static_cast<double>(n)
+                        )
+         )));
       }
    }();
    if (raw_x < 0) {
@@ -2816,9 +3449,22 @@ simd_nroot_generic(simd<T, Abi> input, iword n) noexcept -> simd<T, Abi> {
          T(1), static_cast<T>(n.raw)
       )
    );
-   simd<T, Abi> root_magnitude(
-      __builtin_elementwise_pow(abs_x.raw, reciprocal_root.raw)
-   );
+   simd<T, Abi> root_magnitude{};
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (
+      simd_float_precision_policy<T> == precision_policies::precise
+   ) {
+#pragma float_control(precise, on)
+      root_magnitude = simd<T, Abi>(
+         __builtin_elementwise_pow(abs_x.raw, reciprocal_root.raw)
+      );
+   } else {
+#pragma float_control(precise, off)
+      root_magnitude = simd<T, Abi>(
+         __builtin_elementwise_pow(abs_x.raw, reciprocal_root.raw)
+      );
+   }
+   // NOLINTEND(bugprone-branch-clone)
    simd<T, Abi> zeros{};
    zeros.fill(T(0));
    if ((n.raw & 1u) != 0u) {
@@ -3395,7 +4041,18 @@ struct simd_fma_impl
       if constexpr (has_simd_abi_ternary_full<simd_abi::op_fma, T, Abi>) {
          return simd_abi_apply_ternary_full<simd_abi::op_fma, T, Abi>(x, y, z);
       }
-      return simd<T, Abi>(__builtin_elementwise_fma(x.raw, y.raw, z.raw));
+
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         return simd<T, Abi>(__builtin_elementwise_fma(x.raw, y.raw, z.raw));
+      } else {
+#pragma float_control(precise, off)
+         return simd<T, Abi>(__builtin_elementwise_fma(x.raw, y.raw, z.raw));
+      }
+      // NOLINTEND(bugprone-branch-clone)
    }
 
    template <typename T>
@@ -3407,9 +4064,23 @@ struct simd_fma_impl
       // (vfmadd...) and NEON (vfma...) is single-rounded regardless of the
       // surrounding precision policy.
       // https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2638r0.pdf
-      return T(__builtin_elementwise_fma(
-         make_raw_arithmetic(x), make_raw_arithmetic(y), make_raw_arithmetic(z)
-      ));
+      // NOLINTBEGIN(bugprone-branch-clone)
+      if constexpr (
+         simd_float_precision_policy<T> == precision_policies::precise
+      ) {
+#pragma float_control(precise, on)
+         return T(__builtin_elementwise_fma(
+            make_raw_arithmetic(x), make_raw_arithmetic(y),
+            make_raw_arithmetic(z)
+         ));
+      } else {
+#pragma float_control(precise, off)
+         return T(__builtin_elementwise_fma(
+            make_raw_arithmetic(x), make_raw_arithmetic(y),
+            make_raw_arithmetic(z)
+         ));
+      }
+      // NOLINTEND(bugprone-branch-clone)
    }
 };
 

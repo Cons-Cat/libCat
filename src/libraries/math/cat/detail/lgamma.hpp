@@ -74,11 +74,24 @@ lgamma(Float argument) noexcept -> Float {
    if consteval {
       return Float(detail::emulated_lgamma(static_cast<double>(argument)));
    }
-   if constexpr (is_same<raw_type, float>) {
-      return Float(__builtin_lgammaf(make_raw_arithmetic(argument)));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<Float> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      if constexpr (is_same<raw_type, float>) {
+         return Float(__builtin_lgammaf(make_raw_arithmetic(argument)));
+      } else {
+         return Float(__builtin_lgamma(make_raw_arithmetic(argument)));
+      }
    } else {
-      return Float(__builtin_lgamma(make_raw_arithmetic(argument)));
+#pragma float_control(precise, off)
+      if constexpr (is_same<raw_type, float>) {
+         return Float(__builtin_lgammaf(make_raw_arithmetic(argument)));
+      } else {
+         return Float(__builtin_lgamma(make_raw_arithmetic(argument)));
+      }
    }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 }  // namespace cat

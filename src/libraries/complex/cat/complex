@@ -582,6 +582,42 @@ struct complex_operations<Raw, precision> {
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    static constexpr auto
+   add(raw_type lhs, Raw rhs) noexcept -> raw_type {
+      if constexpr (precision == precision_policies::precise) {
+#pragma float_control(precise, on)
+         return lhs + rhs;
+      } else {
+#pragma float_control(precise, off)
+         return lhs + rhs;
+      }
+   }
+
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   static constexpr auto
+   subtract(raw_type lhs, Raw rhs) noexcept -> raw_type {
+      if constexpr (precision == precision_policies::precise) {
+#pragma float_control(precise, on)
+         return lhs - rhs;
+      } else {
+#pragma float_control(precise, off)
+         return lhs - rhs;
+      }
+   }
+
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   static constexpr auto
+   subtract(Raw lhs, raw_type rhs) noexcept -> raw_type {
+      if constexpr (precision == precision_policies::precise) {
+#pragma float_control(precise, on)
+         return lhs - rhs;
+      } else {
+#pragma float_control(precise, off)
+         return lhs - rhs;
+      }
+   }
+
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   static constexpr auto
    multiply(raw_type lhs, raw_type rhs) noexcept -> raw_type {
       if constexpr (precision == precision_policies::precise) {
 #pragma float_control(precise, on)
@@ -612,6 +648,7 @@ struct complex_operations<Raw, precision> {
          return lhs / rhs;
       } else {
 #pragma float_control(precise, off)
+#pragma STDC CX_LIMITED_RANGE ON
          return lhs / rhs;
       }
    }

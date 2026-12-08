@@ -55,7 +55,16 @@ sqrt(T argument) noexcept {
          return result_type(detail::emulated_sqrt(raw_argument));
       }
    }
-   return result_type(__builtin_elementwise_sqrt(raw_argument));
+
+   // NOLINTBEGIN(bugprone-branch-clone)
+   if constexpr (make_precision_policy<T> == precision_policies::precise) {
+#pragma float_control(precise, on)
+      return result_type(__builtin_elementwise_sqrt(raw_argument));
+   } else {
+#pragma float_control(precise, off)
+      return result_type(__builtin_elementwise_sqrt(raw_argument));
+   }
+   // NOLINTEND(bugprone-branch-clone)
 }
 
 template <is_floating_point T>
@@ -66,12 +75,16 @@ rsqrt(T argument) noexcept {
    using raw_type = raw_arithmetic_type<T>;
    using result_quantity = powered_quantity<arithmetic_quantity<T>, -1, 2>;
    using result_type = detail::rebind_quantity_type<T, result_quantity{}>;
-   return result_type(raw_type(1) / make_raw_arithmetic(sqrt(argument)));
+   using one_type = basic_float<raw_type, make_precision_policy<T>>;
+   return result_type(
+      make_raw_arithmetic(one_type(1) / make_raw_arithmetic(sqrt(argument)))
+   );
 }
 
 [[nodiscard, gnu::always_inline]]
 constexpr auto
 rsqrt(float4_fast argument) noexcept -> float4_fast {
+#pragma float_control(precise, off)
    float const approx = __builtin_ia32_rsqrtss({argument.raw})[0];
    float const minus_half_x = -0.5f * argument.raw;
    float const three_halves = 1.5f;

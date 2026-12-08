@@ -50,6 +50,7 @@ div_ceil(T dividend, U divisor) noexcept {
    using result_type = decltype(dividend / divisor);
    raw_type const raw_dividend = make_raw_arithmetic(dividend);
    raw_type const raw_divisor = make_raw_arithmetic(divisor);
+   // NOLINTBEGIN(bugprone-branch-clone)
    if constexpr (make_precision_policy<T> == precision_policies::precise) {
 #pragma float_control(precise, on)
       return ceil(result_type(raw_dividend / raw_divisor));
