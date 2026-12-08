@@ -74,7 +74,11 @@ using vec_extent = conditional<
 // Get/set the size of a resizable `vec`, stored apart from its capacity.
 template <typename Extent>
 struct vec_explicit_size {
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    Extent m_extent{};
 
    template <typename T>
@@ -124,9 +128,17 @@ struct vec_bounds {
    using size_type = vec_size<extent_type, flags.is_fixed_size>;
 
    T* _Nullable m_p_data = nullptr;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    size_type m_size{};
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    extent_type m_capacity{};
 
    [[nodiscard]]

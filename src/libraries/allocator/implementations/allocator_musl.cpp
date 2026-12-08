@@ -164,7 +164,11 @@ struct musl_map_info {
 
 template <bool is_shared>
 struct musl_context {
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    conditional<is_shared, mutex_native, monostate_type> m_mutex;
    uint8 m_secret;
    uint4 m_mmap_counter;

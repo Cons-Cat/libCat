@@ -156,7 +156,11 @@ raii_map_base {
 
  protected:
    Core m_core;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    allocator_ref<Allocator> m_allocator;
 };
 

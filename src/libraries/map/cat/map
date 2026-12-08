@@ -974,10 +974,18 @@ class [[gsl::Owner]] map_base {
       return monostate;
    }
 
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    Hash m_hash;
 
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    KeyEqual m_key_equal;
 
    Container m_groups;

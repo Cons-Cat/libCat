@@ -1006,7 +1006,11 @@ class
       -> basic_str_vec<OtherCharT, other_flags, allocator_dyn>;
 
    manual::basic_str_vec<CharT, flags> m_core;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    allocator_ref<Allocator> m_allocator;
 };
 

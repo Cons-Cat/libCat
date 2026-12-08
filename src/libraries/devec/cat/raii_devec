@@ -414,7 +414,11 @@ devec : public container_interface<devec<T, Allocator>, T>,
 
  private:
    manual::devec<T> m_core;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    allocator_ref<Allocator> m_allocator;
 };
 

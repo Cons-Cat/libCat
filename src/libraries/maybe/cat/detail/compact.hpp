@@ -61,7 +61,11 @@ struct monotype_storage {
       return self.m_storage == rhs;
    }
 
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    T m_storage;
 };
 

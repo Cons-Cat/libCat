@@ -77,7 +77,11 @@ io_uring : public manual::io_uring {
    }
 
  private:
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    cat::allocator_ref<Allocator> m_allocator;
 };
 

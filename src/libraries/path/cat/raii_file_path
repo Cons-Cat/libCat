@@ -283,7 +283,11 @@ basic_file_path
       -> basic_file_path<allocator_dyn, other_os, other_flags>;
 
    manual::basic_file_path<os, flags> m_path;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    allocator_ref<Allocator> m_allocator;
 };
 

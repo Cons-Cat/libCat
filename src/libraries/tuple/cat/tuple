@@ -178,7 +178,11 @@ struct tuple_element {
       return this->storage;
    }
 
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    T storage;
 };
 

@@ -525,7 +525,11 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    }
 
    cat::basic_vec<T, flags> m_core;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    allocator_ref<Allocator> m_allocator;
 };
 

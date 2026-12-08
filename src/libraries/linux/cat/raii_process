@@ -107,7 +107,11 @@ class basic_process {
 
  private:
    manual::process m_core;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    cat::allocator_ref<Allocator> m_allocator;
 };
 

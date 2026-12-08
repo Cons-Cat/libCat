@@ -511,7 +511,11 @@ basic_list : public container_interface<basic_list<T, Allocator>, T>,
    detail::raii_list_has_value(basic_list<U, allocator_dyn> const&) -> bool;
 
    manual::basic_list<T> m_core;
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    allocator_ref<Allocator> m_allocator;
 };
 

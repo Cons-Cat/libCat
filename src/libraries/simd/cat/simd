@@ -375,7 +375,11 @@ struct simd_storage<Raw, true> {
    // its methods, so they would break if they take a SIMD vector by value. This
    // member changes the ABI such that they are always passed over stack rather
    // than registers, which works around the ABI mismatch.
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    monostate_type memory_abi;
 };
 

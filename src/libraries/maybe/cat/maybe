@@ -2078,7 +2078,11 @@ namespace detail {
 // `operator|` overloads below.
 template <typename Callback>
 struct or_else_view {
+#ifdef _MSC_VER
+   [[msvc::no_unique_address]]
+#else
    [[no_unique_address]]
+#endif
    Callback callback;
 };
 }  // namespace detail
