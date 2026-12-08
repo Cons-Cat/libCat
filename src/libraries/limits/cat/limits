@@ -403,7 +403,7 @@ struct limits<basic_idx<policy>> {
    static constexpr __UINT8_TYPE__ bits = 64;
    // The highest bit of the word is inaccessible to `cat::idx`, so the logical
    // high bit is the 63rd bit, not the 64th.
-   static constexpr __UINT64_TYPE__ high_bit = 1ul << 62u;
+   static constexpr __UINT64_TYPE__ high_bit = 1ull << 62u;
 
    static constexpr bool is_iec559 = false;
 };

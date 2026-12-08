@@ -617,7 +617,10 @@ concept is_safe_arithmetic_conversion =
    // doesn't work by default because they have different signed-ness. This is
    // only used for `undefined` overflow.
    || (is_same<From, basic_idx<overflow_policies::undefined>>
-       && is_same<To, basic_int<signed long, overflow_policies::undefined>>);
+       && is_same<
+          To,
+          basic_int<
+             make_signed_type<__SIZE_TYPE__>, overflow_policies::undefined>>);
 
 // Two arithmetic operands can be safely compared if either can be safely
 // converted to the other (i.e., one widens losslessly into the common
