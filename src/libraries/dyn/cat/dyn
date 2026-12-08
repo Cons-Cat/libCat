@@ -597,7 +597,7 @@ class [[gsl::Pointer]] const_dyn_ref {
 
    [[nodiscard]]
    constexpr auto
-   p_type_id() const -> dyn_type_id_ptr {
+   type_id() const -> dyn_type_id_ptr {
       return m_p_type_id;
    }
 
@@ -725,7 +725,7 @@ class [[gsl::Pointer]] dyn_ptr {
    // Returns `p_dyn_type_id_for<void>` if `*this == nullptr`.
    [[nodiscard]]
    constexpr auto
-   type_id_ptr() const -> dyn_type_id_ptr {
+   type_id() const -> dyn_type_id_ptr {
       return m_p_type_id;
    }
 
@@ -846,7 +846,7 @@ class [[gsl::Pointer]] const_dyn_ptr {
    // Returns `nullptr` when this `const_dyn_ptr` is empty.
    [[nodiscard]]
    constexpr auto
-   raw() const -> void const* _Nullable {
+   get() const -> void const* _Nullable {
       return m_p_value;
    }
 
@@ -870,7 +870,7 @@ class [[gsl::Pointer]] const_dyn_ptr {
 
    [[nodiscard]]
    constexpr auto
-   type_descriptor() const -> dyn_type_id_ptr {
+   type_id() const -> dyn_type_id_ptr {
       return m_p_type_id;
    }
 
@@ -972,7 +972,7 @@ basic_dyn {
    // tight. The handle is placed last because it is by far the largest member
    // and the small pointer-sized fields are the hot path.
    vtable<Methods...> const* _Nullable m_p_vtable = nullptr;
-   dyn_type_id_ptr m_type_descriptor = p_dyn_type_id_for<void>;
+   dyn_type_id_ptr m_p_type_id = p_dyn_type_id_for<void>;
    void* _Nullable m_p_value = nullptr;
    Allocator& m_allocator;
    handle_type m_handle{};
@@ -984,7 +984,7 @@ basic_dyn {
             m_p_vtable->template fun<destructor>()(m_p_value);
          }
          m_p_vtable = nullptr;
-         m_type_descriptor = p_dyn_type_id_for<void>;
+         m_p_type_id = p_dyn_type_id_for<void>;
       }
    }
 
@@ -1025,7 +1025,7 @@ basic_dyn {
       new (m_p_value) T($fwd(arguments)...);
       guard.commit();
       m_p_vtable = p_vtable_for<T, Methods...>;
-      m_type_descriptor = p_dyn_type_id_for<T>;
+      m_p_type_id = p_dyn_type_id_for<T>;
    }
 
    // Steal `other`'s held value into `*this`. Caller guarantees `*this` is
@@ -1035,7 +1035,7 @@ basic_dyn {
    // value's actual alignment is no longer visible here, and the original
    // emplacement guaranteed it does not exceed `storage_alignment`.
    void
-   adopt_from(basic_dyn& other) noexcept(false) {
+   adopt_from(basic_dyn& other) noexcept {
       if (other.m_handle.is_inline()) {
          auto allocation =
             m_allocator
@@ -1051,19 +1051,19 @@ basic_dyn {
             other.m_p_value, m_p_value
          );
          m_p_vtable = other.m_p_vtable;
-         m_type_descriptor = other.m_type_descriptor;
+         m_p_type_id = other.m_p_type_id;
          other.m_p_vtable = nullptr;
-         other.m_type_descriptor = p_dyn_type_id_for<void>;
+         other.m_p_type_id = p_dyn_type_id_for<void>;
          other.release_storage();
       } else {
          m_handle = other.m_handle;
          m_p_value = other.m_p_value;
          m_p_vtable = other.m_p_vtable;
-         m_type_descriptor = other.m_type_descriptor;
+         m_p_type_id = other.m_p_type_id;
          other.m_p_value = nullptr;
          other.m_handle = handle_type{};
          other.m_p_vtable = nullptr;
-         other.m_type_descriptor = p_dyn_type_id_for<void>;
+         other.m_p_type_id = p_dyn_type_id_for<void>;
       }
    }
 
@@ -1100,7 +1100,7 @@ basic_dyn {
       construct_in_empty<T>($fwd(arguments)...);
    }
 
-   constexpr basic_dyn(basic_dyn&& other)
+   constexpr basic_dyn(basic_dyn&& other) noexcept
       requires(has_movable)
        : m_allocator(other.m_allocator) {
       if (other.m_p_vtable != nullptr) {
@@ -1128,7 +1128,7 @@ basic_dyn {
          other.m_p_value, m_p_value
       );
       m_p_vtable = other.m_p_vtable;
-      m_type_descriptor = other.m_type_descriptor;
+      m_p_type_id = other.m_p_type_id;
    }
 
    constexpr ~basic_dyn() noexcept {
@@ -1137,7 +1137,7 @@ basic_dyn {
    }
 
    constexpr auto
-   operator=(basic_dyn&& other) noexcept(false) -> basic_dyn&
+   operator=(basic_dyn&& other) noexcept -> basic_dyn&
       requires(has_movable)
    {
       if (this == __builtin_addressof(other)) {
@@ -1156,7 +1156,7 @@ basic_dyn {
    }
 
    constexpr void
-   swap(basic_dyn& other) noexcept(false)
+   swap(basic_dyn& other) noexcept
       requires(has_movable)
    {
       basic_dyn temporary = move(other);
@@ -1232,15 +1232,15 @@ basic_dyn {
 
    [[nodiscard]]
    constexpr auto
-   type_descriptor() const -> dyn_type_id_ptr {
-      return m_type_descriptor;
+   type_id() const -> dyn_type_id_ptr {
+      return m_p_type_id;
    }
 
    [[nodiscard]]
    constexpr auto
    operator&() [[clang::lifetimebound]] -> dyn_ptr<Methods...> {
       return has_value()
-                ? dyn_ptr<Methods...>{m_p_vtable, m_type_descriptor, m_p_value}
+                ? dyn_ptr<Methods...>{m_p_vtable, m_p_type_id, m_p_value}
                 : dyn_ptr<Methods...>{};
    }
 
@@ -1249,7 +1249,7 @@ basic_dyn {
    operator&() const [[clang::lifetimebound]] -> const_dyn_ptr<Methods...> {
       return has_value() ? const_dyn_ptr<Methods...>{
                               m_p_vtable,
-                              m_type_descriptor,
+                              m_p_type_id,
                               m_p_value,
                            }
                          : const_dyn_ptr<Methods...>{};
@@ -1330,7 +1330,7 @@ class [[gsl::Owner]] dyn_inplace {
    } m_storage;
 
    vtable<Methods...> m_vtable{};
-   dyn_type_id_ptr m_type_descriptor = p_dyn_type_id_for<void>;
+   dyn_type_id_ptr m_p_type_id = p_dyn_type_id_for<void>;
    void* _Nullable m_p_value = nullptr;
 
    template <typename T>
@@ -1355,14 +1355,14 @@ class [[gsl::Owner]] dyn_inplace {
             }
          }
          m_p_value = nullptr;
-         m_type_descriptor = p_dyn_type_id_for<void>;
+         m_p_type_id = p_dyn_type_id_for<void>;
       }
    }
 
    // Steal `other`'s held value into `*this`. Caller guarantees `*this` is
    // empty and `other.has_value()` is true.
    constexpr void
-   adopt_from(dyn_inplace& other) {
+   adopt_from(dyn_inplace& other) noexcept {
       if consteval {
          // Heap allocations made by `emplace`'s consteval branch are
          // pointer-stable, so adopting is just a pointer transfer.
@@ -1376,9 +1376,9 @@ class [[gsl::Owner]] dyn_inplace {
          m_p_value = m_storage.inline_bytes;
       }
       m_vtable = other.m_vtable;
-      m_type_descriptor = other.m_type_descriptor;
+      m_p_type_id = other.m_p_type_id;
       other.m_p_value = nullptr;
-      other.m_type_descriptor = p_dyn_type_id_for<void>;
+      other.m_p_type_id = p_dyn_type_id_for<void>;
    }
 
  public:
@@ -1398,7 +1398,7 @@ class [[gsl::Owner]] dyn_inplace {
       emplace<T>($fwd(arguments)...);
    }
 
-   constexpr dyn_inplace(dyn_inplace&& other)
+   constexpr dyn_inplace(dyn_inplace&& other) noexcept
       requires(has_movable)
    {
       if (other.m_p_value != nullptr) {
@@ -1414,7 +1414,7 @@ class [[gsl::Owner]] dyn_inplace {
             other.m_p_value, m_storage.inline_bytes
          );
          m_vtable = other.m_vtable;
-         m_type_descriptor = other.m_type_descriptor;
+         m_p_type_id = other.m_p_type_id;
          m_p_value = m_storage.inline_bytes;
       }
    }
@@ -1424,7 +1424,7 @@ class [[gsl::Owner]] dyn_inplace {
    }
 
    constexpr auto
-   operator=(dyn_inplace&& other) -> dyn_inplace&
+   operator=(dyn_inplace&& other) noexcept -> dyn_inplace&
       requires(has_movable)
    {
       if (this == __builtin_addressof(other)) {
@@ -1438,7 +1438,7 @@ class [[gsl::Owner]] dyn_inplace {
    }
 
    constexpr void
-   swap(dyn_inplace& other) noexcept(false)
+   swap(dyn_inplace& other) noexcept
       requires(has_movable)
    {
       dyn_inplace temporary = move(other);
@@ -1492,7 +1492,7 @@ class [[gsl::Owner]] dyn_inplace {
             T($fwd(arguments)...);
       }
       m_vtable = vtable_for<T, Methods...>;
-      m_type_descriptor = p_dyn_type_id_for<T>;
+      m_p_type_id = p_dyn_type_id_for<T>;
       return *static_cast<T*>(m_p_value);
    }
 
@@ -1515,15 +1515,15 @@ class [[gsl::Owner]] dyn_inplace {
 
    [[nodiscard]]
    constexpr auto
-   type_descriptor() const -> dyn_type_id_ptr {
-      return m_type_descriptor;
+   type_id() const -> dyn_type_id_ptr {
+      return m_p_type_id;
    }
 
    [[nodiscard]]
    constexpr auto
    operator&() [[clang::lifetimebound]] -> dyn_ptr<Methods...> {
       return has_value()
-                ? dyn_ptr<Methods...>{&m_vtable, m_type_descriptor, m_p_value}
+                ? dyn_ptr<Methods...>{&m_vtable, m_p_type_id, m_p_value}
                 : dyn_ptr<Methods...>{};
    }
 
@@ -1532,7 +1532,7 @@ class [[gsl::Owner]] dyn_inplace {
    operator&() const [[clang::lifetimebound]] -> const_dyn_ptr<Methods...> {
       return has_value() ? const_dyn_ptr<Methods...>{
                               &m_vtable,
-                              m_type_descriptor,
+                              m_p_type_id,
                               m_p_value,
                            }
                          : const_dyn_ptr<Methods...>{};
@@ -1546,7 +1546,7 @@ constexpr dyn_ptr<Methods...>::dyn_ptr(
 ) {
    if (p_dyn != nullptr && p_dyn->has_value()) {
       m_p_vtable = p_dyn->m_p_vtable;
-      m_p_type_id = p_dyn->m_type_descriptor;
+      m_p_type_id = p_dyn->m_p_type_id;
       m_p_value = p_dyn->m_p_value;
    }
 }
@@ -1558,7 +1558,7 @@ constexpr const_dyn_ptr<Methods...>::const_dyn_ptr(
 ) {
    if (p_dyn != nullptr && p_dyn->has_value()) {
       m_p_vtable = p_dyn->m_p_vtable;
-      m_p_type_id = p_dyn->m_type_descriptor;
+      m_p_type_id = p_dyn->m_p_type_id;
       m_p_value = p_dyn->m_p_value;
    }
 }
@@ -1569,7 +1569,7 @@ constexpr dyn_ptr<Methods...>::dyn_ptr(
 ) {
    if (p_dyn != nullptr && p_dyn->has_value()) {
       m_p_vtable = &p_dyn->m_vtable;
-      m_p_type_id = p_dyn->m_type_descriptor;
+      m_p_type_id = p_dyn->m_p_type_id;
       m_p_value = p_dyn->m_p_value;
    }
 }
@@ -1580,7 +1580,7 @@ constexpr const_dyn_ptr<Methods...>::const_dyn_ptr(
 ) {
    if (p_dyn != nullptr && p_dyn->has_value()) {
       m_p_vtable = &p_dyn->m_vtable;
-      m_p_type_id = p_dyn->m_type_descriptor;
+      m_p_type_id = p_dyn->m_p_type_id;
       m_p_value = p_dyn->m_p_value;
    }
 }
@@ -1690,8 +1690,7 @@ struct dyn_cast_impl {
    constexpr auto
    operator()(basic_dyn<Allocator, inline_size, Methods...>* _Nullable p_dyn
               [[clang::lifetimebound]]) const -> T* _Nullable {
-      return (p_dyn != nullptr
-              && p_dyn->type_descriptor() == p_dyn_type_id_for<T>)
+      return (p_dyn != nullptr && p_dyn->type_id() == p_dyn_type_id_for<T>)
                 ? static_cast<T*>(p_dyn->m_p_value)
                 : nullptr;
    }
@@ -1702,8 +1701,7 @@ struct dyn_cast_impl {
       basic_dyn<Allocator, inline_size, Methods...> const* _Nullable p_dyn
       [[clang::lifetimebound]]
    ) const -> T const* _Nullable {
-      return (p_dyn != nullptr
-              && p_dyn->type_descriptor() == p_dyn_type_id_for<T>)
+      return (p_dyn != nullptr && p_dyn->type_id() == p_dyn_type_id_for<T>)
                 ? static_cast<T const*>(p_dyn->m_p_value)
                 : nullptr;
    }
@@ -1712,8 +1710,7 @@ struct dyn_cast_impl {
    constexpr auto
    operator()(dyn_inplace<Methods...>* _Nullable p_dyn
               [[clang::lifetimebound]]) const -> T* _Nullable {
-      return (p_dyn != nullptr
-              && p_dyn->type_descriptor() == p_dyn_type_id_for<T>)
+      return (p_dyn != nullptr && p_dyn->type_id() == p_dyn_type_id_for<T>)
                 ? static_cast<T*>(p_dyn->m_p_value)
                 : nullptr;
    }
@@ -1722,8 +1719,7 @@ struct dyn_cast_impl {
    constexpr auto
    operator()(dyn_inplace<Methods...> const* _Nullable p_dyn
               [[clang::lifetimebound]]) const -> T const* _Nullable {
-      return (p_dyn != nullptr
-              && p_dyn->type_descriptor() == p_dyn_type_id_for<T>)
+      return (p_dyn != nullptr && p_dyn->type_id() == p_dyn_type_id_for<T>)
                 ? static_cast<T const*>(p_dyn->m_p_value)
                 : nullptr;
    }
@@ -1732,7 +1728,7 @@ struct dyn_cast_impl {
    constexpr auto
    operator()(dyn_ptr<Methods...> p_ptr [[clang::lifetimebound]]) const
       -> T* _Nullable {
-      return (p_ptr.has_value() && p_ptr.type_id_ptr() == p_dyn_type_id_for<T>)
+      return (p_ptr.has_value() && p_ptr.type_id() == p_dyn_type_id_for<T>)
                 ? static_cast<T*>(p_ptr.m_p_value)
                 : nullptr;
    }
@@ -1741,8 +1737,7 @@ struct dyn_cast_impl {
    constexpr auto
    operator()(const_dyn_ptr<Methods...> p_ptr [[clang::lifetimebound]]) const
       -> T const* _Nullable {
-      return (p_ptr.has_value()
-              && p_ptr.type_descriptor() == p_dyn_type_id_for<T>)
+      return (p_ptr.has_value() && p_ptr.type_id() == p_dyn_type_id_for<T>)
                 ? static_cast<T const*>(p_ptr.m_p_value)
                 : nullptr;
    }
@@ -1760,7 +1755,7 @@ struct dyn_cast_impl {
    constexpr auto
    operator()(const_dyn_ref<Methods...> ref [[clang::lifetimebound]]) const
       -> T const* _Nullable {
-      return ref.p_type_id() == p_dyn_type_id_for<T>
+      return ref.type_id() == p_dyn_type_id_for<T>
                 ? static_cast<T const*>(ref.m_p_value)
                 : nullptr;
    }

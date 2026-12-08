@@ -268,7 +268,7 @@ $test(dyn_construct_value) {
       dyn_treat_count dyn{kitty{7}};
       cat::verify(dyn.has_value());
       cat::verify(cat::dyn_invoke<treat_count>(dyn) == 7);
-      cat::verify(dyn.type_descriptor() == cat::p_dyn_type_id_for<kitty>);
+      cat::verify(dyn.type_id() == cat::p_dyn_type_id_for<kitty>);
    }
 
    // Destructor called once for the held value, plus moves into storage.
@@ -291,7 +291,7 @@ $test(dyn_construct_in_place) {
 $test(dyn_construct_empty) {
    dyn_move_constructor_treat_count dyn;
    cat::verify(dyn.is_empty());
-   cat::verify(dyn.type_descriptor() == cat::p_dyn_type_id_for<void>);
+   cat::verify(dyn.type_id() == cat::p_dyn_type_id_for<void>);
 
    dyn.emplace<kitty>(99_i4);
    cat::verify(dyn.has_value());
@@ -505,7 +505,7 @@ $test(dyn_ref_basic) {
 $test(dyn_const_ref_basic) {
    kitty const v{99};
    cat::const_dyn_ref<treat_count> cref{v};
-   cat::verify(cref.p_type_id() == cat::p_dyn_type_id_for<kitty>);
+   cat::verify(cref.type_id() == cat::p_dyn_type_id_for<kitty>);
    cat::verify(cat::dyn_invoke<treat_count>(cref) == 99);
 
    // Conversion from non-const dyn_ref to const_dyn_ref.
@@ -520,13 +520,13 @@ $test(dyn_ptr_basic) {
    cat::dyn_ptr<treat_count, feed> empty;
    cat::verify(empty.is_empty());
    cat::verify(empty == nullptr);
-   cat::verify(empty.type_id_ptr() == cat::p_dyn_type_id_for<void>);
+   cat::verify(empty.type_id() == cat::p_dyn_type_id_for<void>);
 
    kitty v{12};
    cat::dyn_ptr<treat_count, feed> ptr{&v};
    cat::verify(ptr.has_value());
    cat::verify(ptr != nullptr);
-   cat::verify(ptr.type_id_ptr() == cat::p_dyn_type_id_for<kitty>);
+   cat::verify(ptr.type_id() == cat::p_dyn_type_id_for<kitty>);
 
    auto ref = *ptr;
    cat::verify(cat::dyn_invoke<treat_count>(ref) == 12);
@@ -542,7 +542,7 @@ $test(dyn_const_ptr_basic) {
    kitty v{33};
    cat::const_dyn_ptr<treat_count> cptr{&v};
    cat::verify(cptr.has_value());
-   cat::verify(cptr.type_descriptor() == cat::p_dyn_type_id_for<kitty>);
+   cat::verify(cptr.type_id() == cat::p_dyn_type_id_for<kitty>);
    cat::verify(cat::dyn_invoke<treat_count>(*cptr) == 33);
 
    // Convert from a dyn_ptr.
@@ -611,7 +611,7 @@ $test(dyn_multiple_methods) {
 
 // Type descriptor stability: two objects of the same type compare equal,
 // objects of different types compare unequal.
-$test(dyn_type_descriptors) {
+$test(dyn_type_ids) {
    kitty a{1};
    kitty b{2};
    puppy c{3};

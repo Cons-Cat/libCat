@@ -985,7 +985,7 @@ class [[clang::trivial_abi, gsl::Pointer]] basic_allocator_dyn
    is_equivalent(basic_allocator_dyn const& other) const -> bool
       requires(detail::contains_method<dyn_equals, Methods...>)
    {
-      if (m_p_allocator.type_id_ptr() != other.m_p_allocator.type_id_ptr()) {
+      if (m_p_allocator.type_id() != other.m_p_allocator.type_id()) {
          return false;
       }
       return dyn_invoke<dyn_equals>(*m_p_allocator, other.m_p_allocator.get());
