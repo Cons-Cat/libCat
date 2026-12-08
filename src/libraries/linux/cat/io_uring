@@ -445,8 +445,6 @@ class [[gsl::Owner]] io_uring {
    [[clang::reinitializes]]
    void
    free(cat::allocator_ref<Allocator> allocator) noexcept {
-      cat::scoped_assert_handler _ =
-         cat::detail::get_current_or_nothrow_assert_handler();
       cat::span<cat::byte> const memory = destroy();
       if (memory.data() != nullptr) {
          allocator.free_multi(memory);
@@ -466,8 +464,6 @@ class [[gsl::Owner]] io_uring {
    [[clang::reinitializes]]
    void
    cfree(cat::allocator_ref<Allocator> allocator) noexcept {
-      cat::scoped_assert_handler _ =
-         cat::detail::get_current_or_nothrow_assert_handler();
       cat::span<cat::byte> const memory = destroy();
       if (memory.data() != nullptr) {
          allocator.cfree_multi(memory);

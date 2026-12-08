@@ -793,8 +793,6 @@ class
             return;
          }
 
-         scoped_assert_handler _ =
-            detail::get_current_or_nothrow_assert_handler();
          this->erase_raw(0u, content_size());
       }
    }

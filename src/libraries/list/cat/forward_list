@@ -250,7 +250,6 @@ class [[clang::preferred_name(forward_list<T>), gsl::Owner]] basic_forward_list
    [[clang::reinitializes]]
    constexpr void
    free(allocator_ref<Allocator> allocator) noexcept {
-      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       clear();
       node_type* _Nullable p_current = m_storage.m_p_spare;
       while (p_current != nullptr) {

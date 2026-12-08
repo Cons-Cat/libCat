@@ -263,9 +263,6 @@ clone_parent:
 template <cat::is_allocator Allocator>
 void
 manual::process::free(cat::allocator_ref<Allocator> allocator) noexcept {
-   cat::scoped_assert_handler _ =
-      cat::detail::get_current_or_nothrow_assert_handler();
-
    if (m_p_stack_bottom != nullptr) {
       allocator.free_multi(
          cat::span<cat::byte>(
@@ -281,9 +278,6 @@ manual::process::free(cat::allocator_ref<Allocator> allocator) noexcept {
 template <cat::is_allocator Allocator>
 void
 manual::process::cfree(cat::allocator_ref<Allocator> allocator) noexcept {
-   cat::scoped_assert_handler _ =
-      cat::detail::get_current_or_nothrow_assert_handler();
-
    if (m_p_stack_bottom != nullptr) {
       allocator.cfree_multi(
          cat::span<cat::byte>(

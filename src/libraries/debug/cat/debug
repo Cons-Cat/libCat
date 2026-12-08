@@ -160,8 +160,7 @@ default_assert_handler(source_location const& callsite) noexcept(
    !__has_feature(cxx_exceptions)
 );
 
-// Prompt like `default_assert_handler()`, but without the option to throw. This
-// is installed in destructors and `swap()`s, which must not throw.
+// Prompt like `default_assert_handler()`, but without the option to throw.
 #ifndef CAT_NO_STACKTRACE
 // Tail call optimization puts `cat::fmt()` calls into the stack trace.
 [[clang::disable_tail_calls]]
@@ -173,22 +172,6 @@ nothrow_assert_handler(source_location const& callsite) noexcept;
 [[nodiscard]]
 auto
 current_assert_handler() noexcept -> assert_handler;
-
-namespace detail {
-// Get the assert handler at the caller's scope, but substitute
-// `nothrow_assert_handler()` for `default_assert_handler()` without
-// intercepting users' arbitrary assert handlers.
-[[nodiscard]]
-constexpr auto
-get_current_or_nothrow_assert_handler() noexcept -> assert_handler {
-   if consteval {
-      return nothrow_assert_handler;
-   }
-   assert_handler const p_handler = current_assert_handler();
-   return (p_handler == default_assert_handler) ? nothrow_assert_handler
-                                                : p_handler;
-}
-}  // namespace detail
 
 // This changes the process-wide fallback handler. This operation is atomic, but
 // not thread-safe. It's susceptible to data races, but will always store a

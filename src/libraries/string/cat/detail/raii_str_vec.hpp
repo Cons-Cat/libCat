@@ -730,7 +730,6 @@ class
 
    constexpr void
    swap(basic_str_vec& other) noexcept {
-      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       cat::assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }

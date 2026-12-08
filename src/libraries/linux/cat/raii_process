@@ -47,9 +47,6 @@ class basic_process {
    }
 
    ~basic_process() noexcept {
-      cat::scoped_assert_handler _ =
-         cat::detail::get_current_or_nothrow_assert_handler();
-
       if (m_core.is_empty()) {
          return;
       }

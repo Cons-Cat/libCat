@@ -30,7 +30,6 @@ mapped_file_handle::operator=(mapped_file_handle&& other) noexcept(
 }
 
 mapped_file_handle::~mapped_file_handle() noexcept {
-   scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
    auto _ = close();
 }
 

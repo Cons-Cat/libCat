@@ -195,7 +195,6 @@ basic_file_path
 
    constexpr void
    swap(basic_file_path& other) noexcept {
-      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       cat::assert(m_allocator == other.m_allocator);
       m_path.swap(other.m_path);
    }

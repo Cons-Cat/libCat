@@ -43,8 +43,6 @@ class [[nodiscard]] exception_defer {
    constexpr ~exception_defer() noexcept {
 #ifdef __cpp_exceptions
       if (!m_is_committed) {
-         scoped_assert_handler _ =
-            detail::get_current_or_nothrow_assert_handler();
          m_rollback();
       }
 #endif

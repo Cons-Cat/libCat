@@ -69,7 +69,6 @@ devec : public container_interface<devec<T, Allocator>, T>,
 
    constexpr void
    swap(devec& other) noexcept {
-      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
       assert(m_allocator == other.m_allocator);
       m_core.swap(other.m_core);
    }

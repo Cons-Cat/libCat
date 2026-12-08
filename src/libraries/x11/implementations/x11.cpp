@@ -339,9 +339,6 @@ x11::manual::connection::close_socket() noexcept -> bool {
 
 void
 x11::manual::connection::free(cat::allocator_dyn allocator) noexcept {
-   cat::scoped_assert_handler _ =
-      cat::detail::get_current_or_nothrow_assert_handler();
-
    if (close_socket()) {
       if (m_p_send != nullptr) {
          allocator.free_multi(cat::span<cat::byte>(m_p_send, m_send_capacity));

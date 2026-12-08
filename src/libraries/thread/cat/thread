@@ -159,8 +159,6 @@ struct thread {
    [[clang::reinitializes]]
    void
    free(allocator_ref<Allocator> allocator) noexcept {
-      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
-
 #ifdef CAT_USE_PTHREAD
       if (!is_empty()) {
          allocator.free_multi(m_handle.memory);
@@ -183,8 +181,6 @@ struct thread {
    [[clang::reinitializes]]
    void
    cfree(allocator_ref<Allocator> allocator) noexcept {
-      scoped_assert_handler _ = detail::get_current_or_nothrow_assert_handler();
-
 #ifdef CAT_USE_PTHREAD
       if (!is_empty()) {
          allocator.cfree_multi(m_handle.memory);
