@@ -543,5 +543,5 @@ cpu_temperature() -> cat::maybe<cat::int4>;
 template <>
 struct cat::enum_flag_trait<nix::clone_flags> : cat::true_trait {};
 
-#include "detail/syscalls.hpp"
+#include "detail/syscalls_nix.hpp"
 #include "implementations/syscall.tpp"

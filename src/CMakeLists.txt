@@ -502,7 +502,7 @@ set(CAT_HEADER_FILES
   ${CATLIB}/linux/cat/raii_process
   ${CATLIB}/linux/cat/detail/vdso.hpp
   ${CATLIB}/linux/cat/detail/io_uring.hpp
-  ${CATLIB}/linux/cat/detail/syscalls.hpp
+  ${CATLIB}/linux/cat/detail/syscalls_nix.hpp
   ${CATLIB}/list/cat/list
   ${CATLIB}/list/cat/raii_list
   ${CATLIB}/list/cat/forward_list
