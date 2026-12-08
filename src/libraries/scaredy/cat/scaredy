@@ -263,17 +263,12 @@ struct scaredy_compact_storage {
    constexpr scaredy_compact_storage(U&& input) : m_storage($fwd(input)) {
    }
 
-   constexpr scaredy_compact_storage(Error const& error) : m_error_code(error) {
-      if constexpr (stores_enum_error_as_value) {
-         m_storage = encode_error(error);
-      }
+   constexpr scaredy_compact_storage(Error const& error) {
+      store_error(error);
    }
 
-   constexpr scaredy_compact_storage(Error&& error)
-       : m_error_code(move(error)) {
-      if constexpr (stores_enum_error_as_value) {
-         m_storage = encode_error(error);
-      }
+   constexpr scaredy_compact_storage(Error&& error) {
+      store_error(move(error));
    }
 
    // It does not make sense for this class to have a `monostate_type`
@@ -297,21 +292,13 @@ struct scaredy_compact_storage {
 
    constexpr auto
    operator=(Error const& operand) -> scaredy_compact_storage& {
-      if constexpr (stores_enum_error_as_value) {
-         m_storage = encode_error(operand);
-      } else {
-         m_error_code = operand;
-      }
+      store_error(operand);
       return *this;
    }
 
    constexpr auto
    operator=(Error&& operand) -> scaredy_compact_storage& {
-      if constexpr (stores_enum_error_as_value) {
-         m_storage = encode_error(operand);
-      } else {
-         m_error_code = move(operand);
-      }
+      store_error(move(operand));
       return *this;
    }
 
@@ -381,6 +368,23 @@ struct scaredy_compact_storage {
          return 0;
       }
       return 1;
+   }
+
+ private:
+   template <typename U>
+   constexpr void
+   store_error(U&& error) {
+      if constexpr (stores_enum_error_as_value) {
+         m_storage = encode_error(error);
+      } else {
+         if !consteval {
+            __builtin_memset_inline(
+               addressof(m_storage), 0, sizeof(value_type)
+            );
+         }
+
+         m_error_code = $fwd(error);
+      }
    }
 
    union {
@@ -1433,7 +1437,6 @@ maybe(scaredy<T, Errors...>) -> maybe<detail::maybe_deduced_from_scaredy<T>>;
 template <typename T, typename... Errors>
 inline constexpr bool is_trivially_relocatable<scaredy<T, Errors...>> =
    is_trivially_copyable<scaredy<T, Errors...>>
-   || (detail::is_relocatable_member<T>
-       && (detail::is_relocatable_member<Errors> && ...));
+   || (detail::is_relocatable_member<T> && (detail::is_relocatable_member<Errors> && ...));
 
 }  // namespace cat
