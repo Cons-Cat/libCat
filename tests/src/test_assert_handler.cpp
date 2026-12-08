@@ -69,7 +69,7 @@ $test(assert_handler_block_scope) {
    block_hits = 0u;
 
    {
-      cat::scoped_assert_handler const guard(&block_handler);
+      cat::scoped_assert_handler const guard = &block_handler;
       cat::verify(cat::current_assert_handler() == &block_handler);
       cat::verify(false);
       cat::maybe<int4> held = 1;
@@ -85,10 +85,10 @@ $test(assert_handler_nested_blocks) {
    block_hits = 0u;
 
    {
-      cat::scoped_assert_handler const outer(&block_handler);
+      cat::scoped_assert_handler const outer = &block_handler;
       cat::verify(false);
       {
-         cat::scoped_assert_handler const inner(&inner_handler);
+         cat::scoped_assert_handler const inner = &inner_handler;
          cat::verify(false);
       }
       cat::verify(false);
@@ -176,7 +176,7 @@ $test(assert_handler_scope_precedence) {
    cat::verify(false);
 
    {
-      cat::scoped_assert_handler const block_guard(&block_handler);
+      cat::scoped_assert_handler const block_guard = &block_handler;
       cat::verify(false);
    }
 
@@ -196,7 +196,7 @@ $test(assert_handler_explicit_overrides_scope) {
    block_hits = 0u;
    explicit_hits = 0u;
 
-   cat::scoped_assert_handler const guard(&block_handler);
+   cat::scoped_assert_handler const guard = &block_handler;
    cat::verify(false, &explicit_handler);
    cat::verify(block_hits == 0u);
    cat::verify(explicit_hits == 1u);

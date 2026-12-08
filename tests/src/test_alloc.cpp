@@ -3770,7 +3770,7 @@ $test(alloc_multi_allocation_asserts) {
    cat::array<int4, 2u> values = {3, 5};
    allocation_assert_hits = 0u;
    {
-      cat::scoped_assert_handler const guard(&count_allocation_assert);
+      cat::scoped_assert_handler const guard = &count_allocation_assert;
       // Fewer bytes than the elements cover.
       cat::multi_allocation<int4> const too_small{values, sizeof(int4)};
    }
@@ -3778,7 +3778,7 @@ $test(alloc_multi_allocation_asserts) {
 
    allocation_assert_hits = 0u;
    {
-      cat::scoped_assert_handler const guard(&count_allocation_assert);
+      cat::scoped_assert_handler const guard = &count_allocation_assert;
       cat::multi_allocation<int4> const null{cat::span<int4>(), 0u};
    }
    cat::verify(allocation_assert_hits == 1u);

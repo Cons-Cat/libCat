@@ -97,7 +97,7 @@ count_undeclared_flag(cat::source_location const& /*unused*/) {
 $test(bitset_enum_undeclared_bit) {
    undeclared_flag_hits = 0u;
    {
-      cat::scoped_assert_handler const guard(&count_undeclared_flag);
+      cat::scoped_assert_handler const guard = &count_undeclared_flag;
       cat::bitset_enum<test_flags> flags;
       // No `test_flags` enumerator names bit 3.
       auto _ = static_cast<bool>(flags[static_cast<test_flags>(1u << 3u)]);
