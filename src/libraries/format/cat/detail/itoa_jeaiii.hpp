@@ -76,6 +76,7 @@ inline constexpr pair_jeaiii s_pairs[] = {
     : u < 1'000'000'000 ? F(8)                                    \
                         : F(9))
 
+[[gnu::noinline]]
 constexpr auto
 u32toa_jeaiii(uint4::raw_type u, char* b [[clang::lifetimebound]]) -> char* {
    uint8::raw_type t;
@@ -85,18 +86,18 @@ u32toa_jeaiii(uint4::raw_type u, char* b [[clang::lifetimebound]]) -> char* {
 constexpr auto
 i32toa_jeaiii(int4::raw_type i, char* b [[clang::lifetimebound]]) -> char* {
    uint4::raw_type u = i < 0 ? *b++ = '-', 0 - uint4::raw_type(i) : i;
-   uint8::raw_type t;
-   return LG(LZ);
+   return u32toa_jeaiii(u, b);
 }
 
+[[gnu::noinline]]
 constexpr auto
 u64toa_jeaiii(uint8::raw_type n, char* b [[clang::lifetimebound]]) -> char* {
+   if (uint4::raw_type(n >> 32) == 0) {
+      return u32toa_jeaiii(uint4::raw_type(n), b);
+   }
+
    uint4::raw_type u;
    uint8::raw_type t;
-
-   if (uint4::raw_type(n >> 32) == 0) {
-      return u = uint4::raw_type(n), LG(LZ);
-   }
 
    uint8::raw_type a = n / 100'000'000;
 

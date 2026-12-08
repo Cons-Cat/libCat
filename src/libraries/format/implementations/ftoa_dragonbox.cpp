@@ -19,8 +19,6 @@
 
 #include <cat/detail/ftoa_dragonbox.hpp>
 
-#include <cat/memory>
-
 #define JKJ_FORCEINLINE inline __attribute__((always_inline))
 
 namespace cat::detail::dragonbox {
@@ -92,8 +90,8 @@ print_9_digits(
                buffer[1] = '.';
                exponent += 2;
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 2, 2u
+               __builtin_memcpy_inline(
+                  buffer + 2, radix_100_table + int(prod >> 32) * 2, 2
                );
                buffer += 4;
             }
@@ -104,8 +102,8 @@ print_9_digits(
                buffer[2] = radix_100_table[two_digits * 2 + 1];
                exponent += 3;
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 3, 2u
+               __builtin_memcpy_inline(
+                  buffer + 3, radix_100_table + int(prod >> 32) * 2, 2
                );
                buffer += 5;
             }
@@ -120,12 +118,12 @@ print_9_digits(
                buffer[1] = '.';
                exponent += 4;
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 2, 2u
+               __builtin_memcpy_inline(
+                  buffer + 2, radix_100_table + int(prod >> 32) * 2, 2
                );
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 4, 2u
+               __builtin_memcpy_inline(
+                  buffer + 4, radix_100_table + int(prod >> 32) * 2, 2
                );
                buffer += 6;
             }
@@ -136,12 +134,12 @@ print_9_digits(
                buffer[2] = radix_100_table[two_digits * 2 + 1];
                exponent += 5;
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 3, 2u
+               __builtin_memcpy_inline(
+                  buffer + 3, radix_100_table + int(prod >> 32) * 2, 2
                );
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 5, 2u
+               __builtin_memcpy_inline(
+                  buffer + 5, radix_100_table + int(prod >> 32) * 2, 2
                );
                buffer += 7;
             }
@@ -159,16 +157,16 @@ print_9_digits(
                buffer[1] = '.';
                exponent += 6;
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 2, 2u
+               __builtin_memcpy_inline(
+                  buffer + 2, radix_100_table + int(prod >> 32) * 2, 2
                );
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 4, 2u
+               __builtin_memcpy_inline(
+                  buffer + 4, radix_100_table + int(prod >> 32) * 2, 2
                );
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 6, 2u
+               __builtin_memcpy_inline(
+                  buffer + 6, radix_100_table + int(prod >> 32) * 2, 2
                );
                buffer += 8;
             }
@@ -179,16 +177,16 @@ print_9_digits(
                buffer[2] = radix_100_table[two_digits * 2 + 1];
                exponent += 7;
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 3, 2u
+               __builtin_memcpy_inline(
+                  buffer + 3, radix_100_table + int(prod >> 32) * 2, 2
                );
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 5, 2u
+               __builtin_memcpy_inline(
+                  buffer + 5, radix_100_table + int(prod >> 32) * 2, 2
                );
                prod = uint4::raw_type(prod) * uint8::raw_type(100);
-               copy_memory_scalar(
-                  radix_100_table + int(prod >> 32) * 2, buffer + 7, 2u
+               __builtin_memcpy_inline(
+                  buffer + 7, radix_100_table + int(prod >> 32) * 2, 2
                );
                buffer += 9;
             }
@@ -201,20 +199,20 @@ print_9_digits(
             exponent += 8;
 
             prod = uint4::raw_type(prod) * uint8::raw_type(100);
-            copy_memory_scalar(
-               radix_100_table + int(prod >> 32) * 2, buffer + 2, 2u
+            __builtin_memcpy_inline(
+               buffer + 2, radix_100_table + int(prod >> 32) * 2, 2
             );
             prod = uint4::raw_type(prod) * uint8::raw_type(100);
-            copy_memory_scalar(
-               radix_100_table + int(prod >> 32) * 2, buffer + 4, 2u
+            __builtin_memcpy_inline(
+               buffer + 4, radix_100_table + int(prod >> 32) * 2, 2
             );
             prod = uint4::raw_type(prod) * uint8::raw_type(100);
-            copy_memory_scalar(
-               radix_100_table + int(prod >> 32) * 2, buffer + 6, 2u
+            __builtin_memcpy_inline(
+               buffer + 6, radix_100_table + int(prod >> 32) * 2, 2
             );
             prod = uint4::raw_type(prod) * uint8::raw_type(100);
-            copy_memory_scalar(
-               radix_100_table + int(prod >> 32) * 2, buffer + 8, 2u
+            __builtin_memcpy_inline(
+               buffer + 8, radix_100_table + int(prod >> 32) * 2, 2
             );
             buffer += 10;
          }
@@ -232,7 +230,7 @@ to_chars<float, default_float_traits<float>>(
 
    // Print exponent and return.
    if (exponent < 0) {
-      copy_memory_scalar("E-", buffer, 2u);
+      __builtin_memcpy_inline(buffer, "E-", 2);
       buffer += 2;
       exponent = -exponent;
    } else {
@@ -241,7 +239,7 @@ to_chars<float, default_float_traits<float>>(
    }
 
    if (exponent >= 10) {
-      copy_memory_scalar(&radix_100_table[exponent * 2], buffer, 2u);
+      __builtin_memcpy_inline(buffer, &radix_100_table[exponent * 2], 2);
       buffer += 2;
    } else {
       buffer[0] = (char)('0' + exponent);
@@ -279,19 +277,27 @@ to_chars<double, default_float_traits<double>>(
       prod += 1;
       exponent += 8;
 
-      copy_memory_scalar(radix_100_table + int(prod >> 32) * 2, buffer + 0, 2u);
+      __builtin_memcpy_inline(
+         buffer + 0, radix_100_table + int(prod >> 32) * 2, 2
+      );
       prod = uint4::raw_type(prod) * uint8::raw_type(100);
-      copy_memory_scalar(radix_100_table + int(prod >> 32) * 2, buffer + 2, 2u);
+      __builtin_memcpy_inline(
+         buffer + 2, radix_100_table + int(prod >> 32) * 2, 2
+      );
       prod = uint4::raw_type(prod) * uint8::raw_type(100);
-      copy_memory_scalar(radix_100_table + int(prod >> 32) * 2, buffer + 4, 2u);
+      __builtin_memcpy_inline(
+         buffer + 4, radix_100_table + int(prod >> 32) * 2, 2
+      );
       prod = uint4::raw_type(prod) * uint8::raw_type(100);
-      copy_memory_scalar(radix_100_table + int(prod >> 32) * 2, buffer + 6, 2u);
+      __builtin_memcpy_inline(
+         buffer + 6, radix_100_table + int(prod >> 32) * 2, 2
+      );
       buffer += 8;
    }
 
    // Print exponent and return.
    if (exponent < 0) {
-      copy_memory_scalar("E-", buffer, 2u);
+      __builtin_memcpy_inline(buffer, "E-", 2);
       buffer += 2;
       exponent = -exponent;
    } else {
@@ -307,11 +313,11 @@ to_chars<double, default_float_traits<double>>(
       auto d1 = prod >> 16;
       prod = uint2::raw_type(prod) * uint4::raw_type(5);  // * 10
       auto d2 = prod >> 15;                               // >> 16
-      copy_memory_scalar(&radix_100_table[d1 * 2], buffer, 2u);
+      __builtin_memcpy_inline(buffer, &radix_100_table[d1 * 2], 2);
       buffer[2] = char('0' + d2);
       buffer += 3;
    } else if (exponent >= 10) {
-      copy_memory_scalar(&radix_100_table[exponent * 2], buffer, 2u);
+      __builtin_memcpy_inline(buffer, &radix_100_table[exponent * 2], 2);
       buffer += 2;
    } else {
       buffer[0] = char('0' + exponent);
@@ -329,7 +335,7 @@ to_chars(float value, char* _Nonnull buffer) -> char* _Nonnull {
 
 auto
 to_chars(double value, char* _Nonnull buffer) -> char* _Nonnull {
-   return to_chars<double>(value, buffer);
+   return to_chars<double>(value, buffer, policy::cache::compact);
 }
 }  // namespace cat::detail::dragonbox
 

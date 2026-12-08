@@ -14,28 +14,33 @@ namespace cat {
 template <is_integral T>
    requires(!is_bool<T>)
 constexpr auto
-to_chars(T value) -> str_inplace<detail::to_chars_integer_capacity<T>> {
+detail::integer_to_chars(T value, char* _Nonnull p_begin) -> char* _Nonnull {
    auto const raw = make_raw_arithmetic(value);
    using raw_type = __typeof_unqual(raw);
 
-   str_inplace<detail::to_chars_integer_capacity<T>> string;
-   string.resize_uninit(string.capacity()).verify();
-   char* const p_begin = string.data();
-   char* p_end;
-
    if constexpr (sizeof(T) <= 4u && is_signed<raw_type>) {
-      p_end = detail::i32toa_jeaiii(raw, p_begin);
+      return detail::i32toa_jeaiii(raw, p_begin);
    } else if constexpr (sizeof(T) <= 4u) {
-      p_end = detail::u32toa_jeaiii(raw, p_begin);
+      return detail::u32toa_jeaiii(raw, p_begin);
    } else if constexpr (sizeof(T) == 8u && is_signed<raw_type>) {
-      p_end = detail::i64toa_jeaiii(raw, p_begin);
+      return detail::i64toa_jeaiii(raw, p_begin);
    } else {
       static_assert(sizeof(T) == 8u);
-      p_end = detail::u64toa_jeaiii(raw, p_begin);
+      return detail::u64toa_jeaiii(raw, p_begin);
    }
+}
+
+template <is_integral T>
+   requires(!is_bool<T>)
+constexpr auto
+to_chars(T value) -> str_inplace<detail::to_chars_integer_capacity<T>> {
+   str_inplace<detail::to_chars_integer_capacity<T>> string;
+   auto _ = string.resize_uninit(string.capacity());
+   char* const p_begin = string.data();
+   char* const p_end = detail::integer_to_chars(value, p_begin);
 
    // Shrink to fit the data that was written in.
-   string.resize(idx(p_end - p_begin)).verify();
+   auto _ = string.resize(idx(p_end - p_begin));
    return string;
 }
 

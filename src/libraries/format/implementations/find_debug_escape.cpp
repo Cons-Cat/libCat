@@ -113,7 +113,7 @@ append_escaped_loop(
    }
 
    char const* p_current = string.data();
-   char const* const p_end = p_current + string.size().raw;
+   char const* const p_end = p_current + string.size();
    while (p_current != p_end) {
       char const* _Nonnull const p_escape = find(p_current, p_end, quote);
       if (p_escape != p_current) {
