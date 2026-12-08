@@ -302,7 +302,14 @@ template <typename T, typename U = unsigned char>
    requires(is_implicit_lifetime<T> && sizeof(U) == 1)
 constexpr void
 set_object(T& object, U value) {
-   fill_memory(__builtin_addressof(object), value, sizeof(T));
+   if !consteval {
+      __builtin_memset_inline(
+         __builtin_addressof(object), __builtin_bit_cast(unsigned char, value),
+         sizeof(T)
+      );
+   } else {
+      fill_memory(__builtin_addressof(object), value, sizeof(T));
+   }
 }
 
 // Zero out all bytes in a trivial object. This function cannot be
@@ -322,7 +329,11 @@ template <typename T>
    requires(is_implicit_lifetime<T>)
 constexpr void
 zero_object(T& object) noexcept {
-   zero_memory(__builtin_addressof(object), sizeof(T));
+   if !consteval {
+      __builtin_memset_inline(__builtin_addressof(object), 0, sizeof(T));
+   } else {
+      zero_memory(__builtin_addressof(object), sizeof(T));
+   }
 }
 
 // Zero out all bytes in a trivial object. This function cannot be
