@@ -404,7 +404,12 @@ namespace detail {
 // TODO: Include halfs, `_Float16`, `__fp16`, `__bf16`, etc.
 template <typename T>
 inline constexpr bool is_floating_point_detail =
-   is_either<T, float, double, long double, __float128>;
+   is_either<T, float, double, long double>;
+
+#ifdef __SIZEOF_FLOAT128__
+template <>
+inline constexpr bool is_floating_point_detail<__float128> = true;
+#endif
 
 template <typename T, auto policy, auto quantity>
 inline constexpr bool is_floating_point_detail<basic_int<T, policy, quantity>> =

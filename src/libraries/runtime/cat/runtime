@@ -236,9 +236,11 @@ extern "C" auto
 // NOLINTNEXTLINE
 __floattixf(__int128_t value) -> long double;
 
+#ifdef __SIZEOF_FLOAT128__
 extern "C" auto
 // NOLINTNEXTLINE
 __floattitf(__int128_t value) -> __float128;
+#endif
 
 extern "C" auto
 // NOLINTNEXTLINE
@@ -252,9 +254,11 @@ extern "C" auto
 // NOLINTNEXTLINE
 __floatuntixf(__uint128_t value) -> long double;
 
+#ifdef __SIZEOF_FLOAT128__
 extern "C" auto
 // NOLINTNEXTLINE
 __floatuntitf(__uint128_t value) -> __float128;
+#endif
 
 extern "C" auto
 // NOLINTNEXTLINE
@@ -268,9 +272,11 @@ extern "C" auto
 // NOLINTNEXTLINE
 __fixxfti(long double value) -> __int128_t;
 
+#ifdef __SIZEOF_FLOAT128__
 extern "C" auto
 // NOLINTNEXTLINE
 __fixtfti(__float128 value) -> __int128_t;
+#endif
 
 extern "C" auto
 // NOLINTNEXTLINE
@@ -284,6 +290,7 @@ extern "C" auto
 // NOLINTNEXTLINE
 __fixunsxfti(long double value) -> __uint128_t;
 
+#ifdef __SIZEOF_FLOAT128__
 extern "C" auto
 // NOLINTNEXTLINE
 __fixunstfti(__float128 value) -> __uint128_t;
@@ -291,6 +298,7 @@ __fixunstfti(__float128 value) -> __uint128_t;
 extern "C" auto
 // NOLINTNEXTLINE
 __eqtf2(__float128 first, __float128 second) -> int;
+#endif
 
 class jmp_buffer {
    // This buffer layout should vary by all ISAs.
