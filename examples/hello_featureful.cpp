@@ -1,10 +1,8 @@
-#include <cat/debug>
-#include <cat/format>
 #include <cat/allocator_page>
-#include <cat/string>
+#include <cat/format>
 
 auto
 main() -> int {
    auto pager = cat::allocator_page();
-   auto _ = cat::print_fmt(pager, "Meow, world!\n").verify();
+   cat::print_fmt<cat::allocator_page>(pager, "Meow, world!\n").verify();
 }
