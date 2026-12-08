@@ -1,8 +1,9 @@
-#include <cat/allocator_page>
+#include <cat/allocator_inplace>
 #include <cat/format>
 
 auto
 main() -> int {
-   auto pager = cat::allocator_page();
-   cat::print_fmt<cat::allocator_page>(pager, "Meow, world!\n").verify();
+   auto alloc = cat::allocator_inplace<32u>();
+   cat::print_fmt<cat::allocator_inplace<32u>>(alloc, "Meow, world!\n")
+      .verify();
 }
