@@ -380,7 +380,6 @@ launder(void const volatile* _Nullable) = delete;
 constexpr void
 launder(decltype(nullptr)) = delete;
 
-
 }  // namespace cat
 
 #include "../implementations/copy_memory.tpp"

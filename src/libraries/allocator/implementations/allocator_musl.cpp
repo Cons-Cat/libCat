@@ -1914,8 +1914,8 @@ basic_allocator_musl<is_shared>::grow(
    context* const p_context = m_p_context.order_acquire();
    verify(p_context != nullptr);
    byte* p_allocation = allocation.data();
-   idx const old_bytes = is_shared ? recorded_allocation_bytes(p_allocation)
-                                   : allocation.size();
+   idx const old_bytes =
+      is_shared ? recorded_allocation_bytes(p_allocation) : allocation.size();
    bool const resized = p_context->resize_in_place(
       p_allocation, old_bytes == 0u ? 1u : old_bytes,
       new_bytes == 0u ? 1u : new_bytes, false
@@ -1931,8 +1931,8 @@ basic_allocator_musl<is_shared>::grow_feedback(
    context* const p_context = m_p_context.order_acquire();
    verify(p_context != nullptr);
    byte* p_allocation = allocation.data();
-   idx const old_bytes = is_shared ? recorded_allocation_bytes(p_allocation)
-                                   : allocation.size();
+   idx const old_bytes =
+      is_shared ? recorded_allocation_bytes(p_allocation) : allocation.size();
    uword usable_bytes;
    bool const resized = p_context->resize_in_place(
       p_allocation, old_bytes == 0u ? 1u : old_bytes,

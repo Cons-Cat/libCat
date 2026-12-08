@@ -838,9 +838,11 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
          return allocator_errors::bad_alloc;
       }
 
-      if (grow_in_place(
-             allocator, minimum_capacity, gap_position, gap_count, fill_gap
-          )) {
+      if (
+         grow_in_place(
+            allocator, minimum_capacity, gap_position, gap_count, fill_gap
+         )
+      ) {
          return monostate;
       }
 

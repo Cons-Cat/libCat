@@ -5,10 +5,10 @@
 #include <cat/format>
 #include <cat/iterable>
 #include <cat/meta>
+#include <cat/raii_vec>
 #include <cat/scan_str>
 #include <cat/string>
 #include <cat/utility>
-#include <cat/raii_vec>
 #include <cat/vec>
 
 #include "../allocator_failing.hpp"
@@ -2943,6 +2943,7 @@ $test(vec_swap_inline_throwing_relocation) {
    right.free(g_tests_alloc);
    cat::verify(fragile::live == 0);
 }
+
 namespace {
 struct relocatable_fragile : fragile {
    using fragile::fragile;
@@ -2950,8 +2951,7 @@ struct relocatable_fragile : fragile {
 }  // namespace
 
 template <>
-inline constexpr bool cat::is_trivially_relocatable<relocatable_fragile> =
-   true;
+inline constexpr bool cat::is_trivially_relocatable<relocatable_fragile> = true;
 
 $test(relocatable_vec_insert_restores_on_throw) {
    fragile::live = 0;

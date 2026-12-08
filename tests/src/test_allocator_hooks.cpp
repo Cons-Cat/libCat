@@ -654,8 +654,7 @@ $test(allocator_dyn_zeroed_allocations) {
 $test(allocator_resalloc_multi_grows_in_place) {
    allocator_failing failing;
    cat::allocator_ref allocator(failing);
-   cat::span elements =
-      allocator.alloc_multi_uninit<counted>(13u).verify();
+   cat::span elements = allocator.alloc_multi_uninit<counted>(13u).verify();
    for (idx i; i < 13u; ++i) {
       new (elements.data() + i) counted(int4(i));
    }

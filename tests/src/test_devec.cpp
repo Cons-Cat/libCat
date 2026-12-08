@@ -1,8 +1,8 @@
 #include <cat/allocator_linear>
 #include <cat/allocator_null>
 #include <cat/devec>
-#include <cat/raii_devec>
 #include <cat/iterable>
+#include <cat/raii_devec>
 #include <cat/random>
 #include <cat/vec>
 
