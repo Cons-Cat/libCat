@@ -5,12 +5,20 @@ namespace {
 constinit cat::assert_handler process_assert_handler =
    cat::default_assert_handler;
 
-thread_local constinit void (*_Nullable thread_assert_handler)(
-   cat::source_location const&
-) = nullptr;
+// TODO: Windows targets do not support `thread_local` yet, so these are
+// process-wide there.
+#ifndef _WIN32
+thread_local
+#endif
+   constinit void (*_Nullable thread_assert_handler)(
+      cat::source_location const&
+   ) = nullptr;
 
-thread_local constinit cat::detail::
-   assert_handler_frame* _Nullable p_assert_handler_frames = nullptr;
+#ifndef _WIN32
+thread_local
+#endif
+   constinit cat::detail::
+      assert_handler_frame* _Nullable p_assert_handler_frames = nullptr;
 
 }  // namespace
 

@@ -23,18 +23,29 @@ if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS 23)
 endif()
 
 # Clang accepts `-fexec-charset`, but only UTF-8. Confirm before relying on it.
-include(CheckCXXCompilerFlag)
-check_cxx_compiler_flag(-fexec-charset=UTF-8 CAT_HAS_FEXEC_CHARSET_UTF8)
-if (NOT CAT_HAS_FEXEC_CHARSET_UTF8)
-  message(FATAL_ERROR
-    "libCat requires `-fexec-charset=UTF-8` "
-    "(`${CMAKE_CXX_COMPILER}` rejected it).")
+# `clang-cl` spells both of these as `/utf-8`.
+if (NOT MSVC)
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag(-fexec-charset=UTF-8 CAT_HAS_FEXEC_CHARSET_UTF8)
+  if (NOT CAT_HAS_FEXEC_CHARSET_UTF8)
+    message(FATAL_ERROR
+      "libCat requires `-fexec-charset=UTF-8` "
+      "(`${CMAKE_CXX_COMPILER}` rejected it).")
+  endif()
+  check_cxx_compiler_flag(-finput-charset=UTF-8 CAT_HAS_FINPUT_CHARSET_UTF8)
+  if (NOT CAT_HAS_FINPUT_CHARSET_UTF8)
+    message(FATAL_ERROR
+      "libCat requires `-finput-charset=UTF-8` "
+      "(`${CMAKE_CXX_COMPILER}` rejected it).")
+  endif()
 endif()
-check_cxx_compiler_flag(-finput-charset=UTF-8 CAT_HAS_FINPUT_CHARSET_UTF8)
-if (NOT CAT_HAS_FINPUT_CHARSET_UTF8)
-  message(FATAL_ERROR
-    "libCat requires `-finput-charset=UTF-8` "
-    "(`${CMAKE_CXX_COMPILER}` rejected it).")
+
+# TODO: Windows targets do not support these runtime features yet.
+if (WIN32)
+  set(CAT_NO_EXCEPTIONS ON)
+  set(CAT_NO_VDSO ON)
+  set(CAT_NO_SIGNAL_HANDLER ON)
+  set(CAT_THREAD_LOCAL_SIZE 0)
 endif()
 
 # Unconditional ASan-runtime probe. One source of truth for the opt-in check
@@ -139,7 +150,10 @@ if (CAT_USE_SCCACHE)
 endif()
 
 # Bitcode-aware AR/RANLIB so `libcat.a` stays loadable by LTO and `clang-repl`.
-include(${CMAKE_SOURCE_DIR}/cmake/llvm_archivers.cmake)
+# `clang-cl` archives with `llvm-lib` instead.
+if (NOT MSVC)
+  include(${CMAKE_SOURCE_DIR}/cmake/llvm_archivers.cmake)
+endif()
 
 option(CAT_NO_EXCEPTIONS "Disable C++ exceptions and unwind tables." OFF)
 if(NOT CAT_NO_EXCEPTIONS AND CAT_THREAD_LOCAL_SIZE STREQUAL "0")
@@ -163,22 +177,48 @@ option(CAT_NO_SIGNAL_HANDLER
 # `cat` `INTERFACE`). `INTERNAL` = libCat's own warnings/diagnostics/per- config
 # codegen (`PRIVATE` on `cat-impl`, re-propagated to in-tree tests/ examples via
 # `cat-tests`/`cat-examples`). External users only inherit `ESSENTIAL`.
+if (MSVC)
+  list(
+    APPEND CAT_CXX_FLAGS_ESSENTIAL
+    # `clang-cl` has no `gnu++26` spelling of its own.
+    /clang:-std=gnu++26
+    # Do not reference the C runtime.
+    /Zl
+    /GS-
+    /GR-
+    /EHs-c-
+    /utf-8
+  )
+else()
+  list(
+    APPEND CAT_CXX_FLAGS_ESSENTIAL
+    # Disable linking libC symbols.
+    -nostdlib
+    -nostdlib++
+    # Exception support is on by default; RTTI language features stay disabled.
+    -fno-rtti
+    $<IF:$<BOOL:${CAT_NO_EXCEPTIONS}>,-fno-exceptions,-fexceptions>
+    $<IF:$<BOOL:${CAT_NO_EXCEPTIONS}>,-fno-asynchronous-unwind-tables,-fasynchronous-unwind-tables>
+    $<$<BOOL:${CAT_NO_EXCEPTIONS}>:-fno-unwind-tables>
+
+    # Ordinary `char` / `str_*` literals are UTF-8. That's an important property for
+    # libCat. This is Clang's default on all platforms, but it's an explicit precondition.
+    -finput-charset=UTF-8
+    -fexec-charset=UTF-8
+  )
+endif()
+
+if (WIN32)
+  # TODO: Windows targets do not support these runtime features yet.
+  list(
+    APPEND CAT_CXX_FLAGS_ESSENTIAL
+    -DCAT_NO_STATIC_CONSTRUCTORS
+    -DCAT_NO_SYSCALL_CHECKS
+  )
+endif()
+
 list(
   APPEND CAT_CXX_FLAGS_ESSENTIAL
-  # Disable linking libC symbols.
-  -nostdlib
-  -nostdlib++
-  # Exception support is on by default; RTTI language features stay disabled.
-  -fno-rtti
-  $<IF:$<BOOL:${CAT_NO_EXCEPTIONS}>,-fno-exceptions,-fexceptions>
-  $<IF:$<BOOL:${CAT_NO_EXCEPTIONS}>,-fno-asynchronous-unwind-tables,-fasynchronous-unwind-tables>
-  $<$<BOOL:${CAT_NO_EXCEPTIONS}>:-fno-unwind-tables>
-
-  # Ordinary `char` / `str_*` literals are UTF-8. That's an important property for
-  # libCat. This is Clang's default on all platforms, but it's an explicit precondition.
-  -finput-charset=UTF-8
-  -fexec-charset=UTF-8
-
   # Enable CPU intrinsics:
   # TODO: These should be optional, like SIMD flags.
   #-mfma
@@ -199,8 +239,10 @@ endif()
 
 list(
   APPEND CAT_CXX_FLAGS_COMMON
-  # Enable most warnings.
-  -Wall -Wextra
+  # Enable most warnings. `clang-cl` spells `-Wall` as `/W4`, because its own
+  # `-Wall` means `-Weverything`.
+  $<IF:$<BOOL:${MSVC}>,/W4,-Wall>
+  -Wextra
   -Wimplicit-fallthrough
   -Wno-unused-function
   -Wno-missing-braces # This breaks `cat::tuple`.
@@ -238,24 +280,33 @@ endif()
 
 list(
   APPEND CAT_CXX_FLAGS_DEBUG
-  -ggdb3
-  -gfull
+  $<$<NOT:$<BOOL:${MSVC}>>:-ggdb3>
+  $<$<NOT:$<BOOL:${MSVC}>>:-gfull>
   # Emit every class in full wherever it is used. Otherwise, Clang only emits a
   # class whose constructors are always inlined, such as `overflow_reference`,
   # as a declaration, which debuggers cannot print.
   -fstandalone-debug
 )
 
-list(
-  APPEND CAT_CXX_FLAGS_RELEASE
-  # Remove unused symbols.
-  -ffunction-sections -fdata-sections
-  # TODO: Consider why no-plt instead of relro.
-  -fno-plt
+if (MSVC)
+  list(
+    APPEND CAT_CXX_FLAGS_RELEASE
+    # Remove unused symbols.
+    /Gy /Gw
+    $<IF:$<BOOL:${CAT_NO_STACKTRACE}>,/Oy,/Oy->
+  )
+else()
+  list(
+    APPEND CAT_CXX_FLAGS_RELEASE
+    # Remove unused symbols.
+    -ffunction-sections -fdata-sections
+    # TODO: Consider why no-plt instead of relro.
+    -fno-plt
 
-  # Without stack traces, `%rsp` can be reallocated for lower register pressure.
-  $<IF:$<BOOL:${CAT_NO_STACKTRACE}>,-fomit-frame-pointer,-fno-omit-frame-pointer>
-)
+    # Without stack traces, `%rsp` can be reallocated for lower register pressure.
+    $<IF:$<BOOL:${CAT_NO_STACKTRACE}>,-fomit-frame-pointer,-fno-omit-frame-pointer>
+  )
+endif()
 
 list(
   APPEND CAT_CXX_FLAGS_RELWITHDEBINFO
@@ -267,7 +318,8 @@ list(
 # conditional adds `-fvisibility=hidden` only to `Release` (`RelWithDebInfo`
 # already captured the list above), keeping `RelWithDebInfo` inspectable in
 # tools like `nm` or debuggers.
-if (NOT CAT_USE_ASAN AND NOT CAT_USE_UBSAN AND NOT CAT_USE_TSAN)
+# TODO: Enable LTO for `clang-cl`.
+if (NOT CAT_USE_ASAN AND NOT CAT_USE_UBSAN AND NOT CAT_USE_TSAN AND NOT MSVC)
   list(
     APPEND CAT_CXX_FLAGS_RELEASE
     -flto=auto
@@ -303,38 +355,54 @@ list(
   ${CAT_CXX_FLAGS_INTERNAL}
 )
 
-list(
-  APPEND CAT_LINK_OPTIONS_COMMON
-  # This is required to prevent duplicate symbols.
-  -nostdlib
-  $<$<NOT:$<BOOL:${CAT_NO_EXCEPTIONS}>>:-Wl,--eh-frame-hdr>
-)
+if (MSVC)
+  list(
+    APPEND CAT_LINK_OPTIONS_COMMON
+    /NODEFAULTLIB
+    "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:/ENTRY:_start>"
+    "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:/SUBSYSTEM:CONSOLE>"
+  )
 
-list(
-  APPEND CAT_LINK_OPTIONS_RELEASE
-  # Remove unused symbols.
-  -Wl,-z,noseparate-code,--gc-sections
-  # Bump LTO codegen optimization above lld's default of `-O2`.
-  -Wl,--lto-O3
-  # Eager binding pairs with `--gc-sections` to fold lazy PLT stubs.
-  -Wl,-z,now
-  # Identical-code folding for redundant shims.
-  -Wl,--icf=safe
-  # Drop the 36-byte `.note.gnu.build-id` section. Useful for distros that
-  # ship debug symbol packages, but libCat's tests and examples don't.
-  -Wl,--build-id=none
-  # This drops the 4096-byte aligned `GNU_RELRO` segment and `.relro_padding` outright.
-  -Wl,-z,norelro
-  # If a Release link does end up with dynamic symbols (sanitizer or
-  # `CAT_USE_SHARED` builds), `sysv` hashes are smaller than the default `gnu` style for
-  # the small symbol counts libCat consumers produce.
-  -Wl,--hash-style=sysv
-)
+  list(
+    APPEND CAT_LINK_OPTIONS_RELEASE
+    # Remove unused symbols and fold identical code.
+    /OPT:REF
+    /OPT:ICF
+  )
+else()
+  list(
+    APPEND CAT_LINK_OPTIONS_COMMON
+    # This is required to prevent duplicate symbols.
+    -nostdlib
+    $<$<NOT:$<BOOL:${CAT_NO_EXCEPTIONS}>>:-Wl,--eh-frame-hdr>
+  )
+
+  list(
+    APPEND CAT_LINK_OPTIONS_RELEASE
+    # Remove unused symbols.
+    -Wl,-z,noseparate-code,--gc-sections
+    # Bump LTO codegen optimization above lld's default of `-O2`.
+    -Wl,--lto-O3
+    # Eager binding pairs with `--gc-sections` to fold lazy PLT stubs.
+    -Wl,-z,now
+    # Identical-code folding for redundant shims.
+    -Wl,--icf=safe
+    # Drop the 36-byte `.note.gnu.build-id` section. Useful for distros that
+    # ship debug symbol packages, but libCat's tests and examples don't.
+    -Wl,--build-id=none
+    # This drops the 4096-byte aligned `GNU_RELRO` segment and `.relro_padding` outright.
+    -Wl,-z,norelro
+    # If a Release link does end up with dynamic symbols (sanitizer or
+    # `CAT_USE_SHARED` builds), `sysv` hashes are smaller than the default `gnu` style for
+    # the small symbol counts libCat consumers produce.
+    -Wl,--hash-style=sysv
+  )
+endif()
 
 # `-static`, `--no-pie`, and `-Wl,-N` (omagic) can't be used under any
 # dynamic linking scenario.
 if (NOT CAT_USE_SHARED AND NOT CAT_USE_ASAN AND NOT CAT_USE_UBSAN
-    AND NOT CAT_USE_PTHREAD AND NOT CAT_USE_TSAN)
+    AND NOT CAT_USE_PTHREAD AND NOT CAT_USE_TSAN AND NOT WIN32)
   list(
     APPEND CAT_LINK_OPTIONS_RELEASE
     "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-static>"
@@ -368,8 +436,9 @@ list(
 # consumer `CAT_NO_ARGC_ARGV` define.
 add_library(cat INTERFACE)
 
-# C++26 + GNU extensions.
-set(CAT_CXX_STANDARD_FEATURE cxx_std_26)
+# C++26 + GNU extensions. `clang-cl` gets `gnu++26` from
+# `CAT_CXX_FLAGS_ESSENTIAL` instead.
+set(CAT_CXX_STANDARD_FEATURE $<$<NOT:$<BOOL:${MSVC}>>:cxx_std_26>)
 target_compile_features(cat INTERFACE ${CAT_CXX_STANDARD_FEATURE})
 set_target_properties(cat PROPERTIES CXX_EXTENSIONS ON)
 
@@ -437,11 +506,11 @@ if (CAT_PCH)
     "${CMAKE_SOURCE_DIR}/src/libraries/debug/cat/debug"
     "${CMAKE_SOURCE_DIR}/src/libraries/utility/cat/propagate"
     "${CMAKE_SOURCE_DIR}/src/libraries/string/cat/detail/str_span.hpp"
-    "${CMAKE_SOURCE_DIR}/src/libraries/linux/cat/linux")
+    "${CMAKE_SOURCE_DIR}/src/libraries/$<IF:$<BOOL:${WIN32}>,windows/cat/windows,linux/cat/linux>")
   # `PRIVATE` on `cat-impl` so external consumers of `cat::cat` don't inherit
   # PCH machinery. In-tree tests/examples opt-in via `REUSE_FROM cat-impl`.
   # `str_span` completes `str_view` used by assertions.
-  # `linux` amortizes the common implementation header graph.
+  # `linux` or `windows` amortizes the common implementation header graph.
   target_precompile_headers(cat-impl PRIVATE ${CAT_PCH_HEADERS})
   # Strip the PCH's embedded mtime so sccache / ccache can reuse PCH-consuming
   # TUs across rebuilds. `SHELL:` keeps `-Xclang` glued to its argument.
@@ -537,7 +606,10 @@ endif()
 include(${CMAKE_SOURCE_DIR}/cmake/gdb_symlink.cmake)
 
 enable_testing()
-add_subdirectory(tests/)
+# TODO: Build the tests for Windows targets.
+if (NOT WIN32)
+  add_subdirectory(tests/)
+endif()
 add_subdirectory(examples/)
 
 # Source-formatting targets (`cat-format`, `cat-format-check`).

@@ -1,8 +1,12 @@
+#ifndef CAT_NO_CPUID
 #include <cat/cpuid>
+#endif
 #ifndef CAT_NO_VDSO
 #include <cat/detail/vdso.hpp>
 #endif
+#ifndef _WIN32
 #include <cat/linux>
+#endif
 #include <cat/runtime>
 
 // We could use a single K&R `main(...)` but that linkage causes trouble for
@@ -43,6 +47,7 @@ call_static_constructors() {
 }
 #endif
 
+#ifndef CAT_NO_SYSCALL_CHECKS
 [[clang::always_inline]]
 inline void
 detect_syscall_support() {
@@ -80,6 +85,7 @@ detect_syscall_support() {
    nix::detail::has_sys_io_uring_cache =
       result == cat::to_underlying(nix::linux_error::fault);
 }
+#endif
 
 #ifndef CAT_NO_VDSO
 constexpr cat::uword at_sysinfo_ehdr = 33u;

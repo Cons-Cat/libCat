@@ -11,7 +11,7 @@ set(CAT_INCLUDE_SUBDIRS
   linux thread atomic socket x11 bit bitset bitvec stepanov math type_list
   tuple vec map ring enum iterable dyn random timer chrono mutex quantity
   stacktrace demangle exception signal_guard coroutine complex devec semaphore
-  scan cli version)
+  scan cli version windows)
 set(CAT_INCLUDE_SUBDIRS ${CAT_INCLUDE_SUBDIRS} PARENT_SCOPE)
 
 target_include_directories(cat INTERFACE "${CMAKE_SOURCE_DIR}/src/")
@@ -24,10 +24,12 @@ endforeach()
 # definitions in during its own link, so its consumers don't. Hanging this on
 # `cat-impl` (rather than `cat`) means `CAT_USE_SHARED` automatically swaps the
 # `-T` along with the impl.
-set(LIBCAT_LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/src/libcat.ld")
-target_link_options(cat-impl INTERFACE "-Wl,-T,${LIBCAT_LINKER_SCRIPT}")
-set_property(TARGET cat-impl APPEND PROPERTY INTERFACE_LINK_DEPENDS
-  "${LIBCAT_LINKER_SCRIPT}")
+if (NOT WIN32)
+  set(LIBCAT_LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/src/libcat.ld")
+  target_link_options(cat-impl INTERFACE "-Wl,-T,${LIBCAT_LINKER_SCRIPT}")
+  set_property(TARGET cat-impl APPEND PROPERTY INTERFACE_LINK_DEPENDS
+    "${LIBCAT_LINKER_SCRIPT}")
+endif()
 
 # `_start.cpp` stays on `cat` `INTERFACE` because consumers select between its
 # argc/argv vs. no-args branches via `CAT_NO_ARGC_ARGV`. All other impls are
@@ -36,8 +38,26 @@ target_sources(cat INTERFACE
   "${CATLIB}/runtime/implementations/_start.cpp")
 
 # TODO: Group and annotate these lines by their corresponding header.
-target_sources(cat-impl PRIVATE
+# Sources that every target platform compiles.
+set(CAT_COMMON_SOURCES
+  ${CATLIB}/new/implementations/new.cpp
   ${CATLIB}/runtime/implementations/exit.cpp
+  ${CATLIB}/string/implementations/memchr.cpp
+  ${CATLIB}/string/implementations/memcmp.cpp
+  ${CATLIB}/string/implementations/memcpy.cpp
+  ${CATLIB}/string/implementations/memmove.cpp
+  ${CATLIB}/string/implementations/memset.cpp
+  ${CATLIB}/string/implementations/print.cpp
+  ${CATLIB}/string/implementations/eprint.cpp
+  ${CATLIB}/string/implementations/eprintln.cpp
+  ${CATLIB}/string/implementations/strlen.cpp
+  ${CATLIB}/memory/implementations/fill_memory_impl.cpp
+  ${CATLIB}/debug/implementations/assert_failure.cpp
+  ${CATLIB}/debug/implementations/scoped_assert_handler.cpp
+)
+
+# Sources that only Linux targets compile.
+set(CAT_LINUX_SOURCES
   ${CATLIB}/runtime/implementations/get_command_arguments.cpp
   ${CATLIB}/runtime/implementations/__stack_chk_fail.cpp
   ${CATLIB}/runtime/implementations/__cxa_atexit.cpp
@@ -68,7 +88,6 @@ target_sources(cat-impl PRIVATE
   ${CATLIB}/exception/implementations/cxa_exception.cpp
   ${CATLIB}/exception/implementations/personality.cpp
   ${CATLIB}/exception/implementations/typeinfo.cpp
-  ${CATLIB}/new/implementations/new.cpp
   ${CATLIB}/math/implementations/acos.cpp
   ${CATLIB}/math/implementations/asin.cpp
   ${CATLIB}/math/implementations/atan.cpp
@@ -95,17 +114,7 @@ target_sources(cat-impl PRIVATE
   ${CATLIB}/memory/implementations/is_memory_equal.cpp
   ${CATLIB}/memory/implementations/find_byte.cpp
   ${CATLIB}/memory/implementations/find_memory_substr.cpp
-  ${CATLIB}/memory/implementations/fill_memory_impl.cpp
-  ${CATLIB}/string/implementations/memcpy.cpp
-  ${CATLIB}/string/implementations/memmove.cpp
-  ${CATLIB}/string/implementations/memset.cpp
-  ${CATLIB}/string/implementations/memcmp.cpp
-  ${CATLIB}/string/implementations/memchr.cpp
-  ${CATLIB}/string/implementations/strlen.cpp
-  ${CATLIB}/string/implementations/print.cpp
   ${CATLIB}/string/implementations/println.cpp
-  ${CATLIB}/string/implementations/eprint.cpp
-  ${CATLIB}/string/implementations/eprintln.cpp
   ${CATLIB}/format/implementations/ftoa_dragonbox.cpp
   ${CATLIB}/format/implementations/format.cpp
   ${CATLIB}/format/implementations/find_debug_escape.cpp
@@ -316,15 +325,51 @@ target_sources(cat-impl PRIVATE
   ${CATLIB}/linux/implementations/process.cpp
   ${CATLIB}/debug/implementations/breakpoint.cpp
   ${CATLIB}/debug/implementations/default_assert_handler.cpp
-  ${CATLIB}/debug/implementations/assert_failure.cpp
-  ${CATLIB}/debug/implementations/scoped_assert_handler.cpp
   ${CATLIB}/linux/implementations/cpu_temperature.cpp
   ${CATLIB}/stacktrace/implementations/stacktrace.cpp
   ${CATLIB}/stacktrace/implementations/dwarf_line.cpp
   ${CATLIB}/stacktrace/implementations/format_stacktrace.cpp
   ${CATLIB}/signal_guard/implementations/signal_guard.cpp
   ${CATLIB}/demangle/implementations/demangle.cpp
+  ${CATLIB}/linux/implementations/vdso.cpp
+  ${CATLIB}/linux/implementations/vdso_clock.cpp
+  ${CATLIB}/linux/implementations/vdso_time.cpp
+  ${CATLIB}/linux/implementations/vdso_getrandom.cpp
 )
+
+# Sources that only Windows targets compile.
+set(CAT_WINDOWS_SOURCES
+  ${CATLIB}/windows/implementations/__chkstk.cpp
+  ${CATLIB}/windows/implementations/default_assert_handler.cpp
+  ${CATLIB}/windows/implementations/write_file.cpp
+)
+
+# `cmake/format.cmake` formats every platform's sources.
+set(CAT_COMMON_SOURCES ${CAT_COMMON_SOURCES} PARENT_SCOPE)
+set(CAT_LINUX_SOURCES ${CAT_LINUX_SOURCES} PARENT_SCOPE)
+set(CAT_WINDOWS_SOURCES ${CAT_WINDOWS_SOURCES} PARENT_SCOPE)
+
+target_sources(cat-impl PRIVATE ${CAT_COMMON_SOURCES})
+
+if (WIN32)
+  target_sources(cat-impl PRIVATE ${CAT_WINDOWS_SOURCES})
+
+  # Generate an import library for `ntdll.dll`, so that libCat does not need
+  # the Windows SDK.
+  set(CAT_NTDLL_DEF "${CATLIB}/windows/ntdll.def")
+  set(CAT_NTDLL_LIB "${CMAKE_CURRENT_BINARY_DIR}/ntdll.lib")
+  add_custom_command(
+    OUTPUT "${CAT_NTDLL_LIB}"
+    COMMAND "${CMAKE_AR}" /nologo /machine:x64 "/def:${CAT_NTDLL_DEF}"
+      "/out:${CAT_NTDLL_LIB}"
+    DEPENDS "${CAT_NTDLL_DEF}"
+    VERBATIM)
+  add_custom_target(cat-ntdll DEPENDS "${CAT_NTDLL_LIB}")
+  add_dependencies(cat-impl cat-ntdll)
+  target_link_libraries(cat-impl INTERFACE "${CAT_NTDLL_LIB}")
+else()
+  target_sources(cat-impl PRIVATE ${CAT_LINUX_SOURCES})
+endif()
 
 # DWARF parsing is currently extremely sensitive to optimizations.
 # Optimizing it during debug builds tremendously accelerates stacktraces.
@@ -346,14 +391,6 @@ set_source_files_properties(
   PROPERTIES
     COMPILE_OPTIONS -Os
     SKIP_PRECOMPILE_HEADERS ON)
-
-if(NOT CAT_NO_VDSO)
-  target_sources(cat-impl PRIVATE
-    ${CATLIB}/linux/implementations/vdso.cpp
-    ${CATLIB}/linux/implementations/vdso_clock.cpp
-    ${CATLIB}/linux/implementations/vdso_time.cpp
-    ${CATLIB}/linux/implementations/vdso_getrandom.cpp)
-endif()
 
 set(CAT_HEADER_FILES
   ${CATLIB}/new/cat/new
@@ -503,6 +540,8 @@ set(CAT_HEADER_FILES
   ${CATLIB}/linux/cat/detail/vdso.hpp
   ${CATLIB}/linux/cat/detail/io_uring.hpp
   ${CATLIB}/linux/cat/detail/syscalls_nix.hpp
+  ${CATLIB}/windows/cat/windows
+  ${CATLIB}/windows/cat/detail/syscalls_nt.hpp
   ${CATLIB}/list/cat/list
   ${CATLIB}/list/cat/raii_list
   ${CATLIB}/list/cat/forward_list

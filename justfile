@@ -25,9 +25,16 @@ relwithdebinfo_config(arg) := if relwithdebinfo_matches(arg) == "true" { "RelWit
 relwithdebinfo_matches(arg) := matches_mode(arg, "relwithdebinfo")
 cmake_config(arg) := debug_config(arg) + release_config(arg) + relwithdebinfo_config(arg)
 
+# The target platform. `just build windows` and `just build linux` set this.
+platform := env_var_or_default("CAT_PLATFORM", "linux")
+host_platform := if os() == "windows" { "windows" } else { "linux" }
+platform_suffix := if platform == "windows" { "-windows" } else { "" }
+# Cross-compiling needs a toolchain file for the target platform.
+toolchain_flag := if platform == host_platform { "" } else { "-DCMAKE_TOOLCHAIN_FILE=cmake/" + platform + ".cmake" }
+
 # Get the build directory for a release mode.
 build_dir(arg) := if cmake_config(arg) == "" { mode(arg) } else { cmake_build_dir(arg) }
-cmake_build_dir(arg) := if multi_config == "true" { "build" } else { "build-" + mode(arg) }
+cmake_build_dir(arg) := (if multi_config == "true" { "build" } else { "build-" + mode(arg) }) + platform_suffix
 
 # Get either a `CMAKE_BUILD_TYPE` or `--config` for this release mode.
 # Handling, "Ninja", "Ninja Multi-config", and "Unix Makefiles" makes this fairly complex.
@@ -57,7 +64,7 @@ can_skip_configure(sanitizers) := if sanitizers == "" { "true" } else { "false" 
 
 # Assemble a `cmake --build` command.
 build *args:
-    @asan=""; ubsan=""; tsan=""; verbose=""; no_warnings="false"; cxx_flags=""; modes=""; unset CAT_JUST_BUILD_TOOL_TRAILER_B64; set -- "$@"; \
+    @asan=""; ubsan=""; tsan=""; verbose=""; no_warnings="false"; cxx_flags=""; modes=""; platform="{{ platform }}"; unset CAT_JUST_BUILD_TOOL_TRAILER_B64; set -- "$@"; \
       while [ $# -gt 0 ]; do \
         case "$1" in \
           --) shift; \
@@ -78,6 +85,7 @@ build *args:
           -w) no_warnings="true"; shift ;; \
           -*) cxx_flags="${cxx_flags:+$cxx_flags }$1"; shift ;; \
           debug|release|relwithdebinfo|build|all) modes="${modes:+$modes }$1"; shift ;; \
+          linux|windows) platform="$1"; shift ;; \
           *) printf '%s\n' "just build: unknown flag '$1'!" >&2; exit 1 ;; \
         esac; \
       done; \
@@ -89,7 +97,7 @@ build *args:
       if [ "$san" = ",," ]; then san=""; fi; \
       if [ -z "$modes" ]; then modes="{{ last_mode }}"; fi; \
       for mode in $modes; do \
-        just _build-mode "$mode" "$san" "$verbose" "$no_warnings" "$cxx_flags" \
+        CAT_PLATFORM="$platform" just _build-mode "$mode" "$san" "$verbose" "$no_warnings" "$cxx_flags" \
           || exit $?; \
       done; \
       unset CAT_JUST_BUILD_TOOL_TRAILER_B64
@@ -823,7 +831,7 @@ _build-config mode="release" san="" verbose="" no_warnings="false" cxx_flags="":
         cxx_flags="$(just _apply-sanitizers "${cxx_flags}" "${san}")"; \
       fi; \
       configure=(cmake {{ cmake_log(verbose) }} -S . -B {{ build_dir(mode) }} \
-        {{ configure_config(mode) }}); \
+        {{ toolchain_flag }} {{ configure_config(mode) }}); \
       if [[ -n "${san}" || -n "${cxx_flags}" || "${clear_cached}" == true ]]; then \
         configure+=("-DCMAKE_CXX_FLAGS=${cxx_flags}"); \
       fi; \
@@ -881,7 +889,7 @@ _build-custom mode="" san="" verbose="" no_warnings="false" cxx_flags="":
         if [[ -z "${cxx_flags}" ]]; then cxx_flags="${cached_flags}"; fi; \
         cxx_flags="$(just _apply-sanitizers "${cxx_flags}" "${san}")"; \
       fi; \
-      configure=(cmake {{ cmake_log(verbose) }} -S . -B {{ build_dir(mode) }}); \
+      configure=(cmake {{ cmake_log(verbose) }} -S . -B {{ build_dir(mode) }} {{ toolchain_flag }}); \
       if [[ -n "${san}" || -n "${cxx_flags}" || "${clear_cached}" == true ]]; then \
         configure+=("-DCMAKE_CXX_FLAGS=${cxx_flags}"); \
       fi; \
@@ -1014,7 +1022,7 @@ _ir-config mode="release" san="" verbose="" cxx_flags="" targets="":
         cxx_flags="$(just _apply-sanitizers "${cxx_flags}" "${san}")"; \
       fi; \
       configure=(cmake {{ cmake_log(verbose) }} -S . -B {{ build_dir(mode) }} \
-        {{ configure_config(mode) }} \
+        {{ toolchain_flag }} {{ configure_config(mode) }} \
         "-DCAT_IR_FUNCTION=${CAT_JUST_IR_FN:-}" \
         "-DCAT_IR_PASS=${CAT_JUST_IR_PASS:-}" \
         "-DCAT_IR_S_SYNTAX=${CAT_JUST_IR_SYNTAX:-intel}" \

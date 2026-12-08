@@ -15,9 +15,13 @@ namespace cat {
 // is random-access iterable.
 template <typename T, idx length>
 class [[clang::trivial_abi, gsl::Owner(T)]]
+#ifdef _MSC_VER
+__declspec(empty_bases)
+#endif
 // It is not possible to make this an aggregate class while using CRTP classes.
 array : public container_interface<array<T, length>, T>,
         public random_access_stepanov_iterable_interface<T> {
+
  public:
    // Implicit copy/move (rule of Zero), except `array()` defaulted because this
    // forwarding constructor suppresses implicit default construction.

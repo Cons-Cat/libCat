@@ -13,6 +13,12 @@ target_compile_options(cat-examples INTERFACE
 
 target_link_libraries(cat-examples INTERFACE cat)
 
+# TODO: Build the other examples for Windows targets.
+if (WIN32)
+  set(CAT_BUILD_ALL_EXAMPLES OFF)
+  set(CAT_BUILD_EXAMPLE_HELLO ON)
+endif()
+
 option(CAT_BUILD_ALL_EXAMPLES "Compile all examples unconditionally." ON)
 
 option(CAT_BUILD_EXAMPLE_HELLO "Compile hello.cpp." OFF)
@@ -36,10 +42,12 @@ if(CAT_BUILD_EXAMPLE_HELLO OR CAT_BUILD_ALL_EXAMPLES)
     target_precompile_headers(hello REUSE_FROM cat-impl)
   endif()
 
-  add_executable(hello_featureful hello_featureful.cpp)
-  target_link_libraries(hello_featureful PRIVATE cat-examples)
-  if(CAT_PCH)
-    target_precompile_headers(hello_featureful REUSE_FROM cat-impl)
+  if(NOT WIN32)
+    add_executable(hello_featureful hello_featureful.cpp)
+    target_link_libraries(hello_featureful PRIVATE cat-examples)
+    if(CAT_PCH)
+      target_precompile_headers(hello_featureful REUSE_FROM cat-impl)
+    endif()
   endif()
 endif()
 

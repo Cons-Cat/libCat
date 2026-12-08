@@ -309,8 +309,13 @@ namespace cat {
 // Provide a random-access position protocol plus the `iterable_interface`
 // members.
 template <typename Derived>
-struct contiguous_collection_interface
+struct
+#ifdef _MSC_VER
+   __declspec(empty_bases)
+#endif
+   contiguous_collection_interface
     : iterable_interface<Derived>,
-      detail::contiguous_position_interface<Derived> {};
+      detail::contiguous_position_interface<Derived> {
+};
 
 }  // namespace cat

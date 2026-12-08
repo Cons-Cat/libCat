@@ -1,4 +1,8 @@
+#ifdef _WIN32
+#include <cat/windows>
+#else
 #include <cat/linux>
+#endif
 #include <cat/runtime>
 
 #if __has_feature(thread_sanitizer)
@@ -21,6 +25,10 @@ cat::exit(iword exit_code) {
    _exit(
       narrow_cast<int4>(__builtin_bit_cast(uword, exit_code) & 0xffu).assert()
    );
+#elifdef _WIN32
+   nt::nt_terminate_process(
+      nt::current_process(), narrow_cast<int4>(exit_code).value_or(1)
+   );
 #else
    asm("syscall"
        :
@@ -36,6 +44,12 @@ cat::exit(iword exit_code) {
 [[noreturn]]
 void
 cat::terminate() {
+#ifdef _WIN32
+   // MS STL's `std::terminate()` calls `abort()`, which exits with 3.
+   nt::nt_terminate_process(nt::current_process(), 3);
+   __builtin_unreachable();
+#else
    // 134 is the conventional "abort" exit code.
    nix::sys_exit_group(134);
+#endif
 }

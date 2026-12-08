@@ -53,14 +53,15 @@ if (NOT CMAKE_SCRIPT_MODE_FILE)
     endif()
   endblock()
 
-  # `cat-impl` owns most of libCat's `.cpp`s (they compile into `libcat.a`)
-  # while `_start.cpp` remains on `cat`'s `INTERFACE_SOURCES`. The format target
-  # wants both lists plus the public header set assembled in
-  # `src/CMakeLists.txt`.
-  get_property(_cat_impl_sources  TARGET cat-impl PROPERTY SOURCES)
+  # `cat-impl` only compiles the target platform's `.cpp`s, so format every
+  # platform's lists from `src/CMakeLists.txt` instead. `_start.cpp` remains on
+  # `cat`'s `INTERFACE_SOURCES`. The format target wants both plus the public
+  # header set assembled in `src/CMakeLists.txt`.
   get_property(_cat_iface_sources TARGET cat      PROPERTY INTERFACE_SOURCES)
   set(_cat_format_files
-    ${_cat_impl_sources}
+    ${CAT_COMMON_SOURCES}
+    ${CAT_LINUX_SOURCES}
+    ${CAT_WINDOWS_SOURCES}
     ${_cat_iface_sources}
     ${CAT_HEADER_FILES})
   # `tests/` is not on `cat` or `cat-impl`, add so `cat-format` stays

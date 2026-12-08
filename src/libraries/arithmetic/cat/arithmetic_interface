@@ -3026,11 +3026,16 @@ struct shift_right_interface {
 };
 
 template <typename Derived>
-struct bitwise_interface : bit_and_interface<Derived>,
-                           bit_or_interface<Derived>,
-                           bit_xor_interface<Derived>,
-                           shift_left_interface<Derived>,
-                           shift_right_interface<Derived> {
+struct
+#ifdef _MSC_VER
+   __declspec(empty_bases)
+#endif
+   bitwise_interface : bit_and_interface<Derived>,
+                       bit_or_interface<Derived>,
+                       bit_xor_interface<Derived>,
+                       shift_left_interface<Derived>,
+                       shift_right_interface<Derived> {
+
  private:
    constexpr bitwise_interface() = default;
    friend Derived;
@@ -3132,14 +3137,19 @@ struct decrement_interface {
 };
 
 template <typename Derived>
-struct arithmetic_interface : plus_interface<Derived>,
-                              minus_interface<Derived>,
-                              multiply_interface<Derived>,
-                              divide_interface<Derived>,
-                              modulo_interface<Derived>,
-                              bitwise_interface<Derived>,
-                              increment_interface<Derived>,
-                              decrement_interface<Derived> {
+struct
+#ifdef _MSC_VER
+   __declspec(empty_bases)
+#endif
+   arithmetic_interface : plus_interface<Derived>,
+                          minus_interface<Derived>,
+                          multiply_interface<Derived>,
+                          divide_interface<Derived>,
+                          modulo_interface<Derived>,
+                          bitwise_interface<Derived>,
+                          increment_interface<Derived>,
+                          decrement_interface<Derived> {
+
  private:
    constexpr arithmetic_interface() = default;
    friend Derived;

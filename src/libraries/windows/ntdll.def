@@ -1,0 +1,5 @@
+; This file is needed to declare linkage against Windows syscalls.
+LIBRARY ntdll.dll
+EXPORTS
+   NtTerminateProcess
+   NtWriteFile
