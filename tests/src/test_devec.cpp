@@ -1653,3 +1653,16 @@ $test(devec_factories) {
    random.free(g_tests_alloc);
    distributed.free(g_tests_alloc);
 }
+
+$test(devec_resize_uninit) {
+   cat::devec<int4> values;
+   values.resize_uninit(g_tests_alloc, 20u).verify();
+   cat::verify(values.size() == 20u);
+   values.resize_uninit(g_tests_alloc, 4u).verify();
+   cat::verify(values.size() == 4u);
+   values.free(g_tests_alloc);
+
+   cat::raii::devec<int4, __typeof_unqual(g_tests_alloc)> managed(g_tests_alloc);
+   managed.resize_uninit(9u).verify();
+   cat::verify(managed.size() == 9u);
+}

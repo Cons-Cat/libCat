@@ -281,6 +281,15 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
       return m_core.resize(m_allocator, size);
    }
 
+   // `.resize()` without initializing new trivial elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx size) -> scaredy_alloc<void>
+      requires(!flags.is_fixed_size && is_default_constructible<T>)
+   {
+      return m_core.resize_uninit(m_allocator, size);
+   }
+
    // Try to change the size of this `vec`, copy-constructing any new
    // elements from `value`.
    [[nodiscard]]
@@ -743,7 +752,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(count));
    } else {
-      $prop(new_vector.resize(count));
+      $prop(new_vector.resize_uninit(count));
    }
    new_vector.fill_random($fwd(generator));
    return new_vector;
@@ -765,7 +774,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(count));
    } else {
-      $prop(new_vector.resize(count));
+      $prop(new_vector.resize_uninit(count));
    }
    new_vector.fill_random($fwd(generator), $fwd(distribution));
    return new_vector;

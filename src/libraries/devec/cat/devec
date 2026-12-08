@@ -683,6 +683,39 @@ class [[gsl::Owner]] devec
       return resize<allocator_dyn>(allocator, new_size);
    }
 
+   // `.resize()` without initializing new trivial elements.
+   template <is_allocator Allocator>
+      requires(is_default_constructible<T>)
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(allocator_ref<Allocator> allocator, idx new_size) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> scaredy_alloc<void> {
+      if constexpr (!is_trivially_default_constructible<T>) {
+         return resize(allocator, new_size);
+      }
+
+      if (new_size <= m_size) {
+         destroy_back(idx(m_size - new_size));
+         return monostate;
+      }
+
+      return append_with(
+         allocator, idx(new_size - m_size), false, [](T* _Nonnull) {
+         }
+      );
+   }
+
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   constexpr auto
+   resize_uninit(allocator_dyn allocator, idx new_size) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> scaredy_alloc<void>
+      requires(is_default_constructible<T>)
+   {
+      return resize_uninit<allocator_dyn>(allocator, new_size);
+   }
+
    // Change the size to `new_size` at the back.
    template <is_allocator Allocator>
       requires(is_copy_constructible<T>)
@@ -1670,7 +1703,7 @@ make_devec_filled_random(
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    devec<T> new_devec;
-   $prop(new_devec.resize(allocator, count));
+   $prop(new_devec.resize_uninit(allocator, count));
    new_devec.fill_random($fwd(generator));
    return new_devec;
 }
@@ -1690,7 +1723,7 @@ make_devec_filled_random(
          T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    devec<T> new_devec;
-   $prop(new_devec.resize(allocator, count));
+   $prop(new_devec.resize_uninit(allocator, count));
    new_devec.fill_random($fwd(generator), $fwd(distribution));
    return new_devec;
 }

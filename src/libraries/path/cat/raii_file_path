@@ -188,6 +188,13 @@ basic_file_path
       return m_path.resize(m_allocator, new_size);
    }
 
+   // `.resize()` without initializing new elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx new_size) noexcept -> scaredy_alloc<void> {
+      return m_path.resize_uninit(m_allocator, new_size);
+   }
+
    constexpr void
    clear() noexcept {
       m_path.clear();

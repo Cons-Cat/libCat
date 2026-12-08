@@ -973,3 +973,12 @@ $test(vec_inplace_make_from_values) {
       cat::is_same<decltype(spacious.push_back(3_i4)), cat::maybe<void>>
    );
 }
+
+$test(vec_inplace_resize_uninit) {
+   cat::vec_inplace<int4, 4u> values;
+   values.resize_uninit(3u).verify();
+   cat::verify(values.size() == 3u);
+   cat::verify(values.resize_uninit(5u).is_empty());
+   values.resize_uninit(1u).verify();
+   cat::verify(values.size() == 1u);
+}

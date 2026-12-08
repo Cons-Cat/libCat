@@ -148,7 +148,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
          $prop(result.initialize_fixed(allocator, size()));
       } else {
          $prop(result.reserve(allocator, capacity()));
-         $prop(result.resize(allocator, size()));
+         $prop(result.resize_uninit(allocator, size()));
       }
       for (idx word_index; word_index < word_count(); ++word_index) {
          result.data()[word_index] = data()[word_index];
@@ -481,18 +481,19 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
    {
       idx const old_size = m_bit_size;
       idx const old_words = word_count();
-      idx const new_words = words_for_bits(bit_count);
-      $prop(m_words.resize(allocator, new_words, 0u));
+      $prop(m_words.resize_uninit(allocator, words_for_bits(bit_count)));
       m_bit_size = bit_count;
 
-      if (value && bit_count > old_size) {
-         for (idx bit_index = old_size; bit_index < bit_count; ++bit_index) {
-            (*this)[bit_index].set();
-         }
-      } else if (new_words > old_words) {
-         for (idx word_index = old_words; word_index < new_words;
+      if (bit_count > old_size) {
+         uword const fill = value ? ~0_uz : 0_uz;
+         for (idx word_index = old_words; word_index < word_count();
               ++word_index) {
-            m_words[word_index] = 0u;
+            m_words[word_index] = fill;
+         }
+
+         idx const used_bits = old_size % word_bits;
+         if (value && used_bits != 0u) {
+            m_words[idx(old_words - 1u)] |= ~((1_uz << used_bits) - 1_uz);
          }
       }
 
@@ -511,6 +512,31 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       return resize<allocator_dyn>(allocator, bit_count, value);
    }
 
+   // `.resize()` without initializing new elements.
+   template <is_allocator Allocator>
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(allocator_ref<Allocator> allocator, idx bit_count)
+      -> scaredy_alloc<void>
+      requires(!flags.is_fixed_size)
+   {
+      $prop(m_words.resize_uninit(allocator, words_for_bits(bit_count)));
+      m_bit_size = bit_count;
+      clear_tail_bits();
+      return monostate;
+   }
+
+   // `.resize()` without initializing new elements.
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   constexpr auto
+   resize_uninit(allocator_dyn allocator, idx bit_count) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> scaredy_alloc<void>
+      requires(!flags.is_fixed_size)
+   {
+      return resize_uninit<allocator_dyn>(allocator, bit_count);
+   }
+
    // Append one bit to the end.
    template <is_allocator Allocator>
    [[nodiscard]]
@@ -520,7 +546,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       requires(!flags.is_fixed_size)
    {
       idx const bit_index = m_bit_size;
-      $prop(resize(allocator, m_bit_size + 1u));
+      $prop(resize_uninit(allocator, m_bit_size + 1u));
       (*this)[bit_index].assign(value);
       return monostate;
    }
@@ -571,7 +597,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       }
 
       idx const old_size = m_bit_size;
-      $prop(resize(allocator, old_size + count));
+      $prop(resize_uninit(allocator, old_size + count));
 
       // Copy `range` to the end.
       for (idx i = 0u; i < count; ++i) {
@@ -668,7 +694,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       }
 
       idx const old_size = m_bit_size;
-      $prop(resize(allocator, old_size + count));
+      $prop(resize_uninit(allocator, old_size + count));
 
       // Move the existing tail.
       for (idx i = old_size; i > position; i = idx(i - 1u)) {
@@ -703,7 +729,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
       }
 
       idx const old_size = m_bit_size;
-      $prop(resize(allocator, old_size + count));
+      $prop(resize_uninit(allocator, old_size + count));
 
       // Move the existing tail.
       for (idx i = old_size; i > position; i = idx(i - 1u)) {
@@ -746,7 +772,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
             return;
          }
          idx const old_size = m_bit_size;
-         result = resize(allocator, old_size + 1u);
+         result = resize_uninit(allocator, old_size + 1u);
          if (result.is_empty()) {
             return;
          }
@@ -797,7 +823,7 @@ basic_bitvec : public bit_collection_interface<basic_bitvec<flags>> {
 
       // Move the existing tail.
       if (new_size > old_size) {
-         $prop(resize(allocator, new_size));
+         $prop(resize_uninit(allocator, new_size));
          for (idx i = tail_size; i > 0u; i = idx(i - 1u)) {
             (*this)[idx(first + count + i - 1u)].assign(
                (*this)[idx(last + i - 1u)]
@@ -1223,7 +1249,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(result.initialize_fixed(allocator, count));
    } else {
-      $prop(result.resize(allocator, count));
+      $prop(result.resize_uninit(allocator, count));
    }
    result.fill_random($fwd(generator));
    return result;
@@ -1244,7 +1270,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(result.initialize_fixed(allocator, count));
    } else {
-      $prop(result.resize(allocator, count));
+      $prop(result.resize_uninit(allocator, count));
    }
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;

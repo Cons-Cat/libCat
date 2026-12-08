@@ -451,6 +451,16 @@ class [[gsl::Owner]] basic_bitvec
       return m_core.resize(m_allocator, bit_count, value);
    }
 
+   // `.resize()` without initializing new elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx bit_count) noexcept(!__has_feature(cxx_exceptions))
+      -> scaredy_alloc<void>
+      requires(!flags.is_fixed_size)
+   {
+      return m_core.resize_uninit(m_allocator, bit_count);
+   }
+
    // Append one bit to the end.
    [[nodiscard]]
    constexpr auto
@@ -627,7 +637,7 @@ class [[gsl::Owner]] basic_bitvec
       if constexpr (flags.is_fixed_size) {
          result.initialize_fixed(size()).verify();
       } else {
-         result.resize(size()).verify();
+         result.resize_uninit(size()).verify();
       }
       m_core.bit_and_into(other.m_core, result.m_core);
       return result;
@@ -643,7 +653,7 @@ class [[gsl::Owner]] basic_bitvec
       if constexpr (flags.is_fixed_size) {
          result.initialize_fixed(size()).verify();
       } else {
-         result.resize(size()).verify();
+         result.resize_uninit(size()).verify();
       }
       m_core.bit_or_into(other.m_core, result.m_core);
       return result;
@@ -659,7 +669,7 @@ class [[gsl::Owner]] basic_bitvec
       if constexpr (flags.is_fixed_size) {
          result.initialize_fixed(size()).verify();
       } else {
-         result.resize(size()).verify();
+         result.resize_uninit(size()).verify();
       }
       m_core.bit_xor_into(other.m_core, result.m_core);
       return result;
@@ -674,7 +684,7 @@ class [[gsl::Owner]] basic_bitvec
       if constexpr (flags.is_fixed_size) {
          result.initialize_fixed(size()).verify();
       } else {
-         result.resize(size()).verify();
+         result.resize_uninit(size()).verify();
       }
       m_core.bit_complement_into(result.m_core);
       return result;
@@ -904,7 +914,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(result.initialize_fixed(count));
    } else {
-      $prop(result.resize(count));
+      $prop(result.resize_uninit(count));
    }
    result.fill_random($fwd(generator));
    return result;
@@ -925,7 +935,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(result.initialize_fixed(count));
    } else {
-      $prop(result.resize(count));
+      $prop(result.resize_uninit(count));
    }
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;

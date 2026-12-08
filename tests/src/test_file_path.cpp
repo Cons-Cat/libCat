@@ -944,3 +944,14 @@ $test(file_path_swap) {
 
    static_assert(noexcept(left.swap(right)));
 }
+
+$test(path_resize_uninit) {
+   cat::file_path path = cat::make_file_path(g_tests_alloc, "a").verify();
+   path.resize_uninit(g_tests_alloc, 30u).verify();
+   cat::verify(path.size() == 30u);
+   path.free(g_tests_alloc);
+
+   auto managed = cat::raii::make_file_path(g_tests_alloc, "a").verify();
+   managed.resize_uninit(30u).verify();
+   cat::verify(managed.size() == 30u);
+}

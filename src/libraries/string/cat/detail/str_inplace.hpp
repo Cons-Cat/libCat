@@ -411,6 +411,21 @@ class
       return monostate;
    }
 
+   // `.resize()` without initializing new elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx new_size) noexcept -> maybe<void>
+      requires(!flags.vec.is_fixed_size)
+   {
+      if (new_size > inline_capacity) {
+         return nullopt;
+      }
+
+      this->m_size = new_size;
+      write_terminator();
+      return monostate;
+   }
+
    [[nodiscard]]
    constexpr auto
    push_back(CharT value) noexcept(!__has_feature(cxx_exceptions))
@@ -800,7 +815,7 @@ make_str_inplace_filled_random(idx count, Generator&& generator)
    -> maybe<str_inplace<inline_capacity>> {
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    str_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator));
    return result;
 }
@@ -817,7 +832,7 @@ make_str_inplace_filled_random(
          char&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    str_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;
 }
@@ -829,7 +844,7 @@ make_zstr_inplace_filled_random(idx count, Generator&& generator)
    -> maybe<zstr_inplace<inline_capacity>> {
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    zstr_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator));
    return result;
 }
@@ -846,7 +861,7 @@ make_zstr_inplace_filled_random(
          char&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    zstr_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;
 }
@@ -858,7 +873,7 @@ make_wstr_inplace_filled_random(idx count, Generator&& generator)
    -> maybe<wstr_inplace<inline_capacity>> {
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    wstr_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator));
    return result;
 }
@@ -875,7 +890,7 @@ make_wstr_inplace_filled_random(
          wchar_t&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    wstr_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;
 }
@@ -887,7 +902,7 @@ make_wzstr_inplace_filled_random(idx count, Generator&& generator)
    -> maybe<wzstr_inplace<inline_capacity>> {
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    wzstr_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator));
    return result;
 }
@@ -904,7 +919,7 @@ make_wzstr_inplace_filled_random(
          wchar_t&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    wzstr_inplace<inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;
 }

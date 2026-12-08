@@ -137,3 +137,9 @@ $test(path_inplace_open) {
    auto handle = cat::file_handle::open(path).verify();
    cat::verify(handle.is_open());
 }
+
+$test(path_inplace_resize_uninit) {
+   cat::file_path_inplace<8u> path;
+   path.resize_uninit(4u).verify();
+   cat::verify(path.size() == 4u);
+}

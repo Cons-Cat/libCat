@@ -644,3 +644,18 @@ $test(str_vec_find) {
 
    g_tests_alloc.free(page);
 }
+
+$test(str_vec_resize_uninit) {
+   cat::zstr_vec string;
+   string.resize_uninit(g_tests_alloc, 40u).verify();
+   cat::verify(string.size() == 40u);
+   cat::verify(string.data()[40u] == '\0');
+   string.resize_uninit(g_tests_alloc, 3u).verify();
+   cat::verify(string.data()[3u] == '\0');
+   string.free(g_tests_alloc);
+
+   cat::raii::zstr_vec<__typeof_unqual(g_tests_alloc)> managed(g_tests_alloc);
+   managed.resize_uninit(50u).verify();
+   cat::verify(managed.size() == 50u);
+   cat::verify(managed.data()[50u] == '\0');
+}

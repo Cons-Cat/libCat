@@ -19,8 +19,7 @@ to_chars(T value) -> str_inplace<detail::to_chars_integer_capacity<T>> {
    using raw_type = __typeof_unqual(raw);
 
    str_inplace<detail::to_chars_integer_capacity<T>> string;
-   // TODO: This needs a `resize_uninit()` that does not fill the digits.
-   string.resize(string.capacity()).verify();
+   string.resize_uninit(string.capacity()).verify();
    char* const p_begin = string.data();
    char* p_end;
 

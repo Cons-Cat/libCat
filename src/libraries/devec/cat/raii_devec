@@ -311,6 +311,16 @@ devec : public container_interface<devec<T, Allocator>, T>,
       return m_core.resize(m_allocator, size);
    }
 
+   // `.resize()` without initializing new trivial elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx size) noexcept(!__has_feature(cxx_exceptions))
+      -> scaredy_alloc<void>
+      requires(is_default_constructible<T>)
+   {
+      return m_core.resize_uninit(m_allocator, size);
+   }
+
    [[nodiscard]]
    constexpr auto
    resize(idx size, T const& value) noexcept(!__has_feature(cxx_exceptions))
@@ -507,7 +517,7 @@ make_devec_filled_random(
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    raii::devec<T, Allocator> new_devec(allocator);
-   $prop(new_devec.resize(count));
+   $prop(new_devec.resize_uninit(count));
    new_devec.fill_random($fwd(generator));
    return new_devec;
 }
@@ -528,7 +538,7 @@ make_devec_filled_random(
          T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    raii::devec<T, Allocator> new_devec(allocator);
-   $prop(new_devec.resize(count));
+   $prop(new_devec.resize_uninit(count));
    new_devec.fill_random($fwd(generator), $fwd(distribution));
    return new_devec;
 }

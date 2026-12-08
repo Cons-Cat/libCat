@@ -1668,6 +1668,23 @@ basic_file_path
       return m_storage.resize(allocator, new_size);
    }
 
+   // `.resize()` without initializing new elements.
+   template <is_allocator Allocator>
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(allocator_ref<Allocator> allocator, idx new_size) noexcept
+      -> scaredy_alloc<void> {
+      return m_storage.resize_uninit(allocator, new_size);
+   }
+
+   // `.resize()` without initializing new elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(allocator_dyn allocator, idx new_size) noexcept
+      -> scaredy_alloc<void> {
+      return m_storage.resize_uninit(allocator, new_size);
+   }
+
    constexpr void
    clear() noexcept {
       m_storage.clear();
@@ -2015,7 +2032,7 @@ make_file_path_current(
          capacity = detail::path_initial_capacity(flags);
       }
 
-      if (result.resize(allocator, capacity).is_empty()) {
+      if (result.resize_uninit(allocator, capacity).is_empty()) {
          return nix::linux_error::nomem;
       }
 
@@ -2294,7 +2311,7 @@ make_file_path_canonical(
       while (true) {
          idx const capacity =
             max(target.capacity(), detail::path_initial_capacity(flags));
-         if (target.resize(allocator, capacity).is_empty()) {
+         if (target.resize_uninit(allocator, capacity).is_empty()) {
             return nix::linux_error::nomem;
          }
 
@@ -2334,7 +2351,7 @@ make_file_path_canonical(
       // Resolve the link's text followed by the unresolved remainder.
       detail::path_view<result_os> const rest =
          detail::path_slice(value, position, value.size());
-      if (target.resize(allocator, length + rest.size()).is_empty()) {
+      if (target.resize_uninit(allocator, length + rest.size()).is_empty()) {
          return nix::linux_error::nomem;
       }
 

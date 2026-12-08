@@ -678,6 +678,30 @@ class
       return resize<allocator_dyn>(allocator, new_size);
    }
 
+   // `.resize()` without initializing new elements.
+   template <is_allocator Allocator>
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(allocator_ref<Allocator> allocator, idx new_size) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> scaredy_alloc<void> {
+      if constexpr (!flags.str.is_null_terminated) {
+         return m_core.resize_uninit(allocator, new_size);
+      } else {
+         $prop(m_core.resize_uninit(allocator, new_size + 1u));
+         m_core[new_size] = CharT{'\0'};
+         return monostate;
+      }
+   }
+
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   constexpr auto
+   resize_uninit(allocator_dyn allocator, idx new_size) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> scaredy_alloc<void> {
+      return resize_uninit<allocator_dyn>(allocator, new_size);
+   }
+
    template <is_allocator Allocator>
    [[nodiscard]]
    constexpr auto
@@ -1805,7 +1829,7 @@ make_str_vec_filled_random(
    basic_str_vec<char, container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_str_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -1847,7 +1871,7 @@ make_str_vec_filled_random(
    basic_str_vec<char, container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_str_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }
@@ -1893,7 +1917,7 @@ make_zstr_vec_filled_random(
       str_flags::null_terminated | container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_zstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -1941,7 +1965,7 @@ make_zstr_vec_filled_random(
       str_flags::null_terminated | container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_zstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }
@@ -1985,7 +2009,7 @@ make_wstr_vec_filled_random(
    basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_wstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -2027,7 +2051,7 @@ make_wstr_vec_filled_random(
    basic_str_vec<wchar_t, container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_wstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }
@@ -2073,7 +2097,7 @@ make_wzstr_vec_filled_random(
       str_flags::null_terminated | container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_wzstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -2121,7 +2145,7 @@ make_wzstr_vec_filled_random(
       str_flags::null_terminated | container_flags::inline_storage(22u) | flags>
       new_string =
          $prop((make_wzstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(allocator, count));
+   $prop(new_string.resize_uninit(allocator, count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }

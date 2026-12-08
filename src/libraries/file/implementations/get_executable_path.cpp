@@ -14,7 +14,7 @@ cat::get_executable_path(allocator_dyn allocator [[clang::lifetimebound]])
    // problem?
 
    file_path_inplace<4_uki> buffer;
-   buffer.resize(buffer.capacity()).verify();
+   buffer.resize_uninit(buffer.capacity()).verify();
    nix::scaredy_nix<idx> const length = nix::sys_readlink(
       "/proc/self/exe", span<char>(buffer.data(), buffer.size())
    );

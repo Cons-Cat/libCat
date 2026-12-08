@@ -835,6 +835,13 @@ class
       return m_core.resize(m_allocator, new_size);
    }
 
+   // `.resize()` without initializing new elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx new_size) noexcept -> scaredy_alloc<void> {
+      return m_core.resize_uninit(m_allocator, new_size);
+   }
+
    [[nodiscard]]
    constexpr auto
    resize(idx new_size, CharT value) noexcept -> scaredy_alloc<void> {
@@ -1722,7 +1729,7 @@ make_str_vec_filled_random(
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    raii::str_vec<Allocator, flags> new_string =
       $prop((raii::make_str_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -1759,7 +1766,7 @@ make_str_vec_filled_random(
    );
    raii::str_vec<Allocator, flags> new_string =
       $prop((raii::make_str_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }
@@ -1796,7 +1803,7 @@ make_zstr_vec_filled_random(
    static_assert(is_assignable<char&, decltype(declval<Generator&>()())>);
    raii::zstr_vec<Allocator, flags> new_string =
       $prop((raii::make_zstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -1833,7 +1840,7 @@ make_zstr_vec_filled_random(
    );
    raii::zstr_vec<Allocator, flags> new_string =
       $prop((raii::make_zstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }
@@ -1870,7 +1877,7 @@ make_wstr_vec_filled_random(
    static_assert(is_assignable<wchar_t&, decltype(declval<Generator&>()())>);
    raii::wstr_vec<Allocator, flags> new_string =
       $prop((raii::make_wstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -1907,7 +1914,7 @@ make_wstr_vec_filled_random(
    );
    raii::wstr_vec<Allocator, flags> new_string =
       $prop((raii::make_wstr_vec_reserved<Allocator, flags>(allocator, count)));
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }
@@ -1945,7 +1952,7 @@ make_wzstr_vec_filled_random(
    raii::wzstr_vec<Allocator, flags> new_string = $prop(
       (raii::make_wzstr_vec_reserved<Allocator, flags>(allocator, count))
    );
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator));
    return new_string;
 }
@@ -1983,7 +1990,7 @@ make_wzstr_vec_filled_random(
    raii::wzstr_vec<Allocator, flags> new_string = $prop(
       (raii::make_wzstr_vec_reserved<Allocator, flags>(allocator, count))
    );
-   $prop(new_string.resize(count));
+   $prop(new_string.resize_uninit(count));
    new_string.fill_random($fwd(generator), $fwd(distribution));
    return new_string;
 }

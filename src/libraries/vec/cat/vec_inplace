@@ -279,6 +279,25 @@ vec_inplace : public container_interface<vec_inplace<T, inline_capacity>, T>,
       return monostate;
    }
 
+   // `.resize()` without initializing new trivial elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx new_size) -> maybe<void>
+      requires(is_default_constructible<T>)
+   {
+      if constexpr (!is_trivially_default_constructible<T>) {
+         return resize(new_size);
+      } else {
+         if (new_size > inline_capacity) {
+            return nullopt;
+         }
+
+         destroy_back_to(new_size);
+         m_size = new_size;
+         return monostate;
+      }
+   }
+
    [[nodiscard]]
    constexpr auto
    resize(idx new_size, T const& value) -> maybe<void>
@@ -696,7 +715,7 @@ make_vec_inplace_filled_random(idx count, Generator&& generator)
    static_assert(is_default_constructible<T>);
    static_assert(is_assignable<T&, decltype(declval<Generator&>()())>);
    vec_inplace<T, inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator));
    return result;
 }
@@ -715,7 +734,7 @@ make_vec_inplace_filled_random(
          T&, decltype(declval<Distribution&>()(declval<Generator&>()))>
    );
    vec_inplace<T, inline_capacity> result;
-   $prop(result.resize(count));
+   $prop(result.resize_uninit(count));
    result.fill_random($fwd(generator), $fwd(distribution));
    return result;
 }

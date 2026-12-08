@@ -3113,3 +3113,26 @@ $test(vec_scan) {
 
    g_tests_alloc.free(page);
 }
+
+struct not_trivial {
+   int4 value = 7_i4;
+};
+
+$test(vec_resize_uninit) {
+   cat::vec<int4> values;
+   values.resize_uninit(g_tests_alloc, 20u).verify();
+   cat::verify(values.size() == 20u);
+   values[19u] = 3_i4;
+   values.resize_uninit(g_tests_alloc, 2u).verify();
+   cat::verify(values.size() == 2u);
+   values.free(g_tests_alloc);
+
+   cat::vec<not_trivial> objects;
+   objects.resize_uninit(g_tests_alloc, 3u).verify();
+   cat::verify(objects[2u].value == 7_i4);
+   objects.free(g_tests_alloc);
+
+   cat::raii::vec<int4, __typeof_unqual(g_tests_alloc)> managed(g_tests_alloc);
+   managed.resize_uninit(30u).verify();
+   cat::verify(managed.size() == 30u);
+}

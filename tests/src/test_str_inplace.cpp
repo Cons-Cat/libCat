@@ -157,3 +157,11 @@ $test(str_inplace_find) {
    cat::verify(string.find("bc").value() == 2u);
    cat::verify(string.find("bc", 3u).is_empty());
 }
+
+$test(str_inplace_resize_uninit) {
+   cat::zstr_inplace<8u> string;
+   string.resize_uninit(5u).verify();
+   cat::verify(string.size() == 5u);
+   cat::verify(string.c_str()[5u] == '\0');
+   cat::verify(string.resize_uninit(9u).is_empty());
+}

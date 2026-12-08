@@ -1128,6 +1128,32 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
       return resize<allocator_dyn>(allocator, size);
    }
 
+   // `.resize()` without initializing new trivial elements.
+   template <is_allocator Allocator>
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(allocator_ref<Allocator> allocator, idx size)
+      -> scaredy_alloc<void>
+      requires(!flags.is_fixed_size && is_default_constructible<T>)
+   {
+      if constexpr (!is_trivially_default_constructible<T>) {
+         return resize(allocator, size);
+      } else {
+         auto fill = [](T* _Nonnull) {
+         };
+         return resize_with(allocator, size, fill);
+      }
+   }
+
+   // `.resize()` without initializing new trivial elements.
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   constexpr auto
+   resize_uninit(allocator_dyn allocator, idx size) -> scaredy_alloc<void>
+      requires(!flags.is_fixed_size && is_default_constructible<T>)
+   {
+      return resize_uninit<allocator_dyn>(allocator, size);
+   }
+
    // Try to change the size of this `vec`, copy-constructing any new
    // elements from `value`.
    template <is_allocator Allocator>
@@ -2161,7 +2187,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(allocator, count));
    } else {
-      $prop(new_vector.resize(allocator, count));
+      $prop(new_vector.resize_uninit(allocator, count));
    }
 
    detail::exception_defer guard([&] {
@@ -2189,7 +2215,7 @@ template <
    if constexpr (flags.is_fixed_size) {
       $prop(new_vector.initialize_fixed(allocator, count));
    } else {
-      $prop(new_vector.resize(allocator, count));
+      $prop(new_vector.resize_uninit(allocator, count));
    }
 
    detail::exception_defer guard([&] {

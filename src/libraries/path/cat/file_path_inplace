@@ -84,6 +84,13 @@ basic_file_path_inplace
       return m_storage.resize(new_size);
    }
 
+   // `.resize()` without initializing new elements.
+   [[nodiscard]]
+   constexpr auto
+   resize_uninit(idx new_size) noexcept -> maybe<void> {
+      return m_storage.resize_uninit(new_size);
+   }
+
    constexpr void
    clear() noexcept {
       m_storage.clear();

@@ -741,3 +741,28 @@ $test(bitvec_swap) {
    static_assert(noexcept(left.swap(right)));
    static_assert(cat::is_nothrow_swappable<cat::bitvec_big<>>);
 }
+
+$test(bitvec_resize_uninit) {
+   cat::bitvec bits;
+   bits.resize_uninit(g_tests_alloc, 200u).verify();
+   cat::verify(bits.size() == 200u);
+   bits.resize_uninit(g_tests_alloc, 70u).verify();
+   cat::verify(bits.data()[1u] >> 6u == 0u);
+   bits.free(g_tests_alloc);
+
+   cat::bitvec grown;
+   grown.resize(g_tests_alloc, 3u, true).verify();
+   grown.resize(g_tests_alloc, 140u, true).verify();
+   for (idx i; i < 140u; ++i) {
+      cat::verify(grown[i]);
+   }
+
+   cat::verify(grown.data()[2u] >> 12u == 0u);
+   grown.resize(g_tests_alloc, 150u, false).verify();
+   cat::verify(grown[139u] && !grown[140u] && !grown[149u]);
+   grown.free(g_tests_alloc);
+
+   cat::raii::bitvec<__typeof_unqual(g_tests_alloc)> managed(g_tests_alloc);
+   managed.resize_uninit(65u).verify();
+   cat::verify(managed.size() == 65u);
+}
