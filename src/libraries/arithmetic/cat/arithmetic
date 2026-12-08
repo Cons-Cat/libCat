@@ -4627,13 +4627,4 @@ operator""_f8(long double input) noexcept -> cat::float8 {
 }  // namespace arithmetic_literals
 }  // namespace literals
 
-// `intptr` and `uintptr` are not trivial, but they can be trivially
-// relocatable.
-template <typename T>
-   requires(is_implicit_lifetime<T> || is_void<T>)
-constexpr bool is_trivially_relocatable<cat::intptr<T>> = true;
-template <typename T>
-   requires(is_implicit_lifetime<T> || is_void<T>)
-constexpr bool is_trivially_relocatable<cat::uintptr<T>> = true;
-
 }  // namespace cat

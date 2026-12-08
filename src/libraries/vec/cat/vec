@@ -49,7 +49,6 @@
 
 #include <cat/detail/compact.hpp>
 
-#include <cat/algorithm>
 #include <cat/allocator>
 #include <cat/allocator_parameters>
 #include <cat/array>
@@ -490,13 +489,21 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
 
       idx const after = idx(old_size - position);
       if !consteval {
-         if constexpr (is_trivially_copyable<T>) {
+         if constexpr (is_trivially_relocatable<T>) {
             annotate_size_change(old_size, old_size + count);
             copy_memory_backward(
                data() + position, data() + position + count, after * sizeof(T)
             );
+            detail::exception_defer guard([&] {
+               copy_memory_backward(
+                  data() + position + count, data() + position,
+                  after * sizeof(T)
+               );
+               annotate_size_change(old_size + count, old_size);
+            });
 
             fill_gap(data() + position);
+            guard.commit();
             m_storage.set_size(old_size + count);
             return monostate;
          }
@@ -780,12 +787,47 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
       release_guard.commit();
    }
 
+   // Try to extend the heap storage in place to `minimum_capacity`, then
+   // construct a gap of `gap_count` slots at the end with `fill_gap(p_gap)`.
+   template <is_allocator Allocator, typename Fill>
+   constexpr auto
+   grow_in_place(
+      allocator_ref<Allocator> allocator, idx minimum_capacity,
+      idx gap_position, idx gap_count, Fill& fill_gap
+   ) -> bool {
+      if consteval {
+         return false;
+      } else {
+         if (
+            gap_position != size() || !m_storage.has_storage()
+            || is_inline_stored()
+         ) {
+            return false;
+         }
+
+         idx const old_capacity = capacity();
+         span<byte> const allocation(
+            __builtin_bit_cast(byte*, data()), old_capacity * sizeof(T)
+         );
+         if (!allocator.alloc_grow(allocation, minimum_capacity * sizeof(T))
+                 .has_value()) {
+            return false;
+         }
+
+         annotate_size_change(size(), old_capacity);
+         if constexpr (detail::vec_storage<T, flags>::is_inline) {
+            m_storage.m_handle.set_count(minimum_capacity);
+         }
+
+         m_storage.set_layout(data(), size(), minimum_capacity);
+         annotate_size_change(minimum_capacity, size());
+         construct_tail(size() + gap_count, fill_gap);
+         return true;
+      }
+   }
+
    // Move this `vec` into new storage for at least `minimum_capacity`
    // elements around a gap.
-   //
-   // TODO: When the gap is at the end, first try the allocator's
-   // address-stable `alloc_grow_feedback()`, like `folly::fbvector` does with
-   // `xallocx()`.
    template <is_allocator Allocator, typename Fill>
    constexpr auto
    reallocate(
@@ -794,6 +836,12 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    ) -> scaredy_alloc<void> {
       if (minimum_capacity > max_size()) {
          return allocator_errors::bad_alloc;
+      }
+
+      if (grow_in_place(
+             allocator, minimum_capacity, gap_position, gap_count, fill_gap
+          )) {
+         return monostate;
       }
 
       idx const old_capacity = capacity();
@@ -1615,19 +1663,22 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    {
       assert(start <= end);
       assert(end <= size());
-      auto const count = end - start;
+      idx const count = idx(end - start);
       if (count == 0u) {
          return;
       }
 
       idx const old_size = size();
       idx const moved = idx(old_size - end);
+      idx const new_size = idx(old_size - count);
       if !consteval {
-         if constexpr (is_trivially_copyable<T>) {
+         if constexpr (is_trivially_relocatable<T>) {
+            destroy_n_elements(data() + start, count);
             copy_memory_backward(
                data() + end, data() + start, moved * sizeof(T)
             );
-            destroy_tail(idx(old_size - count));
+            annotate_size_change(old_size, new_size);
+            m_storage.set_size(new_size);
             return;
          }
       }
@@ -1636,7 +1687,7 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
          data()[start + i] = move(data()[end + i]);
       }
 
-      destroy_tail(idx(old_size - count));
+      destroy_tail(new_size);
    }
 
    // Append every element of `range` to the end of this `vec`.
@@ -1945,6 +1996,11 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
 };
 
 }  // namespace manual
+
+// A `vec` which stores its elements inline points into itself.
+template <typename T, vec_flags flags>
+inline constexpr bool is_trivially_relocatable<basic_vec<T, flags>> =
+   !detail::vec_storage<T, flags>::is_inline;
 
 namespace detail {
 template <typename T, vec_flags flags>

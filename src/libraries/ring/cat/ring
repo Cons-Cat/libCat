@@ -43,33 +43,6 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
    //
    ring(ring const&) = default;
 
-   // Reallocate this vector's memory if it is exceeded, in a non-`constexpr`
-   // context.
-   auto
-   copy_to_new_storage(is_allocator auto& allocator, iword new_capacity)
-      -> scaredy_alloc<void> {
-      // TODO: `.resalloc_multi()`.
-      T* _Nonnull p_new =
-         $prop(allocator.template alloc_multi<T>(new_capacity));
-
-      if constexpr (is_trivially_relocatable<T>) {
-         copy_memory(
-            this->p_storage, p_new,
-            cat::make_raw_arithmetic(this->current_size * sizeof(T))
-         );
-      } else {
-         for (iword::raw_type i = 0; i < this->current_size; ++i) {
-            p_new[i] = move(this->p_storage[i]);
-         }
-      }
-
-      allocator.free_multi(span<T>(this->p_storage, this->current_size));
-
-      this->p_storage = p_new;
-      this->current_capacity = new_capacity;
-      return monostate;
-   }
-
  public:
    template <typename U>
       requires(is_implicitly_convertible<U, T>)
@@ -105,7 +78,7 @@ class [[gsl::Owner]] ring : public container_interface<ring<T>, T> {
             $prop(allocator.template alloc_multi<T>(new_capacity)).data();
 
          // TODO: Generalize copying from one collectian to another.
-         if constexpr (is_trivially_relocatable<T>) {
+         if constexpr (is_trivially_copyable<T>) {
             copy_memory(
                this->p_storage, p_new,
                cat::make_raw_arithmetic(this->current_size * sizeof(T))

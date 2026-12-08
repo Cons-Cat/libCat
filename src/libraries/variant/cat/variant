@@ -1448,6 +1448,11 @@ inline constexpr idx variant_alternative_index =
 template <is_variant_like T>
 inline constexpr idx variant_size = remove_cvref<T>::variant_size;
 
+template <typename... Alternatives>
+inline constexpr bool is_trivially_relocatable<variant<Alternatives...>> =
+   is_trivially_copyable<variant<Alternatives...>>
+   || (detail::is_relocatable_member<Alternatives> && ...);
+
 }  // namespace cat
 
 #include "implementations/variant_get.tpp"

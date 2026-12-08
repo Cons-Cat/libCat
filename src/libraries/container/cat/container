@@ -6,10 +6,10 @@
 #include <cat/detail/initializer_list.hpp>
 #include <cat/detail/iterable_interface.hpp>
 
-#include <cat/algorithm>
 #include <cat/arithmetic>
 #include <cat/maybe>
 #include <cat/stepanov>
+#include <cat/utility>
 
 namespace cat {
 
@@ -28,6 +28,57 @@ concept is_contiguous =
    has_size<T> && requires(remove_reference<T>& value) {
                      requires is_pointer<decltype(value.data())>;
                   };
+
+template <is_forward_stepanov_iterator Left, is_forward_stepanov_iterator Right>
+constexpr auto
+lexicographical_compare(
+   Left lhs_start, Left lhs_end, Right rhs_start, Right rhs_end
+) -> bool {
+   while (lhs_start != lhs_end) {
+      if (rhs_start == rhs_end || *rhs_start < *lhs_start) {
+         return false;
+      }
+      if (*lhs_start < *rhs_start) {
+         return true;
+      }
+
+      ++lhs_start;
+      ++rhs_start;
+   }
+
+   return (rhs_start != rhs_end);
+}
+
+template <is_forward_stepanov_iterator Left, is_forward_stepanov_iterator Right>
+constexpr auto
+lexicographical_compare_three_way(
+   Left lhs_start, Left lhs_end, Right rhs_start, Right rhs_end
+)
+   requires(
+      is_common_comparison_category<decltype((*lhs_start) <=> (*rhs_start))>
+   )
+{
+   bool exhaust_left = (lhs_start == lhs_end);
+   bool exhaust_right = (rhs_start == rhs_end);
+
+   while (!exhaust_left && !exhaust_right) {
+      auto comparison = (*lhs_start) <=> (*rhs_start);
+
+      if (comparison != 0) {
+         return comparison;
+      }
+
+      exhaust_left = (++lhs_start == lhs_end);
+      exhaust_right = (++rhs_start == rhs_end);
+   }
+
+   using category_type = decltype((*lhs_start) <=> (*rhs_start));
+   return category_type(
+      !exhaust_left    ? std::strong_ordering::greater
+      : !exhaust_right ? std::strong_ordering::less
+                       : std::strong_ordering::equal
+   );
+}
 
 namespace detail {
 // Get the constant length of a container if possible.
@@ -613,38 +664,6 @@ class container_interface : public contiguous_collection_interface<Derived> {
       requires(is_array_like)
    __attribute__((enable_if(index >= detail::constant_extent<Self>(), ""))) {
       static_assert(false, "Index is out of bounds!");
-   }
-
-   // Member-access syntax algorithms.
-
-   template <is_stepanov_container Other>
-   auto
-   copy_to(Other& destination [[clang::lifetimebound]]) const& noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
-      Derived const& self = static_cast<Derived const&>(*this);
-      assert(destination.size() >= self.size());
-      return cat::copy(self.begin(), self.end(), destination.begin());
-   }
-
-   template <is_stepanov_container Other>
-   auto
-   move_to(Other& destination [[clang::lifetimebound]]) & noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
-      Derived& self = static_cast<Derived&>(*this);
-      assert(destination.size() >= self.size());
-      return cat::move(self.begin(), self.end(), destination.begin());
-   }
-
-   template <is_stepanov_container Other>
-   auto
-   relocate_to(Other& destination [[clang::lifetimebound]]) & noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
-      Derived& self = static_cast<Derived&>(*this);
-      assert(destination.size() >= self.size());
-      return cat::relocate(self.begin(), self.end(), destination.begin());
    }
 };
 

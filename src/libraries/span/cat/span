@@ -22,7 +22,7 @@
 //
 // Comparison operators (== and <=>) follow Barry Revzin's `span_ext` design.
 // https://brevzin.github.io/c++/2020/03/30/span-comparisons/
-// Both compare against any `is_random_access` range with a matching element
+// Both compare against any `is_contiguous` range with a matching element
 // type.
 // Three-way ordering uses a "synth three way" fallback so element types that
 // only model < (without a native <=>) still order lexicographically. The
@@ -115,7 +115,7 @@ span
 
    // Implicitly convert a contiguous container into a span. `const`-correctness
    // is managed by the deduction guides below.
-   template <is_random_access U>
+   template <is_contiguous U>
    constexpr span(U& container [[clang::lifetimebound]]) noexcept(
       !__has_feature(cxx_exceptions)
    )
@@ -166,7 +166,7 @@ span
    constexpr auto
    operator=(span<T, fixed_extent>&&) -> span<T, fixed_extent>& = default;
 
-   template <is_random_access R>
+   template <is_contiguous R>
       requires(
          is_same_unqual<typename R::value_type, T>
          && is_equality_comparable<remove_cv<T>>
@@ -175,7 +175,7 @@ span
    constexpr auto
    operator==(R const& rhs) const -> bool;
 
-   template <is_random_access R>
+   template <is_contiguous R>
       requires(is_same_unqual<typename R::value_type, T>
                && requires(remove_cv<T> const& left, remove_cv<T> const& right) {
                      { left < right } -> is_convertible<bool>;

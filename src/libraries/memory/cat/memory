@@ -369,29 +369,6 @@ launder(void const volatile* _Nullable) = delete;
 constexpr void
 launder(decltype(nullptr)) = delete;
 
-template <typename T>
-[[gnu::returns_nonnull]]
-auto
-relocate_at(T* _Nonnull p_source, T* _Nonnull p_destination) -> T* _Nonnull {
-   if constexpr (is_trivially_relocatable<T>) {
-      if (p_source == p_destination) {
-         return launder(p_destination);
-      }
-      __builtin_memcpy_inline(p_destination, p_source, sizeof(T));
-      return launder(p_destination);
-   } else {
-      T* _Nonnull p_new = new (p_destination) T(move(*p_source));
-      p_source->~T();
-      return p_new;
-   }
-}
-
-template <typename T>
-[[gnu::returns_nonnull]]
-auto
-relocate(T& source, T* _Nonnull p_destination) -> T* _Nonnull {
-   return relocate_at(__builtin_addressof(source), p_destination);
-}
 
 }  // namespace cat
 

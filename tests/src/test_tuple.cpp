@@ -1,6 +1,7 @@
 #include <cat/meta>
 #include <cat/tuple>
 
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 // Not a P2141 magic-aggregate: tuple-like `std` hooks + `cat::get` and member
@@ -561,3 +562,12 @@ $test(tuple_element_index_trait) {
    constexpr cat::idx i = cat::tuple_element_index<double, t_t>;
    static_assert(i == 2u);
 }
+
+static_assert(
+   cat::is_trivially_relocatable<cat::tuple<relocatable_probe, int4>>
+);
+static_assert(
+   cat::is_trivially_relocatable<cat::tuple<int4&, relocatable_probe>>
+);
+static_assert(!cat::is_trivially_relocatable<
+              cat::tuple<relocatable_probe, self_referential>>);

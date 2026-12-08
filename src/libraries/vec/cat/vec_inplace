@@ -20,7 +20,6 @@
 // TODO: We need a flag for storing size and capacity in the allocation next to
 // a VLA to make a safe VLA handle container.
 
-#include <cat/algorithm>
 #include <cat/container>
 #include <cat/iterable>
 #include <cat/maybe>

@@ -421,37 +421,3 @@ $test(array_at_preserves_const) {
    cat::verify(constant.at(2u).verify() == 3);
    cat::verify(constant.at(3u).is_empty());
 }
-
-$test(array_copy_to_respects_size) {
-   cat::vec_big<int4> source;
-   $defer {
-      source.free(pager);
-   };
-   // A large capacity beyond the size does not matter.
-   source.reserve(pager, 64u).verify();
-   source.push_back(pager, 1).verify();
-   source.push_back(pager, 2).verify();
-   source.push_back(pager, 3).verify();
-
-   cat::array<int4, 4u> destination{};
-   source.copy_to(destination);
-   cat::verify(destination[2u] == 3 && destination[3u] == 0);
-
-   destination = {};
-   source.move_to(destination);
-   cat::verify(destination[0u] == 1);
-
-   destination = {};
-   source.relocate_to(destination);
-   cat::verify(destination[1u] == 2);
-
-   // Moving or relocating from a `const` container would silently copy.
-   constexpr auto can_move_from = []<typename Source>(Source& from) {
-      return requires(cat::array<int4, 4u>& to) {
-                from.move_to(to);
-                from.relocate_to(to);
-             };
-   };
-   static_assert(can_move_from(source));
-   static_assert(!can_move_from(cat::as_const(source)));
-}

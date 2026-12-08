@@ -570,3 +570,9 @@ make_devec_filled_random(
 }
 
 }  // namespace cat::raii
+
+namespace cat {
+template <typename T, is_allocator Allocator>
+inline constexpr bool is_trivially_relocatable<raii::devec<T, Allocator>> =
+   is_trivially_relocatable<allocator_ref<Allocator>>;
+}  // namespace cat

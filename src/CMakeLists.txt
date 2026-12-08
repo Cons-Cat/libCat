@@ -6,7 +6,7 @@ set(CATLIB ${CMAKE_SOURCE_DIR}/src/libraries)
 # Per-library subdirs on the include path.
 set(CAT_INCLUDE_SUBDIRS
   meta compare limits runtime new cpuid sanitizer arithmetic
-  simd algorithm debug variant scaredy maybe match notype unique container
+  simd debug variant scaredy maybe match notype unique container
   array span list string path tui format memory allocator utility io file
   linux thread atomic socket x11 bit bitset bitvec stepanov math type_list
   tuple vec map ring enum iterable dyn random timer chrono mutex quantity
@@ -357,7 +357,6 @@ endif()
 
 set(CAT_HEADER_FILES
   ${CATLIB}/new/cat/new
-  ${CATLIB}/algorithm/cat/algorithm
   ${CATLIB}/dyn/cat/dyn
   ${CATLIB}/allocator/cat/allocator
   ${CATLIB}/allocator/implementations/meta_alloc.tpp

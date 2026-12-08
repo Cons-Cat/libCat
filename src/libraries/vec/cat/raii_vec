@@ -1135,6 +1135,14 @@ template <
 
 }  // namespace cat::raii
 
+namespace cat {
+template <typename T, is_allocator Allocator, vec_flags flags>
+inline constexpr bool
+   is_trivially_relocatable<raii::basic_vec<T, Allocator, flags>> =
+      is_trivially_relocatable<basic_vec<T, flags>>
+      && is_trivially_relocatable<allocator_ref<Allocator>>;
+}  // namespace cat
+
 namespace cat::detail {
 
 template <typename T, vec_flags flags>

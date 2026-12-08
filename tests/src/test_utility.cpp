@@ -3,6 +3,7 @@
 #include <cat/unique>
 #include <cat/utility>
 
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 namespace {
@@ -98,3 +99,6 @@ $test(swap) {
    cat::verify(!weak_left.has_ownership());
    cat::verify(weak_right.has_ownership());
 }
+
+static_assert(cat::is_trivially_relocatable<cat::unique<relocatable_probe>>);
+static_assert(!cat::is_trivially_relocatable<cat::unique<self_referential>>);

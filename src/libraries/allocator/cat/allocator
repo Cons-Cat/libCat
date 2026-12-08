@@ -3724,7 +3724,8 @@ class allocator_interface {
    [[nodiscard]]
    constexpr auto
    inline_realloc_multi_to(auto& allocator, auto& handle, idx new_count) {
-      using T = typeof(this->get(handle));  // Decay reference.
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_alloc_multi<T, inline_size>,
@@ -3744,7 +3745,8 @@ class allocator_interface {
    [[nodiscard]]
    constexpr auto
    inline_xrealloc_multi_to(auto& allocator, auto& handle, idx new_count) {
-      using T = typeof(this->get(handle));  // Decay reference.
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_xalloc_multi<T, inline_size>,
@@ -3766,7 +3768,8 @@ class allocator_interface {
    inline_align_realloc_multi_to(
       auto& allocator, auto& handle, ualign alignment, idx new_count
    ) {
-      using T = typeof(this->get(handle));  // Decay reference.
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_align_alloc_multi<
@@ -3791,7 +3794,8 @@ class allocator_interface {
    inline_align_xrealloc_multi_to(
       auto& allocator, auto& handle, ualign alignment, idx new_count
    ) {
-      using T = typeof(this->get(handle));  // Decay reference.
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_align_xalloc_multi<
@@ -3816,7 +3820,8 @@ class allocator_interface {
    inline_unalign_realloc_multi_to(
       auto& allocator, auto& handle, idx new_count
    ) {
-      using T = typeof(this->get(handle));  // Decay reference.
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_unalign_alloc_multi<
@@ -3839,7 +3844,8 @@ class allocator_interface {
    inline_unalign_xrealloc_multi_to(
       auto& allocator, auto& handle, idx new_count
    ) {
-      using T = typeof(this->get(handle));  // Decay reference.
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_unalign_xalloc_multi<
@@ -3861,7 +3867,8 @@ class allocator_interface {
    inline_realloc_multi_uninit_to(
       auto& allocator, auto& handle, idx new_count
    ) {
-      using T = typeof(this->get(handle)[0u]);
+      using handle_type = __typeof_unqual(handle);
+      using T = handle_type::value_type;
       constexpr idx inline_size = handle.inline_size;
       return inline_meta_realloc_multi<
          &allocator_interface<Derived>::inline_alloc_multi_uninit<
@@ -6125,12 +6132,13 @@ class allocator_interface {
       assert(!is_memory_overlapping(
          __builtin_addressof(source), extent, p_destination, extent
       ));
+      if constexpr (!is_uninit) {
+         p_destination->~T();
+      }
+
       if constexpr (is_trivially_relocatable<T>) {
          copy_memory(__builtin_addressof(source), p_destination, sizeof(T));
       } else {
-         if constexpr (!is_uninit) {
-            p_destination->~T();
-         }
          ::new (static_cast<void*>(p_destination)) T{move(source)};
          source.~T();
       }
@@ -6239,6 +6247,12 @@ class allocator_interface {
          ));
       }
       if constexpr (is_trivially_relocatable<value_type>) {
+         if constexpr (!is_uninit) {
+            for (idx i; i < handle.size(); ++i) {
+               (this->get_ptr(allocation) + i.raw)->~value_type();
+            }
+         }
+
          copy_memory(
             this->get_ptr(handle), this->get_ptr(allocation), handle.raw_size()
          );
@@ -6399,8 +6413,7 @@ class allocator_interface {
             bool can_use_hook = __builtin_addressof(allocator)
                                 == __builtin_addressof(this->self());
             if constexpr (sizeof...(Args) == 1) {
-               ualign const requested_alignment =
-                  (static_cast<uword>(arguments), ...);
+               ualign const requested_alignment = arguments...[0u];
                can_use_hook =
                   can_use_hook
                   && requested_alignment <= allocator_type::min_alignment;
@@ -6483,6 +6496,69 @@ class allocator_interface {
                   } else {
                      return new_handle_type(
                         span<element_type>(p_new, new_count)
+                     );
+                  }
+               }
+            }
+         }
+      }
+
+      constexpr bool can_grow =
+         is_same<allocator_type, Derived> && (has_grow || has_grow_feedback)
+         && (is_uninit || is_zeroed || is_nothrow_default_constructible<element_type>);
+
+      if constexpr (can_grow) {
+         if !consteval {
+            bool can_use_hook = new_count > old_count
+                                && __builtin_addressof(allocator)
+                                      == __builtin_addressof(this->self());
+
+            if constexpr (sizeof...(Args) == 1) {
+               ualign const requested_alignment = arguments...[0u];
+               can_use_hook =
+                  can_use_hook && is_aligned(p_old_handle, requested_alignment);
+            }
+
+            if (can_use_hook) {
+               span<byte> const old_allocation{
+                  __builtin_bit_cast(byte*, p_old_handle),
+                  old_count * sizeof(element_type)
+               };
+
+               idx const new_bytes = new_count * sizeof(element_type);
+
+               if (
+                  allocator.alloc_grow(old_allocation, new_bytes).has_value()
+               ) {
+                  element_type* _Nonnull const p_tail =
+                     p_old_handle + old_count.raw;
+
+                  idx const tail_count = idx(new_count - old_count);
+
+                  if constexpr (is_zeroed) {
+                     zero_memory_scalar_explicit(
+                        p_tail, tail_count * sizeof(element_type)
+                     );
+                  } else if constexpr (!is_uninit) {
+                     for (idx i; i < tail_count; ++i) {
+                        new (p_tail + i) element_type();
+                     }
+                  }
+
+                  using new_handle_type = decltype((allocator.*alloc_function)(
+                     arguments..., new_count
+                  ));
+
+                  if constexpr (has_feedback) {
+                     return new_handle_type(
+                        multi_allocation<element_type>{
+                           span<element_type>(p_old_handle, new_count),
+                           new_bytes,
+                        }
+                     );
+                  } else {
+                     return new_handle_type(
+                        span<element_type>(p_old_handle, new_count)
                      );
                   }
                }

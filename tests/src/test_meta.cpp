@@ -3,6 +3,7 @@
 #include <cat/string>
 #include <cat/tuple>
 
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 namespace {
@@ -1068,3 +1069,13 @@ static_assert(cat::is_destructible<has_destructor>);
 static_assert(cat::is_destructible<has_destructor const>);
 static_assert(cat::is_destructible<int4>);
 static_assert(!cat::is_destructible<deleted_destructor>);
+
+// Trivially copyable types are trivially relocatable by default.
+static_assert(cat::is_trivially_relocatable<int4>);
+static_assert(cat::is_trivially_relocatable<int*>);
+static_assert(cat::is_trivially_relocatable<cat::uintptr<void>>);
+
+// Other types are not, unless they opt in.
+static_assert(!cat::is_trivially_relocatable<self_referential>);
+static_assert(cat::is_trivially_relocatable<relocatable_probe>);
+static_assert(cat::is_trivially_relocatable<relocatable_probe const>);

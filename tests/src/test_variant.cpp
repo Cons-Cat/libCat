@@ -1,5 +1,6 @@
 #include <cat/variant>
 
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 struct variant_move_only {
@@ -1797,3 +1798,10 @@ $test(variant_swap) {
 
    static_assert(cat::is_nothrow_swappable<cat::variant<int, char>>);
 }
+
+static_assert(
+   cat::is_trivially_relocatable<cat::variant<relocatable_probe, int4>>
+);
+static_assert(
+   !cat::is_trivially_relocatable<cat::variant<int4, self_referential>>
+);

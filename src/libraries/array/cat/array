@@ -4,7 +4,6 @@
 
 #include <cat/detail/tuple_fwd.hpp>
 
-#include <cat/algorithm>
 #include <cat/compare>
 #include <cat/container>
 #include <cat/utility>

@@ -1,5 +1,6 @@
 #include <cat/scaredy>
 
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 // Minimal result types usable for `cat::scaredy`.
@@ -1189,3 +1190,14 @@ $test(scaredy_swap) {
 
    static_assert(cat::is_nothrow_swappable<cat::scaredy<int4, error_type_one>>);
 }
+
+namespace {
+enum class relocatable_error : unsigned char {
+   failed,
+};
+}  // namespace
+
+static_assert(cat::is_trivially_relocatable<
+              cat::scaredy<relocatable_probe, relocatable_error>>);
+static_assert(!cat::is_trivially_relocatable<
+              cat::scaredy<self_referential, relocatable_error>>);

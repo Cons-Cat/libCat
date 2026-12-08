@@ -12,6 +12,8 @@
 #include <cat/allocator_pool>
 #include <cat/bit>
 
+#include "../allocator_failing.hpp"
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 // Static alignment guarantees are part of the type, so they can be checked
@@ -645,4 +647,91 @@ $test(allocator_dyn_zeroed_allocations) {
       cat::span(aligned_counted.data(), aligned_counted_bytes)
    );
    cat::verify(counting.zeroed_calls == 4u);
+}
+
+// Resizing extends storage in place when the allocator can, even for elements
+// that are not trivially relocatable, unless building new ones might throw.
+$test(allocator_resalloc_multi_grows_in_place) {
+   allocator_failing failing;
+   cat::allocator_ref allocator(failing);
+   cat::span elements =
+      allocator.alloc_multi_uninit<counted>(13u).verify();
+   for (idx i; i < 13u; ++i) {
+      new (elements.data() + i) counted(int4(i));
+   }
+
+   auto [grown, grown_bytes] =
+      allocator.resalloc_multi_uninit(elements.data(), 13u, 14u).verify();
+   cat::verify(grown.data() == elements.data());
+   cat::verify(grown_bytes == 14u * sizeof(counted));
+   cat::verify(failing.growth_count == 1u);
+   cat::verify(failing.allocation_count == 1u);
+   for (idx i; i < 13u; ++i) {
+      cat::verify(grown[i].value == int4(i));
+   }
+
+   // `counted()` may throw, so this relocates instead.
+   new (grown.data() + 13u) counted(13);
+   auto [moved, moved_bytes] =
+      allocator.resalloc_multi(grown.data(), 14u, 15u).verify();
+   cat::verify(failing.growth_count == 1u);
+   cat::verify(failing.allocation_count == 2u);
+   for (idx i; i < 15u; ++i) {
+      cat::verify(moved[i].value == (i < 14u ? int4(i) : int4(0)));
+   }
+
+   allocator.free_multi(cat::span(moved.data(), 15u));
+   cat::verify(failing.live_allocations == 0u);
+   cat::verify(counted::live == 0);
+}
+
+$test(relocatable_allocator_realloc_without_moving) {
+   relocatable_probe::reset();
+   allocator_failing failing;
+   failing.can_grow = false;
+   cat::allocator_ref allocator(failing);
+   cat::span elements =
+      allocator.alloc_multi_uninit<relocatable_probe>(4u).verify();
+
+   for (idx i; i < 4u; ++i) {
+      new (elements.data() + i) relocatable_probe(int4(i));
+   }
+
+   cat::span grown =
+      allocator.realloc_multi_uninit(elements.data(), 4u, 64u).verify();
+   cat::verify(failing.allocation_count == 2u);
+   cat::verify(relocatable_probe::moves == 0);
+   cat::verify(relocatable_probe::live == 4);
+
+   for (idx i; i < 4u; ++i) {
+      cat::verify(grown[i].value == int4(i));
+      grown[i].~relocatable_probe();
+   }
+
+   allocator.free_multi_uninit(grown);
+   cat::verify(relocatable_probe::live == 0);
+   cat::verify(failing.live_allocations == 0u);
+}
+
+$test(relocatable_inline_realloc_destroys_replaced_elements) {
+   relocatable_probe::reset();
+   allocator_failing failing;
+   cat::allocator_ref allocator(failing);
+   auto handle =
+      allocator.inline_alloc_multi<relocatable_probe, 16u>(2u).verify();
+   allocator.get(handle)[0u].value = 7;
+   allocator.get(handle)[1u].value = 9;
+   cat::verify(relocatable_probe::live == 2);
+
+   // The default-constructed elements which the old ones replace are
+   // destroyed first.
+   auto grown = allocator.inline_realloc_multi(handle, 8u).verify();
+   cat::verify(relocatable_probe::live == 8);
+   cat::verify(relocatable_probe::moves == 0);
+   cat::verify(allocator.get(grown)[0u].value == 7);
+   cat::verify(allocator.get(grown)[1u].value == 9);
+
+   allocator.free(grown);
+   cat::verify(relocatable_probe::live == 0);
+   cat::verify(failing.live_allocations == 0u);
 }

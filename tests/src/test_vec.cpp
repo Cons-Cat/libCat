@@ -8,9 +8,11 @@
 #include <cat/scan_str>
 #include <cat/string>
 #include <cat/utility>
+#include <cat/raii_vec>
 #include <cat/vec>
 
 #include "../allocator_failing.hpp"
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 namespace {
@@ -36,6 +38,40 @@ struct relocation_only_probe {
 template <>
 inline constexpr bool cat::is_trivially_relocatable<relocation_only_probe> =
    true;
+
+// Without opting in, a user move constructor must run, even though this type
+// has implicit lifetime.
+struct implicit_lifetime_mover {
+   static inline idx moves = 0u;
+
+   int value;
+
+   implicit_lifetime_mover() = default;
+
+   explicit implicit_lifetime_mover(int input) : value(input) {
+   }
+
+   implicit_lifetime_mover(implicit_lifetime_mover&& other)
+       : value(other.value) {
+      ++moves;
+   }
+};
+
+static_assert(cat::is_implicit_lifetime<implicit_lifetime_mover>);
+static_assert(!cat::is_trivially_relocatable<implicit_lifetime_mover>);
+
+// Containers own their elements through a pointer, unless they store them
+// inline, as `cat::vec` does by default.
+static_assert(cat::is_trivially_relocatable<cat::vec_big<self_referential>>);
+static_assert(!cat::is_trivially_relocatable<cat::vec<int4>>);
+static_assert(!cat::is_trivially_relocatable<cat::vec_small<int4, 4u>>);
+static_assert(cat::is_trivially_relocatable<
+              cat::raii::vec_big<int4, cat::allocator_musl_shared>>);
+static_assert(!cat::is_trivially_relocatable<
+              cat::raii::vec_small<int4, cat::allocator_musl_shared, 4u>>);
+static_assert(
+   cat::is_trivially_relocatable<cat::maybe<cat::vec_big<relocatable_probe>>>
+);
 
 namespace {
 
@@ -1059,44 +1095,6 @@ $test(vec_self_move_assign) {
    cat::verify(v.size() == original_size);
    cat::verify(v.capacity() == original_capacity);
    cat::verify(v[2] == 9);
-}
-
-$test(vec_container_algorithms) {
-   linear_arena arena;
-   cat::vec origin = cat::make_vec_filled(arena.alloc, 6, 1).verify();
-   $defer {
-      origin.free(arena.alloc);
-   };
-   auto copies = cat::make_vec_filled(arena.alloc, 6, 0).verify();
-   $defer {
-      copies.free(arena.alloc);
-   };
-   auto moved = cat::make_vec_filled(arena.alloc, 6, 0).verify();
-   $defer {
-      moved.free(arena.alloc);
-   };
-   auto relocated = cat::make_vec_filled(arena.alloc, 6, 0).verify();
-   $defer {
-      relocated.free(arena.alloc);
-   };
-
-   cat::copy(origin.begin(), origin.end(), copies.begin());
-   cat::verify(copies[5] == 1);
-   copies[5] = 0;
-   origin.copy_to(copies);
-   cat::verify(copies[5] == 1);
-
-   cat::move(origin.begin(), origin.end(), moved.begin());
-   cat::verify(moved[5] == 1);
-   moved[5] = 0;
-   origin.move_to(moved);
-   cat::verify(moved[5] == 1);
-
-   cat::relocate(origin.begin(), origin.end(), relocated.begin());
-   cat::verify(relocated[5] == 1);
-   relocated[5] = 0;
-   origin.relocate_to(relocated);
-   cat::verify(relocated[5] == 1);
 }
 
 $test(vec_noncontiguous_replace_failure_preserves_values) {
@@ -2540,6 +2538,133 @@ $test(vec_destroys_in_reverse_order) {
    cat::verify(destruction_order[5] == 0);
 }
 
+$test(relocatable_vec_grows_without_moving) {
+   relocatable_probe::reset();
+   allocator_failing allocator;
+   allocator.can_grow = false;
+   cat::vec<relocatable_probe> values;
+
+   for (int4 i = 0; i < 100; ++i) {
+      values.emplace_back(allocator, i).verify();
+   }
+
+   cat::verify(allocator.allocation_count > 1u);
+   cat::verify(relocatable_probe::moves == 0);
+   cat::verify(relocatable_probe::live == 100);
+
+   for (int4 i = 0; i < 100; ++i) {
+      cat::verify(values[idx(i)].value == i);
+   }
+
+   values.free(allocator);
+   cat::verify(relocatable_probe::live == 0);
+   cat::verify(allocator.live_allocations == 0u);
+}
+
+$test(relocatable_vec_erase_without_moving) {
+   relocatable_probe::reset();
+   allocator_failing allocator;
+   cat::vec<relocatable_probe> values;
+
+   for (int4 i = 0; i < 10; ++i) {
+      values.emplace_back(allocator, i).verify();
+   }
+
+   values.erase(2u, 5u);
+   cat::verify(relocatable_probe::live == 7);
+   values.erase(0u);
+   values.erase(idx(values.size() - 1u));
+   cat::verify(relocatable_probe::moves == 0);
+   cat::verify(relocatable_probe::live == 5);
+   cat::verify(values.size() == 5u);
+   cat::array<int4, 5u> const expected = {1, 5, 6, 7, 8};
+
+   for (idx i; i < 5u; ++i) {
+      cat::verify(values[i].value == expected[i]);
+   }
+
+   values.free(allocator);
+   cat::verify(relocatable_probe::live == 0);
+}
+
+$test(relocatable_vec_insert_without_moving) {
+   relocatable_probe::reset();
+   allocator_failing allocator;
+   cat::vec<relocatable_probe> values;
+   values.reserve(allocator, 16u).verify();
+
+   for (int4 i = 0; i < 5; ++i) {
+      values.emplace_back(allocator, i).verify();
+   }
+
+   // Only the new element is moved, out of its temporary.
+   values.emplace(allocator, 1u, 99).verify();
+   cat::verify(relocatable_probe::moves == 1);
+   cat::verify(relocatable_probe::live == 6);
+   cat::array<int4, 6u> const expected = {0, 99, 1, 2, 3, 4};
+
+   for (idx i; i < 6u; ++i) {
+      cat::verify(values[i].value == expected[i]);
+   }
+
+   values.free(allocator);
+   cat::verify(relocatable_probe::live == 0);
+}
+
+$test(relocatable_nested_vecs) {
+   allocator_failing allocator;
+   allocator.can_grow = false;
+   cat::vec_big<cat::vec_big<int4>> outer;
+
+   for (int4 i = 0; i < 20; ++i) {
+      cat::vec_big<int4> inner;
+
+      for (int4 j = 0; j <= i; ++j) {
+         inner.push_back(allocator, j).verify();
+      }
+
+      outer.push_back(allocator, move(inner)).verify();
+   }
+
+   outer[3u].free(allocator);
+   outer[4u].free(allocator);
+   outer.erase(3u, 5u);
+   cat::verify(outer.size() == 18u);
+
+   for (idx i; i < outer.size(); ++i) {
+      idx const original = i < 3u ? i : i + 2u;
+      cat::verify(outer[i].size() == original + 1u);
+      cat::verify(outer[i][original] == int4(original));
+   }
+
+   for (cat::vec_big<int4>& inner : outer) {
+      inner.free(allocator);
+   }
+
+   outer.free(allocator);
+   cat::verify(allocator.live_allocations == 0u);
+}
+
+$test(relocatable_default_still_moves) {
+   implicit_lifetime_mover::moves = 0u;
+   allocator_failing allocator;
+   allocator.can_grow = false;
+   cat::vec<implicit_lifetime_mover> values;
+
+   for (int i = 0; i < 20; ++i) {
+      values.emplace_back(allocator, i).verify();
+   }
+
+   // Each reallocation moves every element through its move constructor.
+   cat::verify(implicit_lifetime_mover::moves > 0u);
+
+   for (int i = 0; i < 20; ++i) {
+      cat::verify(values[idx(i)].value == i);
+   }
+
+   values.free(allocator);
+}
+
 #ifdef __cpp_exceptions
 #include "../injected_failure.hpp"
 
@@ -2818,6 +2943,43 @@ $test(vec_swap_inline_throwing_relocation) {
    right.free(g_tests_alloc);
    cat::verify(fragile::live == 0);
 }
+namespace {
+struct relocatable_fragile : fragile {
+   using fragile::fragile;
+};
+}  // namespace
+
+template <>
+inline constexpr bool cat::is_trivially_relocatable<relocatable_fragile> =
+   true;
+
+$test(relocatable_vec_insert_restores_on_throw) {
+   fragile::live = 0;
+   allocator_failing allocator;
+   cat::vec<relocatable_fragile> values;
+   values.reserve(allocator, 16u).verify();
+
+   for (int4 i = 0; i < 5; ++i) {
+      values.emplace_back(allocator, i).verify();
+   }
+
+   // Building the new element succeeds, and moving it into the gap throws.
+   fragile::arm(2);
+   cat::verify(throws_injected_failure([&] {
+      auto _ = values.emplace(allocator, 1u, 99);
+   }));
+   fragile::disarm();
+   cat::verify(values.size() == 5u);
+   cat::verify(fragile::live == 5);
+
+   for (int4 i = 0; i < 5; ++i) {
+      cat::verify(values[idx(i)].value == i);
+   }
+
+   values.free(allocator);
+   cat::verify(fragile::live == 0);
+}
+
 #endif
 
 $test(vec_allocation_failure) {
@@ -3135,4 +3297,27 @@ $test(vec_resize_uninit) {
    cat::raii::vec<int4, __typeof_unqual(g_tests_alloc)> managed(g_tests_alloc);
    managed.resize_uninit(30u).verify();
    cat::verify(managed.size() == 30u);
+}
+
+$test(vec_grow_in_place) {
+   allocator_failing allocator;
+   cat::vec<counted> values;
+   values.reserve(allocator, 13u).verify();
+   for (int4 i = 0; i < 13; ++i) {
+      values.emplace_back(allocator, i).verify();
+   }
+
+   counted const* const p_old = values.data();
+   values.reserve(allocator, 14u).verify();
+   cat::verify(allocator.growth_count == 1u);
+   cat::verify(allocator.allocation_count == 1u);
+   cat::verify(values.data() == p_old);
+   cat::verify(values.capacity() == 14u);
+   values.emplace_back(allocator, 13).verify();
+   for (int4 i = 0; i < 14; ++i) {
+      cat::verify(values[idx(i)].value == i);
+   }
+
+   values.free(allocator);
+   cat::verify(allocator.live_allocations == 0u);
 }

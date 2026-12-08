@@ -9,6 +9,7 @@
 #include <cat/unique>
 #include <cat/utility>
 
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 struct movable {
@@ -2443,3 +2444,7 @@ $test(maybe_swap) {
 
    static_assert(cat::is_nothrow_swappable<cat::maybe<int4>>);
 }
+
+static_assert(cat::is_trivially_relocatable<cat::maybe<relocatable_probe>>);
+static_assert(!cat::is_trivially_relocatable<cat::maybe<self_referential>>);
+static_assert(cat::is_trivially_relocatable<cat::maybe<int4&>>);

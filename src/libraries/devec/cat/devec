@@ -15,7 +15,6 @@
 
 // TODO: Container policies and a `devec_inplace`.
 
-#include <cat/algorithm>
 #include <cat/allocator>
 #include <cat/allocator_parameters>
 #include <cat/container>
@@ -631,17 +630,40 @@ class [[gsl::Owner]] devec
       T* _Nonnull const p_old_begin = m_p_data;
       T* _Nonnull const p_old_end = m_p_data + m_size;
       idx const after = idx(m_size - end);
-      if (start < after) {
-         // Shift the prefix backwards over the gap.
-         shift_up(0u, gap, start);
-         destroy_n_elements(m_p_data, gap);
-         m_p_data = m_p_data + gap;
-         m_front_capacity += gap;
-      } else {
-         // Shift the suffix forwards over the gap.
-         shift_down(start, end, after);
-         destroy_n_elements(m_p_data + idx(m_size - gap), gap);
-         m_back_capacity += gap;
+      bool is_relocated = false;
+      if !consteval {
+         if constexpr (is_trivially_relocatable<T>) {
+            destroy_n_elements(m_p_data + start, gap);
+            if (start < after) {
+               copy_memory_backward(
+                  m_p_data, m_p_data + gap, start * sizeof(T)
+               );
+               m_p_data = m_p_data + gap;
+               m_front_capacity += gap;
+            } else {
+               copy_memory_backward(
+                  m_p_data + end, m_p_data + start, after * sizeof(T)
+               );
+               m_back_capacity += gap;
+            }
+
+            is_relocated = true;
+         }
+      }
+
+      if (!is_relocated) {
+         if (start < after) {
+            // Shift the prefix backwards over the gap.
+            shift_up(0u, gap, start);
+            destroy_n_elements(m_p_data, gap);
+            m_p_data = m_p_data + gap;
+            m_front_capacity += gap;
+         } else {
+            // Shift the suffix forwards over the gap.
+            shift_down(start, end, after);
+            destroy_n_elements(m_p_data + idx(m_size - gap), gap);
+            m_back_capacity += gap;
+         }
       }
 
       m_size = idx(m_size - gap);
@@ -1435,6 +1457,13 @@ class [[gsl::Owner]] devec
       // Move `count` elements into the disjoint `p_destination`.
       auto move_elements = [](T* _Nonnull p_source, idx count,
                               T* _Nonnull p_destination) {
+         if !consteval {
+            if constexpr (is_trivially_relocatable<T>) {
+               copy_memory(p_source, p_destination, count * sizeof(T));
+               return;
+            }
+         }
+
          construct_n_elements(
             p_destination, count, [&](idx i) -> decltype(auto) {
                if constexpr (__has_feature(cxx_exceptions)) {
@@ -1617,6 +1646,15 @@ class [[gsl::Owner]] devec
    idx m_front_capacity;
    idx m_back_capacity;
 };
+
+}  // namespace cat::inline manual
+
+namespace cat {
+template <typename T>
+inline constexpr bool is_trivially_relocatable<devec<T>> = true;
+}  // namespace cat
+
+namespace cat::inline manual {
 
 template <typename T>
 [[nodiscard]]

@@ -1,12 +1,14 @@
 #include <cat/allocator_linear>
 #include <cat/allocator_null>
 #include <cat/devec>
+#include <cat/raii_devec>
 #include <cat/iterable>
 #include <cat/random>
 #include <cat/vec>
 
 #include "../allocator_failing.hpp"
 #include "../injected_failure.hpp"
+#include "../relocatable_probe.hpp"
 #include "../unit_tests.hpp"
 
 namespace {
@@ -1667,4 +1669,45 @@ $test(devec_resize_uninit) {
    );
    managed.resize_uninit(9u).verify();
    cat::verify(managed.size() == 9u);
+}
+
+static_assert(cat::is_trivially_relocatable<cat::devec<self_referential>>);
+static_assert(cat::is_trivially_relocatable<
+              cat::raii::devec<self_referential, cat::allocator_musl_shared>>);
+
+$test(relocatable_devec_without_moving) {
+   relocatable_probe::reset();
+   allocator_failing allocator;
+   allocator.can_grow = false;
+   cat::devec<relocatable_probe> values;
+
+   // Growing at both ends slides and reallocates.
+   for (int4 i = 0; i < 50; ++i) {
+      values.emplace_back(allocator, i).verify();
+      values.emplace_front(allocator, -i - 1).verify();
+   }
+
+   cat::verify(allocator.allocation_count > 1u);
+   cat::verify(relocatable_probe::live == 100);
+   // Sliding moves only the new element, out of its temporary.
+   cat::verify(relocatable_probe::moves < 100);
+
+   for (idx i; i < 100u; ++i) {
+      cat::verify(values[i].value == int4(i) - 50);
+   }
+
+   // Erasing near the front shifts the prefix, and near the back the suffix.
+   relocatable_probe::moves = 0;
+   values.erase(1u, 3u);
+   values.erase(idx(values.size() - 3u), idx(values.size() - 1u));
+   cat::verify(relocatable_probe::moves == 0);
+   cat::verify(relocatable_probe::live == 96);
+   cat::verify(values[0u].value == -50);
+   cat::verify(values[1u].value == -47);
+   cat::verify(values[idx(values.size() - 1u)].value == 49);
+   cat::verify(values[idx(values.size() - 2u)].value == 46);
+
+   values.free(allocator);
+   cat::verify(relocatable_probe::live == 0);
+   cat::verify(allocator.live_allocations == 0u);
 }
