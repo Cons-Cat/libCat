@@ -747,7 +747,7 @@ $test(bitvec_resize_uninit) {
    bits.resize_uninit(g_tests_alloc, 200u).verify();
    cat::verify(bits.size() == 200u);
    bits.resize_uninit(g_tests_alloc, 70u).verify();
-   cat::verify(bits.data()[1u] >> 6u == 0u);
+   cat::verify((bits.data()[1u] >> 6u) == 0u);
    bits.free(g_tests_alloc);
 
    cat::bitvec grown;
@@ -757,7 +757,7 @@ $test(bitvec_resize_uninit) {
       cat::verify(grown[i]);
    }
 
-   cat::verify(grown.data()[2u] >> 12u == 0u);
+   cat::verify((grown.data()[2u] >> 12u) == 0u);
    grown.resize(g_tests_alloc, 150u, false).verify();
    cat::verify(grown[139u] && !grown[140u] && !grown[149u]);
    grown.free(g_tests_alloc);
