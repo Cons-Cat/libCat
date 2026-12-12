@@ -196,6 +196,7 @@ executable_program_headers() -> cat::maybe<cat::uword> {
 
    // Each entry is a type word followed by a value word.
    constexpr cat::idx entry_size = 2u * sizeof(cat::uword);
+   [[clang::uninitialized]]
    cat::array<char, 128u * entry_size> auxiliary;
    nix::scaredy_nix<cat::idx> const read =
       nix::sys_read(descriptor.value(), auxiliary);

@@ -142,6 +142,7 @@ unix_socket_address::create(file_path_view socket_path) noexcept(
    if (!path_fits(socket_path)) {
       return io_error::filename_too_long;
    }
+   [[clang::uninitialized]]
    unix_socket_address result;
    result.assign(socket_path);
    return result;

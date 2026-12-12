@@ -149,12 +149,19 @@ __tsan::OnReport(ReportDesc const* _Nonnull p_report, bool is_suppressed)
    }
 
    char const* p_description = nullptr;
+   [[clang::uninitialized]]
    int4 count;
+   [[clang::uninitialized]]
    int4 stack_count;
+   [[clang::uninitialized]]
    int4 memory_operation_count;
+   [[clang::uninitialized]]
    int4 location_count;
+   [[clang::uninitialized]]
    int4 mutex_count;
+   [[clang::uninitialized]]
    int4 thread_count;
+   [[clang::uninitialized]]
    int4 unique_thread_id_count;
    void* p_sleep_trace = nullptr;
    auto _ = __tsan_get_report_data(

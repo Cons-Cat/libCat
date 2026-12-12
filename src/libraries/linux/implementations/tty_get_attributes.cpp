@@ -7,6 +7,7 @@ nix::tty_get_attributes(file_descriptor tty) noexcept(
    // `&configuration` is an output parameter.
    // TODO: Syscalls should be consistent on whether they do or don't have
    // output parameters.
+   [[clang::uninitialized]]
    tty_io_serial configuration;
    cat::scaredy result = sys_ioctl(tty, io_requests::tcgets, &configuration);
 

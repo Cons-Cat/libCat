@@ -1886,6 +1886,7 @@ resolve_inlined_calls(
       unit.abbreviation_index = abbreviation_index;
    }
 
+   [[clang::uninitialized]]
    cat::array<info_entry, cat::detail::max_dwarf_inlined_calls> entries;
    cat::idx count = 0u;
    cat::idx depth = 1u;

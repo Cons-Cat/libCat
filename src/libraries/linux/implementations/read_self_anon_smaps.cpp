@@ -139,6 +139,7 @@ nix::read_self_anon_smaps() -> cat::scaredy<nix::anon_smaps, nix::linux_error> {
    // Lines are parsed as they are read, so the file can be any size. A line
    // too long for this buffer is cut short, which keeps the fields at the start
    // of a region header.
+   [[clang::uninitialized]]
    cat::array<char, 4'096u> buffer;
    cat::idx used = 0u;
    bool is_skipping_cut_line = false;

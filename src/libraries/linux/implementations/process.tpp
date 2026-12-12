@@ -209,10 +209,12 @@ manual::process::spawn(
    auto* const p_arguments = new (p_arguments_storage)
       arguments_type{$fwd(callback), $fwd(arguments)...};
 
+   [[clang::uninitialized]]
    cat::uintptr<void> stack_top;
+   [[clang::uninitialized]]
    clone_flags active_clone_flags;
-   void const* _Nullable p_clear_tid_for_clone;
-   void* _Nullable p_tls_thread_pointer;
+   [[clang::uninitialized]] void const* _Nullable p_clear_tid_for_clone;
+   [[clang::uninitialized]] void* _Nullable p_tls_thread_pointer;
    scaredy_nix<void> result = this->prepare_spawn(
       p_stack_bottom, stack_size, stack_top, active_clone_flags,
       p_clear_tid_for_clone, p_tls_thread_pointer

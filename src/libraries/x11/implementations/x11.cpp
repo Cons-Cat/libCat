@@ -431,6 +431,7 @@ x11::manual::connection::open(
    cat::str_view const display = find_environment("DISPLAY");
 
    // Build a null-terminated path to the Xauthority file.
+   [[clang::uninitialized]]
    cat::array<char, 4_uki> path;
    cat::idx path_size = 0u;
    auto const append = [&](cat::str_view part) {

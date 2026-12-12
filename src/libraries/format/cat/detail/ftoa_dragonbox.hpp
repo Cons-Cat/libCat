@@ -109,6 +109,7 @@ struct default_float_traits {
    // Same as above.
    static carrier_uint
    float_to_carrier(T x) noexcept {
+      [[clang::uninitialized]]
       carrier_uint u;
       copy_memory_scalar(&x, &u, sizeof(carrier_uint));
       return u;
