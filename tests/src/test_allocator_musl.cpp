@@ -13,6 +13,20 @@ namespace {
 static_assert(cat::allocator_musl::min_alignment == 16u);
 static_assert(cat::allocator_musl::min_allocation_bytes == 1u);
 
+static_assert(cat::is_nothrow_move_constructible<cat::allocator_musl>);
+static_assert(cat::is_nothrow_move_assignable<cat::allocator_musl>);
+static_assert(cat::is_nothrow_destructible<cat::allocator_musl>);
+static_assert(cat::is_nothrow_move_constructible<cat::allocator_musl_shared>);
+static_assert(cat::is_nothrow_move_assignable<cat::allocator_musl_shared>);
+static_assert(cat::is_nothrow_destructible<cat::allocator_musl_shared>);
+static_assert(noexcept(cat::declval<cat::allocator_musl&>().reset()));
+static_assert(
+   noexcept(cat::declval<cat::allocator_musl const&>().bytes_used())
+);
+static_assert(
+   noexcept(cat::declval<cat::allocator_musl_shared const&>().bytes_capacity())
+);
+
 constexpr char child_armed = 1;
 constexpr char child_returned = 3;
 constexpr idx worker_stack_size = 1_umi;

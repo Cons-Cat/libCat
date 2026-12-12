@@ -39,9 +39,11 @@ class basic_allocator_musl
    friend allocator_interface<self_type>;
    friend struct allocator_dyn_friend;
    friend auto
-   make_allocator_musl() noexcept -> basic_allocator_musl<false>;
+   make_allocator_musl() noexcept(!__has_feature(cxx_exceptions))
+      -> basic_allocator_musl<false>;
    friend auto
-   make_allocator_musl_shared() noexcept -> basic_allocator_musl<true>;
+   make_allocator_musl_shared() noexcept(!__has_feature(cxx_exceptions))
+      -> basic_allocator_musl<true>;
 
    template <is_random_generator Generator>
    friend auto
@@ -189,25 +191,21 @@ class basic_allocator_musl
    operator=(basic_allocator_musl const&) noexcept
       -> basic_allocator_musl& = delete;
 
-   basic_allocator_musl(basic_allocator_musl&& other) noexcept(
-      !__has_feature(cxx_exceptions)
-   );
+   basic_allocator_musl(basic_allocator_musl&& other) noexcept;
    auto
-   operator=(basic_allocator_musl&& other) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> basic_allocator_musl&;
+   operator=(basic_allocator_musl&& other) noexcept -> basic_allocator_musl&;
    ~basic_allocator_musl() noexcept;
 
    void
-   reset();
+   reset() noexcept;
 
    [[nodiscard]]
    auto
-   bytes_used() const noexcept(!__has_feature(cxx_exceptions)) -> idx;
+   bytes_used() const noexcept -> idx;
 
    [[nodiscard]]
    auto
-   bytes_capacity() const noexcept(!__has_feature(cxx_exceptions)) -> idx;
+   bytes_capacity() const noexcept -> idx;
 
    [[nodiscard]]
    auto
@@ -247,14 +245,16 @@ make_allocator_musl_shared(Generator& generator) noexcept(
 
 [[nodiscard]]
 inline auto
-make_allocator_musl() noexcept -> allocator_musl {
+make_allocator_musl() noexcept(!__has_feature(cxx_exceptions))
+   -> allocator_musl {
    nix::sys_urandom_engine generator;
    return make_allocator_musl(generator);
 }
 
 [[nodiscard]]
 inline auto
-make_allocator_musl_shared() noexcept -> allocator_musl_shared {
+make_allocator_musl_shared() noexcept(!__has_feature(cxx_exceptions))
+   -> allocator_musl_shared {
    nix::sys_urandom_engine generator;
    return make_allocator_musl_shared(generator);
 }

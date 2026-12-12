@@ -33,7 +33,9 @@ using musl_mask_storage =
 template <bool is_shared>
 [[gnu::always_inline]]
 auto
-musl_load_mask(musl_mask_storage<is_shared> const& mask) -> uint4 {
+musl_load_mask(musl_mask_storage<is_shared> const& mask) noexcept(
+   !is_shared || !__has_feature(cxx_exceptions)
+) -> uint4 {
    if constexpr (is_shared) {
       return mask.load(0u, memory_order::acquire);
    } else {
@@ -44,7 +46,9 @@ musl_load_mask(musl_mask_storage<is_shared> const& mask) -> uint4 {
 template <bool is_shared>
 [[gnu::always_inline]]
 void
-musl_store_mask(musl_mask_storage<is_shared>& mask, uint4 desired) {
+musl_store_mask(musl_mask_storage<is_shared>& mask, uint4 desired) noexcept(
+   !is_shared || !__has_feature(cxx_exceptions)
+) {
    if constexpr (is_shared) {
       mask.store(0u, desired, memory_order::release);
    } else {
@@ -59,12 +63,10 @@ template <bool is_shared>
 void
 musl_add_counter(
    musl_counter_storage<is_shared>& counter, uword amount
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    if constexpr (is_shared) {
-      uword const old = counter.order_relaxed().fetch_add(amount);
-      verify(old <= limits<uword>::max() - amount);
+      counter.order_relaxed() += amount;
    } else {
-      verify(counter <= limits<uword>::max() - amount);
       counter += amount;
    }
 }
@@ -73,12 +75,10 @@ template <bool is_shared>
 void
 musl_subtract_counter(
    musl_counter_storage<is_shared>& counter, uword amount
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    if constexpr (is_shared) {
-      uword const old = counter.order_relaxed().fetch_sub(amount);
-      verify(old >= amount);
+      counter.order_relaxed() -= amount;
    } else {
-      verify(counter >= amount);
       counter -= amount;
    }
 }
@@ -90,9 +90,9 @@ template <bool is_shared>
 struct [[gnu::gcc_struct]]
 group {
    meta<is_shared>* _Nullable p_meta;
-   unsigned char active_idx : 5;
+   unsigned active_idx : 5;
    array<byte, musl_quanta.raw - sizeof(meta<is_shared>*) - 1u> padding;
-   byte storage[];
+   byte storage[];  // NOLINT This is a VLA.
 };
 
 template <bool is_shared>
@@ -103,10 +103,10 @@ meta {
    group<is_shared>* _Nullable p_memory;
    musl_mask_storage<is_shared> available_mask;
    musl_mask_storage<is_shared> freed_mask;
-   uword::raw_type last_idx   : 5;
-   uword::raw_type freeable   : 1;
-   uword::raw_type size_class : 6;
-   uword::raw_type map_length : (8u * sizeof(uword::raw_type)) - 12u;
+   unsigned last_idx             : 5;
+   unsigned freeable             : 1;
+   unsigned size_class           : 6;
+   unsigned long long map_length : (8u * sizeof(unsigned long long)) - 12u;
 };
 
 static_assert(sizeof(group<false>) == musl_quanta);
@@ -115,10 +115,11 @@ static_assert(sizeof(group<true>) == musl_quanta);
 // Three pointers, two masks, and every bitfield packed into one `uword`.
 static_assert(
    sizeof(meta<false>)
-   == 3u * sizeof(void*) + 2u * sizeof(uint4) + sizeof(uword)
+   == (3u * sizeof(void*)) + (2u * sizeof(uint4)) + sizeof(uword)
 );
 static_assert(
-   sizeof(meta<true>) == 3u * sizeof(void*) + 2u * sizeof(uint4) + sizeof(uword)
+   sizeof(meta<true>)
+   == (3u * sizeof(void*)) + (2u * sizeof(uint4)) + sizeof(uword)
 );
 
 template <bool is_shared>
@@ -172,112 +173,131 @@ struct musl_context {
    conditional<is_shared, mutex_native, monostate_type> m_mutex;
    uint8 m_secret;
    uint4 m_mmap_counter;
+
    meta<is_shared>* _Nullable m_p_free_meta_head;
    meta<is_shared>* _Nullable m_p_available_meta;
+
    uword m_available_meta_count;
    uword m_available_meta_area_count;
    uword m_meta_alloc_shift;
+
    meta_area<is_shared>* _Nullable m_p_meta_area_head;
    meta_area<is_shared>* _Nullable m_p_meta_area_tail;
    meta_area<is_shared>* _Nullable m_p_meta_mapping_head;
+
    byte* _Nullable m_p_available_meta_areas;
    byte* _Nullable m_p_current_meta_mapping;
+
    uword m_current_meta_mapping_bytes;
+
    array<meta<is_shared>* _Nullable, 48u> m_active;
    array<uword, 48u> m_usage_by_class;
    array<uint1, 32u> m_unmap_sequence;
    array<uint1, 32u> m_bounces;
+
    unsigned char m_sequence;
+
    musl_counter_storage<is_shared> m_live_bytes;
    musl_counter_storage<is_shared> m_mapped_bytes;
 
    void
-   free_meta(meta<is_shared>* p_metadata);
-
-   void
-   deallocate_pages(byte const* p_memory, uword bytes) noexcept(
+   free_meta(meta<is_shared>* _Nonnull p_metadata) noexcept(
       !__has_feature(cxx_exceptions)
    );
 
-   auto
-   allocate_meta() noexcept(false) -> meta<is_shared>* _Nullable;
-
-   auto
-   get_meta(byte const* p_allocation) noexcept(!__has_feature(cxx_exceptions))
-      -> meta<is_shared>*;
-
    void
-   step_sequence();
-
-   void
-   record_sequence(uint4 size_class);
-
-   void
-   account_bounce(uint4 size_class);
-
-   void
-   decay_bounces(uint4 size_class);
+   deallocate_pages(byte const* _Nonnull p_memory, uword bytes) noexcept;
 
    auto
-   is_bouncing(uint4 size_class) const noexcept(false) -> bool;
+   allocate_meta() noexcept(!__has_feature(cxx_exceptions))
+      -> meta<is_shared>* _Nullable;
 
    auto
-   try_available(meta<is_shared>* _Nullable* p_metadata) noexcept(
+   get_meta(byte const* _Nonnull p_allocation) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> meta<is_shared>* _Nonnull;
+
+   void
+   step_sequence() noexcept(!__has_feature(cxx_exceptions));
+
+   void
+   record_sequence(uint4 size_class) noexcept(!__has_feature(cxx_exceptions));
+
+   void
+   account_bounce(uint4 size_class) noexcept(!__has_feature(cxx_exceptions));
+
+   void
+   decay_bounces(uint4 size_class) noexcept(!__has_feature(cxx_exceptions));
+
+   auto
+   is_bouncing(uint4 size_class) const noexcept(!__has_feature(cxx_exceptions))
+      -> bool;
+
+   auto
+   try_available(meta<is_shared>* _Nullable* _Nonnull p_metadata) noexcept(
       !__has_feature(cxx_exceptions)
    ) -> uint4;
 
    auto
-   allocate_slot(uint4 size_class, uword request) noexcept(false)
-      -> maybe_non_negative<int4>;
+   allocate_slot(uint4 size_class, uword request) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> maybe_non_negative<int4>;
 
    auto
-   allocate_group(uint4 size_class, uword request) noexcept(false)
-      -> meta<is_shared>* _Nullable;
+   allocate_group(uint4 size_class, uword request) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> meta<is_shared>* _Nullable;
 
    auto
    allocate_memory_unaccounted(
       uword bytes, uword* _Nullable p_feedback_bytes = nullptr
-   ) noexcept(false) -> byte* _Nullable;
+   ) noexcept(!__has_feature(cxx_exceptions)) -> byte* _Nullable;
 
    [[gnu::always_inline]]
    auto
    allocate_memory(
       uword bytes, uword* _Nullable p_feedback_bytes = nullptr
-   ) noexcept(false) -> byte* _Nullable;
+   ) noexcept(!__has_feature(cxx_exceptions)) -> byte* _Nullable;
 
    auto
-   okay_to_free(meta<is_shared>* p_metadata) noexcept(false) -> bool;
+   okay_to_free(meta<is_shared>* _Nonnull p_metadata) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> bool;
 
    auto
-   nontrivial_free(meta<is_shared>* p_metadata, uint4 index) noexcept(
+   nontrivial_free(meta<is_shared>* _Nonnull p_metadata, uint4 index) noexcept(
       !__has_feature(cxx_exceptions)
    ) -> musl_map_info<is_shared>;
 
    auto
-   free_group(meta<is_shared>* p_metadata) noexcept(false)
-      -> musl_map_info<is_shared>;
+   free_group(meta<is_shared>* _Nonnull p_metadata) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> musl_map_info<is_shared>;
 
    void
-   finish_unmap(musl_map_info<is_shared> mapping);
+   finish_unmap(musl_map_info<is_shared> mapping) noexcept;
 
    auto
    deallocate_locked(
-      byte* p_allocation, meta<is_shared>* p_metadata, uint4 index,
-      uword old_bytes
-   ) noexcept(false) -> musl_map_info<is_shared>;
+      byte* _Nonnull p_allocation, meta<is_shared>* _Nonnull p_metadata,
+      uint4 index, uword old_bytes
+   ) noexcept(!__has_feature(cxx_exceptions)) -> musl_map_info<is_shared>;
 
    auto
    deallocate_fast(
-      byte* p_allocation, meta<is_shared>* p_metadata, uint4 index,
-      uword old_bytes
+      byte* _Nonnull p_allocation, meta<is_shared>* _Nonnull p_metadata,
+      uint4 index, uword old_bytes
    ) noexcept(!__has_feature(cxx_exceptions)) -> bool;
 
    auto
-   prepare_free(byte* p_allocation) noexcept(false)
-      -> tuple<meta<is_shared>*, uint4, uword>;
+   prepare_free(byte* _Nonnull p_allocation) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> tuple<meta<is_shared>*, uint4, uword>;
 
    auto
-   is_all_zero(byte* p_allocation) noexcept(false) -> bool;
+   is_all_zero(byte* _Nonnull p_allocation) noexcept(
+      !__has_feature(cxx_exceptions)
+   ) -> bool;
 
    auto
    aligned_allocate(
@@ -286,12 +306,12 @@ struct musl_context {
 
    auto
    resize_in_place(
-      byte*& p_allocation, uword old_allocation_bytes, uword new_bytes,
+      byte* _Nonnull& p_allocation, uword old_allocation_bytes, uword new_bytes,
       bool may_move, uword* _Nullable p_feedback_bytes = nullptr
    ) noexcept(!__has_feature(cxx_exceptions)) -> bool;
 
    void
-   release_mappings();
+   release_mappings() noexcept;
 };
 
 // The `m_mutex` member should compile away when `is_shared` is false.
@@ -300,32 +320,37 @@ static_assert(__builtin_offsetof(musl_context<false>, m_secret) == 0u);
 namespace {
 
 auto
-map_pages(uword bytes, nix::memory_protection_flags protections)
-   -> byte* _Nullable {
+map_pages(uword bytes, nix::memory_protection_flags protections) noexcept(
+   !__has_feature(cxx_exceptions)
+) -> byte* _Nullable {
    auto const mapped = nix::sys_mmap(
       nullptr, bytes, protections,
       nix::memory_flags::privately | nix::memory_flags::anonymous,
       nix::invalid_file_descriptor, 0u
    );
+
    if (mapped.is_empty()) {
       return nullptr;
    }
+
    return mapped.value();
 }
 
 auto
-encoded_bytes(byte* p_memory) -> unsigned char* {
+encoded_bytes(byte* _Nonnull p_memory) noexcept -> unsigned char* _Nonnull {
    return bit_cast<unsigned char*>(p_memory);
 }
 
 auto
-encoded_bytes(byte const* p_memory) -> unsigned char const* {
+encoded_bytes(byte const* _Nonnull p_memory) noexcept
+   -> unsigned char const* _Nonnull {
    return bit_cast<unsigned char const*>(p_memory);
 }
 
 template <bool is_shared>
 auto
-make_context(uint8 secret = 0u) -> musl_context<is_shared>* _Nullable {
+make_context(uint8 secret = 0u) noexcept(!__has_feature(cxx_exceptions))
+   -> musl_context<is_shared>* _Nullable {
    byte* const p_mapping =
       map_pages(musl_page_bytes, nix::memory_protection_flags::read_write);
    if (p_mapping == nullptr) {
@@ -338,28 +363,34 @@ make_context(uint8 secret = 0u) -> musl_context<is_shared>* _Nullable {
       auto* const p_secret =
          __builtin_bit_cast(uint1* _Nonnull, &p_context->m_secret);
       uword filled = 0u;
+
       while (filled != sizeof(p_context->m_secret)) {
          auto const result = nix::sys_getrandom(
             p_secret + filled.raw, sizeof(p_context->m_secret) - filled
          );
+
          if (result.is_empty() || result.value() == 0u) {
             p_context->deallocate_pages(p_mapping, musl_page_bytes);
             return nullptr;
          }
+
          filled += result.value();
       }
    }
+
    musl_add_counter<is_shared>(p_context->m_mapped_bytes, musl_page_bytes);
    return p_context;
 }
 
 template <bool is_shared>
 void
-queue(meta<is_shared>* _Nullable* p_head, meta<is_shared>* p_metadata) noexcept(
-   false
-) {
+queue(
+   meta<is_shared>* _Nullable* _Nonnull p_head,
+   meta<is_shared>* _Nonnull p_metadata
+) noexcept(!__has_feature(cxx_exceptions)) {
    verify(p_metadata->p_next == nullptr);
    verify(p_metadata->p_previous == nullptr);
+
    if (*p_head != nullptr) {
       meta<is_shared>* const p_first = *p_head;
       p_metadata->p_next = p_first;
@@ -376,10 +407,9 @@ queue(meta<is_shared>* _Nullable* p_head, meta<is_shared>* p_metadata) noexcept(
 template <bool is_shared>
 void
 dequeue(
-   meta<is_shared>* _Nullable* p_head, meta<is_shared>* p_metadata
-) noexcept(!__has_feature(cxx_exceptions)) {
-   verify(*p_head != nullptr);
-   verify(p_metadata->p_next != nullptr);
+   meta<is_shared>* _Nullable* _Nonnull p_head,
+   meta<is_shared>* _Nonnull p_metadata
+) noexcept {
    if (p_metadata->p_next != p_metadata) {
       p_metadata->p_previous->p_next = p_metadata->p_next;
       p_metadata->p_next->p_previous = p_metadata->p_previous;
@@ -389,13 +419,15 @@ dequeue(
    } else {
       *p_head = nullptr;
    }
+
    p_metadata->p_previous = nullptr;
    p_metadata->p_next = nullptr;
 }
 
 template <bool is_shared>
 auto
-dequeue_head(meta<is_shared>* _Nullable* p_head) -> meta<is_shared>* _Nullable {
+dequeue_head(meta<is_shared>* _Nullable* _Nonnull p_head) noexcept
+   -> meta<is_shared>* _Nullable {
    meta<is_shared>* const p_metadata = *p_head;
    if (p_metadata != nullptr) {
       dequeue(p_head, p_metadata);
@@ -405,7 +437,9 @@ dequeue_head(meta<is_shared>* _Nullable* p_head) -> meta<is_shared>* _Nullable {
 
 template <bool is_shared>
 void
-clear_meta(meta<is_shared>* p_metadata) {
+clear_meta(meta<is_shared>* _Nonnull p_metadata) noexcept(
+   !is_shared || !__has_feature(cxx_exceptions)
+) {
    p_metadata->p_previous = nullptr;
    p_metadata->p_next = nullptr;
    p_metadata->p_memory = nullptr;
@@ -422,38 +456,38 @@ clear_meta(meta<is_shared>* p_metadata) {
 template <bool is_shared>
 void
 musl_context<is_shared>::deallocate_pages(
-   byte const* p_memory, uword bytes
-) noexcept(!__has_feature(cxx_exceptions)) {
-   nix::sys_munmap({p_memory, idx(bytes)}).verify();
+   byte const* _Nonnull p_memory, uword bytes
+) noexcept {
+   auto _ = nix::sys_munmap(p_memory, bytes);
 }
 
 template <bool is_shared>
 void
-musl_context<is_shared>::free_meta(meta<is_shared>* p_metadata) {
+musl_context<is_shared>::free_meta(
+   meta<is_shared>* _Nonnull p_metadata
+) noexcept(!__has_feature(cxx_exceptions)) {
    clear_meta(p_metadata);
    queue(&m_p_free_meta_head, p_metadata);
 }
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::allocate_meta() noexcept(false)
-   -> meta<is_shared>* _Nullable {
-   auto& context = *this;
+musl_context<is_shared>::allocate_meta() noexcept(
+   !__has_feature(cxx_exceptions)
+) -> meta<is_shared>* _Nullable {
    if (
-      meta<is_shared>* const p_reused =
-         dequeue_head(&context.m_p_free_meta_head)
+      meta<is_shared>* const p_reused = dequeue_head(&this->m_p_free_meta_head)
    ) {
       return p_reused;
    }
 
-   if (context.m_available_meta_count == 0u) {
-      if (context.m_available_meta_area_count == 0u) {
-         verify(context.m_meta_alloc_shift < 52u);
-         uword const mapping_pages = uword{2u} << context.m_meta_alloc_shift;
-         verify(mapping_pages <= limits<uword>::max() / musl_page_bytes);
+   if (this->m_available_meta_count == 0u) {
+      if (this->m_available_meta_area_count == 0u) {
+         uword const mapping_pages = uword{2u} << this->m_meta_alloc_shift;
          uword const mapping_bytes = mapping_pages * musl_page_bytes;
          byte* const p_mapping =
             map_pages(mapping_bytes, nix::memory_protection_flags::none);
+
          if (p_mapping == nullptr) {
             return nullptr;
          }
@@ -463,58 +497,61 @@ musl_context<is_shared>::allocate_meta() noexcept(false)
             p_first_area, musl_page_bytes,
             nix::memory_protection_flags::read_write
          );
+
          if (unprotected.is_empty()) {
-            context.deallocate_pages(p_mapping, mapping_bytes);
+            this->deallocate_pages(p_mapping, mapping_bytes);
             return nullptr;
          }
 
-         musl_add_counter<is_shared>(context.m_mapped_bytes, mapping_bytes);
-         context.m_p_available_meta_areas = p_first_area;
-         context.m_available_meta_area_count = mapping_pages - 1u;
-         context.m_p_current_meta_mapping = p_mapping;
-         context.m_current_meta_mapping_bytes = mapping_bytes;
-         ++context.m_meta_alloc_shift;
+         musl_add_counter<is_shared>(this->m_mapped_bytes, mapping_bytes);
+         this->m_p_available_meta_areas = p_first_area;
+         this->m_available_meta_area_count = mapping_pages - 1u;
+         this->m_p_current_meta_mapping = p_mapping;
+         this->m_current_meta_mapping_bytes = mapping_bytes;
+         ++this->m_meta_alloc_shift;
       }
 
-      byte* const p_area_memory = context.m_p_available_meta_areas;
-      verify(p_area_memory != nullptr);
+      byte* _Nonnull const p_area_memory = this->m_p_available_meta_areas;
       auto* const p_area = bit_cast<meta_area<is_shared>*>(p_area_memory);
 
       auto const unprotected = nix::sys_mprotect(
          p_area_memory, musl_page_bytes,
          nix::memory_protection_flags::read_write
       );
+
       if (unprotected.is_empty()) {
          return nullptr;
       }
 
-      if (p_area_memory == context.m_p_current_meta_mapping + musl_page_bytes) {
-         p_area->p_mapping_base = context.m_p_current_meta_mapping;
-         p_area->mapping_bytes = context.m_current_meta_mapping_bytes;
-         p_area->p_mapping_next = context.m_p_meta_mapping_head;
-         context.m_p_meta_mapping_head = p_area;
+      if (p_area_memory == this->m_p_current_meta_mapping + musl_page_bytes) {
+         p_area->p_mapping_base = this->m_p_current_meta_mapping;
+         p_area->mapping_bytes = this->m_current_meta_mapping_bytes;
+         p_area->p_mapping_next = this->m_p_meta_mapping_head;
+         this->m_p_meta_mapping_head = p_area;
       }
 
-      --context.m_available_meta_area_count;
-      context.m_p_available_meta_areas += musl_page_bytes;
+      --this->m_available_meta_area_count;
+      this->m_p_available_meta_areas += musl_page_bytes;
 
-      if (context.m_p_meta_area_tail != nullptr) {
-         context.m_p_meta_area_tail->p_next = p_area;
+      if (this->m_p_meta_area_tail != nullptr) {
+         this->m_p_meta_area_tail->p_next = p_area;
       } else {
-         context.m_p_meta_area_head = p_area;
+         this->m_p_meta_area_head = p_area;
       }
-      context.m_p_meta_area_tail = p_area;
-      p_area->check = context.m_secret;
+
+      this->m_p_meta_area_tail = p_area;
+      p_area->check = this->m_secret;
       p_area->nslots = static_cast<uint4>(
          (musl_page_bytes - sizeof(meta_area<is_shared>))
          / sizeof(meta<is_shared>)
       );
-      context.m_available_meta_count = p_area->nslots;
-      context.m_p_available_meta = p_area->slots;
+
+      this->m_available_meta_count = p_area->nslots;
+      this->m_p_available_meta = p_area->slots;
    }
 
-   --context.m_available_meta_count;
-   meta<is_shared>* const p_result = context.m_p_available_meta++;
+   --this->m_available_meta_count;
+   meta<is_shared>* const p_result = this->m_p_available_meta++;
    new (p_result) meta<is_shared>{};
    return p_result;
 }
@@ -523,22 +560,25 @@ namespace {
 
 template <bool is_shared>
 auto
-all_slots_mask(meta<is_shared> const& metadata) -> uint4 {
+all_slots_mask(meta<is_shared> const& metadata) noexcept -> uint4 {
    return (uint4{2u} << metadata.last_idx) - 1u;
 }
 
 template <bool is_shared>
 auto
-activate_group(meta<is_shared>* p_metadata) noexcept(
+activate_group(meta<is_shared>* _Nonnull p_metadata) noexcept(
    !__has_feature(cxx_exceptions)
 ) -> uint4 {
    verify(musl_load_mask<is_shared>(p_metadata->available_mask) == 0u);
+
    uint4 const active =
       (uint4{2u} << uint4{p_metadata->p_memory->active_idx}) - 1u;
    uint4 mask = musl_load_mask<is_shared>(p_metadata->freed_mask);
+
    for (;;) {
       uint4 expected = mask;
       bool exchanged;
+
       if constexpr (is_shared) {
          exchanged = p_metadata->freed_mask.compare_exchange_weak(
             0u, expected, mask & ~active, memory_order::acq_rel,
@@ -553,18 +593,21 @@ activate_group(meta<is_shared>* p_metadata) noexcept(
          expected = musl_load_mask<is_shared>(p_metadata->freed_mask);
          exchanged = false;
       }
+
       if (exchanged) {
          break;
       }
+
       mask = expected;
    }
+
    mask &= active;
    musl_store_mask<is_shared>(p_metadata->available_mask, mask);
    return mask;
 }
 
 inline auto
-slot_index(byte const* p_allocation) -> uint4 {
+slot_index(byte const* _Nonnull p_allocation) noexcept -> uint4 {
    return encoded_bytes(p_allocation)[-3] & 31u;
 }
 
@@ -572,37 +615,40 @@ slot_index(byte const* p_allocation) -> uint4 {
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::get_meta(byte const* p_allocation) noexcept(
+musl_context<is_shared>::get_meta(byte const* _Nonnull p_allocation) noexcept(
    !__has_feature(cxx_exceptions)
-) -> meta<is_shared>* {
-   auto& context = *this;
+) -> meta<is_shared>* _Nonnull {
    auto const* const p_encoded = encoded_bytes(p_allocation);
    verify((bit_cast<uword::raw_type>(p_allocation) & (musl_quanta - 1u)) == 0u);
 
    uint2::raw_type raw_offset;
+
    // Misaligned load.
    __builtin_memcpy_inline(&raw_offset, p_encoded - 2u, sizeof(raw_offset));
+
    uword offset = raw_offset;
    uint4 const index = slot_index(p_allocation);
+
    if (p_encoded[-4] != 0u) {
       verify(offset == 0u);
       uint4::raw_type extended_offset;
+
       // Misaligned load.
       __builtin_memcpy_inline(
          &extended_offset, p_encoded - 8u, sizeof(extended_offset)
       );
+
       offset = extended_offset;
       verify(offset > 0xffffu);
-      verify(offset < uword{limits<iword>::max()} / musl_quanta);
    }
 
    auto const* const p_base = bit_cast<group<is_shared> const*>(
       p_allocation - (musl_quanta * offset + musl_quanta)
    );
-   meta<is_shared> const* const p_metadata = p_base->p_meta;
-   verify(p_metadata != nullptr);
+   meta<is_shared> const* _Nonnull const p_metadata = p_base->p_meta;
    verify(p_metadata->p_memory == p_base);
    verify(index <= p_metadata->last_idx);
+
    uint4 const bit = uint4{1u} << index;
    verify((musl_load_mask<is_shared>(p_metadata->available_mask) & bit) == 0u);
    verify((musl_load_mask<is_shared>(p_metadata->freed_mask) & bit) == 0u);
@@ -610,7 +656,7 @@ musl_context<is_shared>::get_meta(byte const* p_allocation) noexcept(
    auto const* const p_area = bit_cast<meta_area<is_shared> const*>(
       bit_cast<uword::raw_type>(p_metadata) & -musl_page_bytes.raw
    );
-   verify(p_area->check == context.m_secret);
+   verify(p_area->check == this->m_secret);
 
    if (p_metadata->size_class < 48u) {
       verify(offset >= uword{size_classes[p_metadata->size_class]} * index);
@@ -620,11 +666,13 @@ musl_context<is_shared>::get_meta(byte const* p_allocation) noexcept(
    } else {
       verify(p_metadata->size_class == 63u);
    }
+
    if (p_metadata->map_length != 0u) {
       verify(
          offset <= p_metadata->map_length * musl_page_bytes / musl_quanta - 1u
       );
    }
+
    return const_cast<meta<is_shared>*>(p_metadata);
 }
 
@@ -632,7 +680,9 @@ namespace {
 
 template <bool is_shared>
 auto
-stride(meta<is_shared> const* p_metadata) -> uword {
+stride(meta<is_shared> const* _Nonnull p_metadata) noexcept(
+   !__has_feature(cxx_exceptions)
+) -> uword {
    if (p_metadata->last_idx == 0u && p_metadata->map_length != 0u) {
       return p_metadata->map_length * musl_page_bytes - musl_quanta;
    }
@@ -640,50 +690,60 @@ stride(meta<is_shared> const* p_metadata) -> uword {
 }
 
 auto
-nominal_size(byte const* p_allocation, byte const* p_end) noexcept(
-   !__has_feature(cxx_exceptions)
-) -> uword {
+nominal_size(
+   byte const* _Nonnull p_allocation, byte const* _Nonnull p_end
+) noexcept(!__has_feature(cxx_exceptions)) -> uword {
    auto const* const p_encoded_allocation = encoded_bytes(p_allocation);
    auto const* const p_encoded_end = encoded_bytes(p_end);
    uword reserved = uint1{p_encoded_allocation[-3]} >> 5u;
+
    if (reserved >= 5u) {
       verify(reserved == 5u);
       uint4::raw_type extended_reserved;
+
       // Misaligned load.
       __builtin_memcpy_inline(
          &extended_reserved, p_encoded_end - 4u, sizeof(extended_reserved)
       );
+
       reserved = extended_reserved;
+
       verify(reserved >= 5u);
       verify(p_encoded_end[-5] == 0u);
    }
+
    verify(reserved <= uword(p_end - p_allocation));
    verify(*(p_encoded_end - reserved.raw) == 0u);
    verify(*p_encoded_end == 0u);
+
    return uword(p_end - reserved.raw - p_allocation);
 }
 
 void
-set_size(byte* p_allocation, byte* p_end, uword bytes) noexcept(
-   !__has_feature(cxx_exceptions)
-) {
+set_size(
+   byte* _Nonnull p_allocation, byte* _Nonnull p_end, uword bytes
+) noexcept {
    auto* const p_encoded_allocation = encoded_bytes(p_allocation);
    auto* const p_encoded_end = encoded_bytes(p_end);
    uword reserved = uword(p_end - p_allocation) - bytes;
+
    if (reserved != 0u) {
       *(p_encoded_end - reserved.raw) = 0u;
    }
+
    if (reserved >= 5u) {
-      verify(reserved <= limits<uint4>::max());
       uint4::raw_type const extended_reserved =
          static_cast<uint4::raw_type>(reserved);
+
       // Misaligned store.
       __builtin_memcpy_inline(
          p_encoded_end - 4u, &extended_reserved, sizeof(extended_reserved)
       );
+
       p_encoded_end[-5] = 0u;
       reserved = 5u;
    }
+
    p_encoded_allocation[-3] = static_cast<unsigned char>(
       (p_encoded_allocation[-3] & 31u) | (reserved << 5u)
    );
@@ -691,8 +751,9 @@ set_size(byte* p_allocation, byte* p_end, uword bytes) noexcept(
 
 auto
 feedback_size(
-   byte const* p_allocation, byte const* p_end, uword requested_bytes
-) -> uword {
+   byte const* _Nonnull p_allocation, byte const* _Nonnull p_end,
+   uword requested_bytes
+) noexcept -> uword {
    uword const available_bytes = uword(p_end - p_allocation);
    return available_bytes - requested_bytes >= 5u ? available_bytes - 5u
                                                   : available_bytes;
@@ -701,69 +762,85 @@ feedback_size(
 template <bool is_shared>
 auto
 enframe(
-   meta<is_shared>* p_metadata, uint4 index, uword bytes, uint4 counter,
-   uword* _Nullable p_feedback_bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> byte* {
+   meta<is_shared>* _Nonnull p_metadata, uint4 index, uword bytes,
+   uint4 counter, uword* _Nullable p_feedback_bytes
+) noexcept(!__has_feature(cxx_exceptions)) -> byte* _Nonnull {
    uword const slot_stride = stride(p_metadata);
    uword const slack = (slot_stride - musl_in_band - bytes) / musl_quanta;
    byte* p_allocation = p_metadata->p_memory->storage + slot_stride * index;
    byte* const p_end = p_allocation + (slot_stride - musl_in_band);
    unsigned char* p_encoded = encoded_bytes(p_allocation);
    uint4 offset = counter;
+
    if (p_encoded[-3] != 0u) {
       uint2::raw_type previous_offset;
+
       // Misaligned load.
       __builtin_memcpy_inline(
          &previous_offset, p_encoded - 2u, sizeof(previous_offset)
       );
+
       offset = previous_offset + 1u;
    }
+
    offset &= 255u;
    verify(p_encoded[-4] == 0u);
+
    if (offset > slack) {
       uword mask = slack;
       mask |= mask >> 1u;
       mask |= mask >> 2u;
       mask |= mask >> 4u;
       offset &= static_cast<uint4>(mask);
+
       if (offset > slack) {
          offset -= static_cast<uint4>(slack + 1u);
       }
+
       verify(offset <= slack);
    }
+
    if (offset != 0u) {
       uint2::raw_type const raw_offset = static_cast<uint2::raw_type>(offset);
+
       // Misaligned store.
       __builtin_memcpy_inline(p_encoded - 2u, &raw_offset, sizeof(raw_offset));
       p_encoded[-3] = 7u << 5u;
       p_allocation += musl_quanta * offset;
       p_encoded = encoded_bytes(p_allocation);
+
       unpoison_memory_region(p_allocation - 4u, 4u);
       p_encoded[-4] = 0u;
    }
+
    uword const group_offset =
       uword(p_allocation - p_metadata->p_memory->storage) / musl_quanta;
-   verify(group_offset <= 0xffffu);
+
    uint2::raw_type const raw_group_offset =
       static_cast<uint2::raw_type>(group_offset);
+
    // Misaligned store.
    __builtin_memcpy_inline(
       p_encoded - 2u, &raw_group_offset, sizeof(raw_group_offset)
    );
+
    p_encoded[-3] = static_cast<unsigned char>(index);
+
    if (p_feedback_bytes != nullptr) {
       bytes = feedback_size(p_allocation, p_end, bytes);
       *p_feedback_bytes = bytes;
    }
+
    unpoison_memory_region(p_allocation + bytes, 1u);
    unpoison_memory_region(p_end - 5u, 6u);
    set_size(p_allocation, p_end, bytes);
    unpoison_memory_region(p_allocation, bytes);
+
    return p_allocation;
 }
 
 auto
-size_to_class(uword bytes) -> uint4 {
+size_to_class(uword bytes) noexcept(!__has_feature(cxx_exceptions)) -> uint4 {
    uword units = (bytes + musl_in_band - 1u) >> 4u;
    if (units < 10u) {
       return static_cast<uint4>(units);
@@ -784,7 +861,9 @@ size_to_class(uword bytes) -> uint4 {
 
 template <bool is_shared>
 void
-musl_context<is_shared>::step_sequence() {
+musl_context<is_shared>::step_sequence() noexcept(
+   !__has_feature(cxx_exceptions)
+) {
    if (m_sequence == 255u) {
       for (uint4 index = 0u; index < 32u; ++index) {
          m_unmap_sequence[index] = 0u;
@@ -797,7 +876,9 @@ musl_context<is_shared>::step_sequence() {
 
 template <bool is_shared>
 void
-musl_context<is_shared>::record_sequence(uint4 size_class) {
+musl_context<is_shared>::record_sequence(uint4 size_class) noexcept(
+   !__has_feature(cxx_exceptions)
+) {
    if (size_class - 7u < 32u) {
       m_unmap_sequence[size_class - 7u] = m_sequence;
    }
@@ -805,7 +886,9 @@ musl_context<is_shared>::record_sequence(uint4 size_class) {
 
 template <bool is_shared>
 void
-musl_context<is_shared>::account_bounce(uint4 size_class) {
+musl_context<is_shared>::account_bounce(uint4 size_class) noexcept(
+   !__has_feature(cxx_exceptions)
+) {
    if (size_class - 7u < 32u) {
       uint4 const previous_sequence = m_unmap_sequence[size_class - 7u];
       if (previous_sequence != 0u && (m_sequence - previous_sequence) < 10u) {
@@ -821,7 +904,9 @@ musl_context<is_shared>::account_bounce(uint4 size_class) {
 
 template <bool is_shared>
 void
-musl_context<is_shared>::decay_bounces(uint4 size_class) {
+musl_context<is_shared>::decay_bounces(uint4 size_class) noexcept(
+   !__has_feature(cxx_exceptions)
+) {
    if (size_class - 7u < 32u && m_bounces[size_class - 7u] != 0u) {
       --m_bounces[size_class - 7u];
    }
@@ -829,14 +914,16 @@ musl_context<is_shared>::decay_bounces(uint4 size_class) {
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::is_bouncing(uint4 size_class) const -> bool {
+musl_context<is_shared>::is_bouncing(uint4 size_class) const noexcept(
+   !__has_feature(cxx_exceptions)
+) -> bool {
    return size_class - 7u < 32u && m_bounces[size_class - 7u] >= 100u;
 }
 
 template <bool is_shared>
 auto
 musl_context<is_shared>::try_available(
-   meta<is_shared>* _Nullable* p_metadata
+   meta<is_shared>* _Nullable* _Nonnull p_metadata
 ) noexcept(!__has_feature(cxx_exceptions)) -> uint4 {
    meta<is_shared>* p_current = *p_metadata;
    if (p_current == nullptr) {
@@ -874,18 +961,22 @@ musl_context<is_shared>::try_available(
             uword const slot_bytes =
                musl_quanta * size_classes[p_current->size_class];
             uword span_bytes = musl_quanta + slot_bytes * count;
+
             while ((span_bytes ^ (span_bytes + slot_bytes - 1u))
                    < musl_page_bytes) {
                ++count;
                span_bytes += slot_bytes;
             }
+
             if (count > p_current->last_idx + 1u) {
                count = p_current->last_idx + 1u;
             }
+
             p_current->p_memory->active_idx =
                static_cast<unsigned char>(count - 1u);
          }
       }
+
       mask = activate_group(p_current);
       verify(mask != 0u);
       decay_bounces(static_cast<uint4>(p_current->size_class));
@@ -898,17 +989,19 @@ musl_context<is_shared>::try_available(
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::allocate_group(uint4 size_class, uword request)
-   -> meta<is_shared>* _Nullable {
-   auto& context = *this;
+musl_context<is_shared>::allocate_group(
+   uint4 size_class, uword request
+) noexcept(!__has_feature(cxx_exceptions)) -> meta<is_shared>* _Nullable {
    uword const slot_bytes = musl_quanta * size_classes[size_class];
    uint4 table_index = 0u;
    uint4 count;
    meta<is_shared>* const p_metadata = allocate_meta();
+
    if (p_metadata == nullptr) {
       return nullptr;
    }
-   uword usage = context.m_usage_by_class[size_class];
+
+   uword usage = this->m_usage_by_class[size_class];
    uint4 active_idx;
    byte* p_memory;
 
@@ -940,7 +1033,7 @@ musl_context<is_shared>::allocate_group(uint4 size_class, uword request)
       step_sequence();
 
       if ((size_class & 1u) == 0u && size_class < 32u) {
-         usage += context.m_usage_by_class[size_class + 1u];
+         usage += this->m_usage_by_class[size_class + 1u];
       }
 
       if (4u * count > usage && !no_small) {
@@ -970,6 +1063,7 @@ musl_context<is_shared>::allocate_group(uint4 size_class, uword request)
          uword request_map = request + musl_in_band + musl_quanta;
          request_map =
             (request_map + musl_page_bytes - 1u) & -musl_page_bytes.raw;
+
          if (
             request_map < slot_bytes + musl_quanta
             || (request_map >= 4u * musl_page_bytes && 2u * count > usage)
@@ -984,53 +1078,67 @@ musl_context<is_shared>::allocate_group(uint4 size_class, uword request)
          free_meta(p_metadata);
          return nullptr;
       }
-      musl_add_counter<is_shared>(context.m_mapped_bytes, needed);
+
+      musl_add_counter<is_shared>(this->m_mapped_bytes, needed);
       p_metadata->map_length = needed.raw / musl_page_bytes.raw;
-      ++context.m_mmap_counter;
+      ++this->m_mmap_counter;
+
       int4 calculated =
          static_cast<int4>((musl_page_bytes - musl_quanta) / slot_bytes) - 1;
+
       if (calculated > static_cast<int4>(count - 1u)) {
          calculated = static_cast<int4>(count - 1u);
       }
+
       if (calculated < 0) {
          calculated = 0;
       }
+
       active_idx = static_cast<uint4>(calculated);
    } else {
       uint4 const parent_class =
          size_to_class(musl_quanta + count * slot_bytes - musl_in_band);
+
       auto const parent_index = allocate_slot(
          parent_class, musl_quanta + count * slot_bytes - musl_in_band
       );
+
       if (parent_index.is_empty()) {
          free_meta(p_metadata);
          return nullptr;
       }
-      meta<is_shared>* const p_parent = context.m_active[parent_class];
+
+      meta<is_shared>* const p_parent = this->m_active[parent_class];
       p_memory = enframe(
          p_parent, static_cast<uint4>(parent_index.value()),
          musl_quanta * size_classes[parent_class] - musl_in_band,
-         context.m_mmap_counter, nullptr
+         this->m_mmap_counter, nullptr
       );
+
       p_metadata->map_length = 0u;
       unsigned char* const p_encoded = encoded_bytes(p_memory);
+
       p_encoded[-3] =
          static_cast<unsigned char>((p_encoded[-3] & 31u) | (6u << 5u));
+
       for (uint4 index = 0u; index <= count; ++index) {
          p_encoded[(musl_quanta + index * slot_bytes - 4u).raw] = 0u;
       }
+
       active_idx = count - 1u;
    }
 
-   context.m_usage_by_class[size_class] += count;
+   this->m_usage_by_class[size_class] += count;
    musl_store_mask<is_shared>(
       p_metadata->available_mask, (uint4{2u} << active_idx) - 1u
    );
+
    musl_store_mask<is_shared>(
       p_metadata->freed_mask,
       (uint4{2u} << (count - 1u)) - 1u
          - musl_load_mask<is_shared>(p_metadata->available_mask)
    );
+
    p_metadata->p_memory = bit_cast<group<is_shared>*>(p_memory);
    p_metadata->p_memory->p_meta = p_metadata;
    p_metadata->p_memory->active_idx = static_cast<unsigned char>(active_idx);
@@ -1042,8 +1150,9 @@ musl_context<is_shared>::allocate_group(uint4 size_class, uword request)
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::allocate_slot(uint4 size_class, uword request)
-   -> maybe_non_negative<int4> {
+musl_context<is_shared>::allocate_slot(
+   uint4 size_class, uword request
+) noexcept(!__has_feature(cxx_exceptions)) -> maybe_non_negative<int4> {
    uint4 const first = try_available(&m_active[size_class]);
    if (first != 0u) {
       return __builtin_ctz(first);
@@ -1053,10 +1162,12 @@ musl_context<is_shared>::allocate_slot(uint4 size_class, uword request)
    if (p_group == nullptr) {
       return nullopt;
    }
+
    musl_store_mask<is_shared>(
       p_group->available_mask,
       musl_load_mask<is_shared>(p_group->available_mask) - 1u
    );
+
    queue(&m_active[size_class], p_group);
    return 0;
 }
@@ -1065,11 +1176,11 @@ template <bool is_shared>
 auto
 musl_context<is_shared>::allocate_memory_unaccounted(
    uword bytes, uword* _Nullable p_feedback_bytes
-) -> byte* _Nullable {
-   auto& context = *this;
+) noexcept(!__has_feature(cxx_exceptions)) -> byte* _Nullable {
    if (bytes == 0u) {
       bytes = 1u;
    }
+
    if (bytes >= limits<uword>::max() / 2u - musl_page_bytes) {
       return nullptr;
    }
@@ -1077,57 +1188,68 @@ musl_context<is_shared>::allocate_memory_unaccounted(
    meta<is_shared>* p_metadata;
    uint4 index;
    uint4 counter;
+
    if (bytes >= musl_mmap_threshold) {
       uword const needed =
          (bytes + musl_in_band + musl_quanta + musl_page_bytes - 1u)
          & -musl_page_bytes.raw;
+
       byte* const p_mapping =
          map_pages(needed, nix::memory_protection_flags::read_write);
+
       if (p_mapping == nullptr) {
          return nullptr;
       }
 
       if constexpr (is_shared) {
-         context.m_mutex.lock();
+         this->m_mutex.lock();
       }
+
       step_sequence();
       p_metadata = allocate_meta();
+
       if (p_metadata == nullptr) {
          if constexpr (is_shared) {
-            context.m_mutex.unlock();
+            this->m_mutex.unlock();
          }
-         context.deallocate_pages(p_mapping, needed);
+         this->deallocate_pages(p_mapping, needed);
          return nullptr;
       }
-      musl_add_counter<is_shared>(context.m_mapped_bytes, needed);
+
+      musl_add_counter<is_shared>(this->m_mapped_bytes, needed);
       p_metadata->p_memory = bit_cast<group<is_shared>*>(p_mapping);
       p_metadata->p_memory->p_meta = p_metadata;
       p_metadata->last_idx = 0u;
       p_metadata->freeable = 1u;
       p_metadata->size_class = 63u;
       p_metadata->map_length = needed.raw / musl_page_bytes.raw;
+
       musl_store_mask<is_shared>(p_metadata->available_mask, 0u);
       musl_store_mask<is_shared>(p_metadata->freed_mask, 0u);
-      ++context.m_mmap_counter;
-      counter = context.m_mmap_counter;
+
+      ++this->m_mmap_counter;
+      counter = this->m_mmap_counter;
       index = 0u;
+
       if constexpr (is_shared) {
-         context.m_mutex.unlock();
+         this->m_mutex.unlock();
       }
    } else {
       if constexpr (is_shared) {
-         context.m_mutex.lock();
+         this->m_mutex.lock();
       }
+
       uint4 size_class = size_to_class(bytes);
-      p_metadata = context.m_active[size_class];
+      p_metadata = this->m_active[size_class];
 
       if (
          p_metadata == nullptr && size_class >= 4u && size_class < 32u
          && size_class != 6u && (size_class & 1u) == 0u
-         && context.m_usage_by_class[size_class] == 0u
+         && this->m_usage_by_class[size_class] == 0u
       ) {
-         uword usage = context.m_usage_by_class[size_class | 1u];
-         meta<is_shared>* const p_coarse = context.m_active[size_class | 1u];
+         uword usage = this->m_usage_by_class[size_class | 1u];
+         meta<is_shared>* const p_coarse = this->m_active[size_class | 1u];
+
          if (
             p_coarse == nullptr
             || (
@@ -1137,28 +1259,33 @@ musl_context<is_shared>::allocate_memory_unaccounted(
          ) {
             usage += 3u;
          }
+
          if (usage <= 12u) {
             size_class |= 1u;
          }
       }
 
       auto const slot = allocate_slot(size_class, bytes);
+
       if (slot.is_empty()) {
          if constexpr (is_shared) {
-            context.m_mutex.unlock();
+            this->m_mutex.unlock();
          }
          return nullptr;
       }
-      p_metadata = context.m_active[size_class];
+
+      p_metadata = this->m_active[size_class];
       index = static_cast<uint4>(slot.value());
-      counter = context.m_mmap_counter;
+      counter = this->m_mmap_counter;
+
       if constexpr (is_shared) {
-         context.m_mutex.unlock();
+         this->m_mutex.unlock();
       }
    }
 
    byte* const p_result =
       enframe(p_metadata, index, bytes, counter, p_feedback_bytes);
+
    return p_result;
 }
 
@@ -1167,7 +1294,7 @@ template <bool is_shared>
 auto
 musl_context<is_shared>::allocate_memory(
    uword bytes, uword* _Nullable p_feedback_bytes
-) -> byte* _Nullable {
+) noexcept(!__has_feature(cxx_exceptions)) -> byte* _Nullable {
    byte* const p_result = allocate_memory_unaccounted(bytes, p_feedback_bytes);
    if (p_result != nullptr) {
       uword allocation_bytes = bytes == 0u ? 1u : bytes;
@@ -1183,7 +1310,9 @@ namespace {
 
 template <bool is_shared>
 auto
-slot_bounds(meta<is_shared>* p_metadata, uint4 index) -> tuple<byte*, byte*> {
+slot_bounds(meta<is_shared>* _Nonnull p_metadata, uint4 index) noexcept(
+   !__has_feature(cxx_exceptions)
+) -> tuple<byte*, byte*> {
    uword const slot_stride = stride(p_metadata);
    byte* const p_start = p_metadata->p_memory->storage + slot_stride * index;
    return {p_start, p_start + (slot_stride - musl_in_band)};
@@ -1193,26 +1322,34 @@ slot_bounds(meta<is_shared>* p_metadata, uint4 index) -> tuple<byte*, byte*> {
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::okay_to_free(meta<is_shared>* p_metadata) -> bool {
+musl_context<is_shared>::okay_to_free(
+   meta<is_shared>* _Nonnull p_metadata
+) noexcept(!__has_feature(cxx_exceptions)) -> bool {
    uint4 const size_class = static_cast<uint4>(p_metadata->size_class);
+
    if (p_metadata->freeable == 0u) {
       return false;
    }
+
    if (
       size_class >= 48u
       || stride(p_metadata) < musl_quanta * size_classes[size_class]
    ) {
       return true;
    }
+
    if (p_metadata->map_length == 0u) {
       return true;
    }
+
    if (p_metadata->p_next != p_metadata) {
       return true;
    }
+
    if (!is_bouncing(size_class)) {
       return true;
    }
+
    uword const count = p_metadata->last_idx + 1u;
    uword const usage = m_usage_by_class[size_class];
    return 9u * count <= usage && count < 20u;
@@ -1220,14 +1357,16 @@ musl_context<is_shared>::okay_to_free(meta<is_shared>* p_metadata) -> bool {
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::free_group(meta<is_shared>* p_metadata)
-   -> musl_map_info<is_shared> {
-   auto& context = *this;
+musl_context<is_shared>::free_group(
+   meta<is_shared>* _Nonnull p_metadata
+) noexcept(!__has_feature(cxx_exceptions)) -> musl_map_info<is_shared> {
    musl_map_info<is_shared> result;
    uint4 const size_class = static_cast<uint4>(p_metadata->size_class);
+
    if (size_class < 48u) {
-      context.m_usage_by_class[size_class] -= p_metadata->last_idx + 1u;
+      this->m_usage_by_class[size_class] -= p_metadata->last_idx + 1u;
    }
+
    if (p_metadata->map_length != 0u) {
       step_sequence();
       record_sequence(size_class);
@@ -1240,6 +1379,7 @@ musl_context<is_shared>::free_group(meta<is_shared>* p_metadata)
       p_metadata->p_memory->p_meta = nullptr;
       result = nontrivial_free(p_parent, parent_index);
    }
+
    free_meta(p_metadata);
    return result;
 }
@@ -1247,9 +1387,8 @@ musl_context<is_shared>::free_group(meta<is_shared>* p_metadata)
 template <bool is_shared>
 auto
 musl_context<is_shared>::nontrivial_free(
-   meta<is_shared>* p_metadata, uint4 index
+   meta<is_shared>* _Nonnull p_metadata, uint4 index
 ) noexcept(!__has_feature(cxx_exceptions)) -> musl_map_info<is_shared> {
-   auto& context = *this;
    uint4 const self = uint4{1u} << index;
    uint4 const size_class = static_cast<uint4>(p_metadata->size_class);
    uint4 const mask = musl_load_mask<is_shared>(p_metadata->freed_mask)
@@ -1258,21 +1397,24 @@ musl_context<is_shared>::nontrivial_free(
    if (mask + self == all_slots_mask(*p_metadata) && okay_to_free(p_metadata)) {
       if (p_metadata->p_next != nullptr) {
          verify(size_class < 48u);
-         bool const activate_new = context.m_active[size_class] == p_metadata;
-         dequeue(&context.m_active[size_class], p_metadata);
-         if (activate_new && context.m_active[size_class] != nullptr) {
-            activate_group(context.m_active[size_class]);
+         bool const activate_new = this->m_active[size_class] == p_metadata;
+         dequeue(&this->m_active[size_class], p_metadata);
+
+         if (activate_new && this->m_active[size_class] != nullptr) {
+            activate_group(this->m_active[size_class]);
          }
       }
+
       return free_group(p_metadata);
    }
 
    if (mask == 0u) {
       verify(size_class < 48u);
-      if (context.m_active[size_class] != p_metadata) {
-         queue(&context.m_active[size_class], p_metadata);
+      if (this->m_active[size_class] != p_metadata) {
+         queue(&this->m_active[size_class], p_metadata);
       }
    }
+
    if constexpr (is_shared) {
       p_metadata->freed_mask.fetch_or(0u, self, memory_order::release);
    } else {
@@ -1281,12 +1423,15 @@ musl_context<is_shared>::nontrivial_free(
          musl_load_mask<is_shared>(p_metadata->freed_mask) | self
       );
    }
+
    return {};
 }
 
 template <bool is_shared>
 void
-musl_context<is_shared>::finish_unmap(musl_map_info<is_shared> mapping) {
+musl_context<is_shared>::finish_unmap(
+   musl_map_info<is_shared> mapping
+) noexcept {
    if (mapping.bytes != 0u) {
       musl_subtract_counter<is_shared>(m_mapped_bytes, mapping.bytes);
       deallocate_pages(mapping.p_base, mapping.bytes);
@@ -1296,8 +1441,9 @@ musl_context<is_shared>::finish_unmap(musl_map_info<is_shared> mapping) {
 template <bool is_shared>
 auto
 musl_context<is_shared>::deallocate_locked(
-   byte* p_allocation, meta<is_shared>* p_metadata, uint4 index, uword old_bytes
-) -> musl_map_info<is_shared> {
+   byte* _Nonnull p_allocation, meta<is_shared>* _Nonnull p_metadata,
+   uint4 index, uword old_bytes
+) noexcept(!__has_feature(cxx_exceptions)) -> musl_map_info<is_shared> {
    musl_map_info<is_shared> const mapping = nontrivial_free(p_metadata, index);
    musl_subtract_counter<is_shared>(m_live_bytes, old_bytes);
    poison_memory_region(p_allocation, old_bytes);
@@ -1307,22 +1453,28 @@ musl_context<is_shared>::deallocate_locked(
 template <bool is_shared>
 auto
 musl_context<is_shared>::deallocate_fast(
-   byte* p_allocation, meta<is_shared>* p_metadata, uint4 index, uword old_bytes
+   byte* _Nonnull p_allocation, meta<is_shared>* _Nonnull p_metadata,
+   uint4 index, uword old_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> bool {
    uint4 const self = uint4{1u} << index;
    uint4 const all = all_slots_mask(*p_metadata);
    poison_memory_region(p_allocation, old_bytes);
+
    for (;;) {
       uint4 freed = musl_load_mask<is_shared>(p_metadata->freed_mask);
       uint4 const available =
          musl_load_mask<is_shared>(p_metadata->available_mask);
       uint4 const mask = freed | available;
+
       verify((mask & self) == 0u);
+
       if (freed == 0u || mask + self == all) {
          return false;
       }
+
       if constexpr (is_shared) {
          uint4 expected = freed;
+
          if (!p_metadata->freed_mask.compare_exchange_weak(
                 0u, expected, freed | self, memory_order::acq_rel,
                 memory_order::acquire
@@ -1332,6 +1484,7 @@ musl_context<is_shared>::deallocate_fast(
       } else {
          musl_store_mask<is_shared>(p_metadata->freed_mask, freed | self);
       }
+
       musl_subtract_counter<is_shared>(m_live_bytes, old_bytes);
       return true;
    }
@@ -1339,8 +1492,9 @@ musl_context<is_shared>::deallocate_fast(
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::prepare_free(byte* p_allocation)
-   -> tuple<meta<is_shared>*, uint4, uword> {
+musl_context<is_shared>::prepare_free(byte* _Nonnull p_allocation) noexcept(
+   !__has_feature(cxx_exceptions)
+) -> tuple<meta<is_shared>*, uint4, uword> {
    meta<is_shared>* const p_metadata = get_meta(p_allocation);
    uint4 const index = slot_index(p_allocation);
    auto const bounds = slot_bounds(p_metadata, index);
@@ -1348,16 +1502,20 @@ musl_context<is_shared>::prepare_free(byte* p_allocation)
    unsigned char* const p_encoded = encoded_bytes(p_allocation);
    p_encoded[-3] = 255u;
    uint2::raw_type const cleared_offset = 0u;
+
    // Misaligned store.
    __builtin_memcpy_inline(
       p_encoded - 2u, &cleared_offset, sizeof(cleared_offset)
    );
+
    return {p_metadata, index, old_bytes};
 }
 
 template <bool is_shared>
 auto
-musl_context<is_shared>::is_all_zero(byte* p_allocation) -> bool {
+musl_context<is_shared>::is_all_zero(byte* _Nonnull p_allocation) noexcept(
+   !__has_feature(cxx_exceptions)
+) -> bool {
    meta<is_shared>* const p_metadata = get_meta(p_allocation);
    return p_metadata->size_class >= 48u
           || stride(p_metadata)
@@ -1367,16 +1525,18 @@ musl_context<is_shared>::is_all_zero(byte* p_allocation) -> bool {
 namespace {
 
 auto
-calloc_clear_bytes(byte* p_allocation, idx bytes) -> idx {
+fast_zero_bytes(byte* _Nonnull p_allocation, idx bytes) noexcept -> idx {
    if (bytes < musl_page_bytes) {
       return bytes;
    }
 
    byte* p_walk = p_allocation + bytes;
    uword clear_bytes = bit_cast<uword>(p_walk) & (musl_page_bytes - 1u);
+
    for (;;) {
       p_walk -= clear_bytes.raw;
       zero_memory(p_walk, idx(clear_bytes));
+
       if (idx(p_walk - p_allocation) < idx(musl_page_bytes)) {
          return idx(p_walk - p_allocation);
       }
@@ -1386,10 +1546,12 @@ calloc_clear_bytes(byte* p_allocation, idx bytes) -> idx {
           p_walk -= (2u * sizeof(uint8))) {
          uint8::raw_type high;
          uint8::raw_type low;
+
          __builtin_memcpy_inline(&high, p_walk - sizeof(uint8), sizeof(uint8));
          __builtin_memcpy_inline(
             &low, p_walk - (2u * sizeof(uint8)), sizeof(uint8)
          );
+
          if ((high | low) != 0u) {
             break;
          }
@@ -1404,7 +1566,6 @@ auto
 musl_context<is_shared>::aligned_allocate(
    uword alignment, uword bytes, uword* _Nullable p_feedback_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> byte* _Nullable {
-   auto& context = *this;
    if (bytes == 0u) {
       bytes = 1u;
    }
@@ -1450,7 +1611,6 @@ musl_context<is_shared>::aligned_allocate(
          );
          p_encoded_allocation[-4] = 0u;
       } else {
-         verify(offset <= limits<uint4>::max());
          uint2::raw_type const cleared_offset = 0u;
          // Misaligned store.
          __builtin_memcpy_inline(
@@ -1484,7 +1644,7 @@ musl_context<is_shared>::aligned_allocate(
       *p_feedback_bytes = allocation_bytes;
    }
    set_size(p_allocation, p_end, allocation_bytes);
-   musl_add_counter<is_shared>(context.m_live_bytes, allocation_bytes);
+   musl_add_counter<is_shared>(this->m_live_bytes, allocation_bytes);
    unpoison_memory_region(p_allocation, allocation_bytes);
    return p_allocation;
 }
@@ -1492,10 +1652,13 @@ musl_context<is_shared>::aligned_allocate(
 template <bool is_shared>
 auto
 musl_context<is_shared>::resize_in_place(
-   byte*& p_allocation, uword old_allocation_bytes, uword new_bytes,
+   byte* _Nonnull& p_allocation, uword old_allocation_bytes, uword new_bytes,
    bool may_move, uword* _Nullable p_feedback_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> bool {
-   auto& context = *this;
+   if (new_bytes >= limits<uword>::max() / 2u - musl_page_bytes) {
+      return false;
+   }
+
    meta<is_shared>* const p_metadata = get_meta(p_allocation);
    uint4 const index = slot_index(p_allocation);
    auto const bounds = slot_bounds(p_metadata, index);
@@ -1515,14 +1678,14 @@ musl_context<is_shared>::resize_in_place(
             : feedback_size(p_allocation, p_end, new_bytes);
       if (allocation_bytes > old_bytes) {
          musl_add_counter<is_shared>(
-            context.m_live_bytes, allocation_bytes - old_bytes
+            this->m_live_bytes, allocation_bytes - old_bytes
          );
          unpoison_memory_region(
             p_allocation + old_bytes, allocation_bytes - old_bytes
          );
       } else {
          musl_subtract_counter<is_shared>(
-            context.m_live_bytes, old_bytes - allocation_bytes
+            this->m_live_bytes, old_bytes - allocation_bytes
          );
          poison_memory_region(
             p_allocation + allocation_bytes, old_bytes - allocation_bytes
@@ -1559,11 +1722,11 @@ musl_context<is_shared>::resize_in_place(
          p_new_mapping = remapped.value();
          if (needed > old_mapping_bytes) {
             musl_add_counter<is_shared>(
-               context.m_mapped_bytes, needed - old_mapping_bytes
+               this->m_mapped_bytes, needed - old_mapping_bytes
             );
          } else {
             musl_subtract_counter<is_shared>(
-               context.m_mapped_bytes, old_mapping_bytes - needed
+               this->m_mapped_bytes, old_mapping_bytes - needed
             );
          }
       }
@@ -1579,47 +1742,51 @@ musl_context<is_shared>::resize_in_place(
             ? new_bytes
             : feedback_size(p_allocation, p_new_end, new_bytes);
       set_size(p_allocation, p_new_end, allocation_bytes);
+
       if (allocation_bytes > old_bytes) {
          musl_add_counter<is_shared>(
-            context.m_live_bytes, allocation_bytes - old_bytes
+            this->m_live_bytes, allocation_bytes - old_bytes
          );
       } else {
          musl_subtract_counter<is_shared>(
-            context.m_live_bytes, old_bytes - allocation_bytes
+            this->m_live_bytes, old_bytes - allocation_bytes
          );
       }
+
       unpoison_memory_region(p_allocation, allocation_bytes);
       if (p_feedback_bytes != nullptr) {
          *p_feedback_bytes = allocation_bytes;
       }
+
       return true;
    }
+
    return false;
 }
 
 template <bool is_shared>
 void
-musl_context<is_shared>::release_mappings() {
-   auto& context = *this;
-   for (meta_area<is_shared>* p_area = context.m_p_meta_area_head;
+musl_context<is_shared>::release_mappings() noexcept {
+   for (meta_area<is_shared>* p_area = this->m_p_meta_area_head;
         p_area != nullptr; p_area = p_area->p_next) {
       for (uint4 index = 0u; index < p_area->nslots; ++index) {
          meta<is_shared>* const p_metadata = p_area->slots + index;
+
          if (p_metadata->p_memory != nullptr && p_metadata->map_length != 0u) {
             uword const bytes = uword{p_metadata->map_length} * musl_page_bytes;
             byte* const p_mapping = bit_cast<byte*>(p_metadata->p_memory);
             p_metadata->p_memory = nullptr;
-            context.deallocate_pages(p_mapping, bytes);
+            this->deallocate_pages(p_mapping, bytes);
          }
       }
    }
 
-   meta_area<is_shared>* p_mapping = context.m_p_meta_mapping_head;
+   meta_area<is_shared>* p_mapping = this->m_p_meta_mapping_head;
    while (p_mapping != nullptr) {
       meta_area<is_shared>* const p_next = p_mapping->p_mapping_next;
       byte* const p_base = p_mapping->p_mapping_base;
       uword const bytes = p_mapping->mapping_bytes;
-      context.deallocate_pages(p_base, bytes);
+      this->deallocate_pages(p_base, bytes);
       p_mapping = p_next;
    }
 }
@@ -1637,10 +1804,12 @@ basic_allocator_musl<is_shared>::ensure_context() noexcept(
    if (p_context != nullptr) {
       return p_context;
    }
+
    context* const p_candidate = detail::make_context<is_shared>(m_secret);
    if (p_candidate == nullptr) {
       return nullptr;
    }
+
    context* p_expected = nullptr;
    if (!m_p_context.compare_exchange_strong(
           p_expected, p_candidate, memory_order::release, memory_order::acquire
@@ -1648,15 +1817,17 @@ basic_allocator_musl<is_shared>::ensure_context() noexcept(
       p_candidate->deallocate_pages(
          bit_cast<byte*>(p_candidate), detail::musl_page_bytes
       );
+
       return p_expected;
    }
+
    return p_candidate;
 }
 
 template <bool is_shared>
 basic_allocator_musl<is_shared>::basic_allocator_musl(
    basic_allocator_musl&& other
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    m_secret = other.m_secret;
    other.m_secret = 0u;
    m_p_context.store(
@@ -1669,9 +1840,10 @@ template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::operator=(
    basic_allocator_musl&& other
-) noexcept(!__has_feature(cxx_exceptions)) -> basic_allocator_musl& {
+) noexcept -> basic_allocator_musl& {
    if (this != &other) {
       reset();
+
       m_secret = other.m_secret;
       other.m_secret = 0u;
       m_p_context.store(
@@ -1679,6 +1851,7 @@ basic_allocator_musl<is_shared>::operator=(
          memory_order::release
       );
    }
+
    return *this;
 }
 
@@ -1689,15 +1862,17 @@ basic_allocator_musl<is_shared>::~basic_allocator_musl() noexcept {
 
 template <bool is_shared>
 void
-basic_allocator_musl<is_shared>::reset() {
+basic_allocator_musl<is_shared>::reset() noexcept {
    context* const p_context =
       m_p_context.exchange(nullptr, memory_order::acq_rel);
    if (p_context == nullptr) {
       return;
    }
+
    if constexpr (is_shared) {
       p_context->m_mutex.lock();
    }
+
    p_context->release_mappings();
    p_context->deallocate_pages(
       bit_cast<byte*>(p_context), detail::musl_page_bytes
@@ -1711,6 +1886,7 @@ basic_allocator_musl<is_shared>::allocation_bytes(
 ) noexcept -> scaredy_alloc<idx> {
    uword const alignment_bytes = alignment;
    uword const bytes = requested_bytes == 0u ? 1u : requested_bytes;
+
    if (
       alignment_bytes == 0u
       || (alignment_bytes & -alignment_bytes.raw) != alignment_bytes
@@ -1719,6 +1895,7 @@ basic_allocator_musl<is_shared>::allocation_bytes(
    ) {
       return allocator_errors::bad_alloc;
    }
+
    return idx(bytes);
 }
 
@@ -1753,15 +1930,21 @@ basic_allocator_musl<is_shared>::allocate_feedback(
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<sized_allocation<void*>> {
    context* const p_context = ensure_context();
+
    if (p_context == nullptr) {
       return allocator_errors::bad_alloc;
    }
+
+   [[clang::uninitialized]]
    uword usable_bytes;
+
    byte* const p_result =
       p_context->allocate_memory(requested_bytes, &usable_bytes);
+
    if (p_result == nullptr) {
       return allocator_errors::bad_alloc;
    }
+
    return sized_allocation<void*>{p_result, idx(usable_bytes)};
 }
 
@@ -1772,15 +1955,20 @@ basic_allocator_musl<is_shared>::aligned_allocate_feedback(
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<sized_allocation<void*>> {
    context* const p_context = ensure_context();
+
    if (p_context == nullptr) {
       return allocator_errors::bad_alloc;
    }
+
+   [[clang::uninitialized]]
    uword usable_bytes;
    byte* const p_result =
       p_context->aligned_allocate(alignment, requested_bytes, &usable_bytes);
+
    if (p_result == nullptr) {
       return allocator_errors::bad_alloc;
    }
+
    return sized_allocation<void*>{p_result, idx(usable_bytes)};
 }
 
@@ -1790,14 +1978,18 @@ basic_allocator_musl<is_shared>::allocate_zeroed(idx requested_bytes) noexcept(
    !__has_feature(cxx_exceptions)
 ) -> void* _Nullable {
    context* const p_context = ensure_context();
+
    if (p_context == nullptr) {
       return nullptr;
    }
+
    byte* const p_result = p_context->allocate_memory(requested_bytes);
+
    if (p_result != nullptr && !p_context->is_all_zero(p_result)) {
       idx const bytes = requested_bytes == 0u ? 1u : requested_bytes;
-      zero_memory(p_result, detail::calloc_clear_bytes(p_result, bytes));
+      zero_memory(p_result, detail::fast_zero_bytes(p_result, bytes));
    }
+
    return p_result;
 }
 
@@ -1809,17 +2001,18 @@ basic_allocator_musl<is_shared>::allocate_zeroed_feedback(
    -> scaredy_alloc<sized_allocation<void*>> {
    scaredy_alloc<sized_allocation<void*>> result =
       allocate_feedback(requested_bytes);
+
    if (result.has_value()) {
-      context* const p_context = m_p_context.order_acquire();
-      verify(p_context != nullptr);
+      context* _Nonnull const p_context = m_p_context.order_acquire();
+
       auto* const p_result = bit_cast<byte*>(result.value().get_ptr());
       if (!p_context->is_all_zero(p_result)) {
-         zero_memory_scalar_explicit(
-            p_result,
-            detail::calloc_clear_bytes(p_result, result.value().bytes())
+         zero_memory_explicit(
+            p_result, detail::fast_zero_bytes(p_result, result.value().bytes())
          );
       }
    }
+
    return result;
 }
 
@@ -1829,15 +2022,19 @@ basic_allocator_musl<is_shared>::aligned_allocate_zeroed(
    ualign alignment, idx requested_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> void* _Nullable {
    context* const p_context = ensure_context();
+
    if (p_context == nullptr) {
       return nullptr;
    }
+
    byte* const p_result =
       p_context->aligned_allocate(alignment, requested_bytes);
+
    if (p_result != nullptr && !p_context->is_all_zero(p_result)) {
       idx const bytes = requested_bytes == 0u ? 1u : requested_bytes;
-      zero_memory(p_result, detail::calloc_clear_bytes(p_result, bytes));
+      zero_memory(p_result, detail::fast_zero_bytes(p_result, bytes));
    }
+
    return p_result;
 }
 
@@ -1849,17 +2046,18 @@ basic_allocator_musl<is_shared>::aligned_allocate_zeroed_feedback(
    -> scaredy_alloc<sized_allocation<void*>> {
    scaredy_alloc<sized_allocation<void*>> result =
       aligned_allocate_feedback(alignment, requested_bytes);
+
    if (result.has_value()) {
-      context* const p_context = m_p_context.order_acquire();
-      verify(p_context != nullptr);
+      context* _Nonnull const p_context = m_p_context.order_acquire();
+
       auto* const p_result = bit_cast<byte*>(result.value().get_ptr());
       if (!p_context->is_all_zero(p_result)) {
-         zero_memory_scalar_explicit(
-            p_result,
-            detail::calloc_clear_bytes(p_result, result.value().bytes())
+         zero_memory_explicit(
+            p_result, detail::fast_zero_bytes(p_result, result.value().bytes())
          );
       }
    }
+
    return result;
 }
 
@@ -1868,12 +2066,12 @@ auto
 basic_allocator_musl<is_shared>::recorded_allocation_bytes(
    void const* p_storage
 ) noexcept(!__has_feature(cxx_exceptions)) -> idx {
-   context* const p_context = m_p_context.order_acquire();
-   verify(p_context != nullptr);
+   context* _Nonnull const p_context = m_p_context.order_acquire();
    auto* const p_allocation =
       const_cast<byte*>(bit_cast<byte const*>(p_storage));
    auto* const p_metadata = p_context->get_meta(p_allocation);
    uint4 const index = detail::slot_index(p_allocation);
+
    return idx(
       detail::nominal_size(
          p_allocation, detail::slot_bounds(p_metadata, index).second()
@@ -1886,8 +2084,8 @@ void
 basic_allocator_musl<is_shared>::deallocate(
    void const* p_storage, idx allocation_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) {
-   context* const p_context = m_p_context.order_acquire();
-   verify(p_context != nullptr);
+   context* _Nonnull const p_context = m_p_context.order_acquire();
+
    auto* const p_allocation =
       const_cast<byte*>(bit_cast<byte const*>(p_storage));
    auto const prepared = p_context->prepare_free(p_allocation);
@@ -1899,14 +2097,18 @@ basic_allocator_musl<is_shared>::deallocate(
    if (p_context->deallocate_fast(p_allocation, p_metadata, index, old_bytes)) {
       return;
    }
+
    if constexpr (is_shared) {
       p_context->m_mutex.lock();
    }
+
    detail::musl_map_info<is_shared> const mapping =
       p_context->deallocate_locked(p_allocation, p_metadata, index, old_bytes);
+
    if constexpr (is_shared) {
       p_context->m_mutex.unlock();
    }
+
    p_context->finish_unmap(mapping);
 }
 
@@ -1915,15 +2117,17 @@ auto
 basic_allocator_musl<is_shared>::grow(
    span<byte> allocation, idx new_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
-   context* const p_context = m_p_context.order_acquire();
-   verify(p_context != nullptr);
+   context* _Nonnull const p_context = m_p_context.order_acquire();
+
    byte* p_allocation = allocation.data();
    idx const old_bytes =
       is_shared ? recorded_allocation_bytes(p_allocation) : allocation.size();
+
    bool const resized = p_context->resize_in_place(
       p_allocation, old_bytes == 0u ? 1u : old_bytes,
       new_bytes == 0u ? 1u : new_bytes, false
    );
+
    return resized ? maybe<void>(monostate) : maybe<void>(nullopt);
 }
 
@@ -1932,19 +2136,24 @@ auto
 basic_allocator_musl<is_shared>::grow_feedback(
    span<byte> allocation, idx new_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> maybe_non_zero<idx> {
-   context* const p_context = m_p_context.order_acquire();
-   verify(p_context != nullptr);
+   context* _Nonnull const p_context = m_p_context.order_acquire();
+
    byte* p_allocation = allocation.data();
    idx const old_bytes =
       is_shared ? recorded_allocation_bytes(p_allocation) : allocation.size();
+
+   [[clang::uninitialized]]
    uword usable_bytes;
+
    bool const resized = p_context->resize_in_place(
       p_allocation, old_bytes == 0u ? 1u : old_bytes,
       new_bytes == 0u ? 1u : new_bytes, false, &usable_bytes
    );
+
    if (!resized) {
       return nullopt;
    }
+
    return idx(usable_bytes);
 }
 
@@ -1953,8 +2162,8 @@ auto
 basic_allocator_musl<is_shared>::reallocate_memory(
    span<byte> allocation, idx new_bytes, uword* _Nullable p_feedback_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> void* _Nullable {
-   context* const p_context = m_p_context.order_acquire();
-   verify(p_context != nullptr);
+   context* _Nonnull const p_context = m_p_context.order_acquire();
+
    byte* p_allocation = allocation.data();
    uword const settled_bytes = new_bytes == 0u ? 1u : new_bytes;
 
@@ -1969,11 +2178,14 @@ basic_allocator_musl<is_shared>::reallocate_memory(
 
    auto* const p_metadata = p_context->get_meta(p_allocation);
    uint4 const index = detail::slot_index(p_allocation);
+
    uword const old_bytes = detail::nominal_size(
       p_allocation, detail::slot_bounds(p_metadata, index).second()
    );
+
    byte* const p_new =
       p_context->allocate_memory(settled_bytes, p_feedback_bytes);
+
    if (p_new == nullptr) {
       return nullptr;
    }
@@ -1982,6 +2194,7 @@ basic_allocator_musl<is_shared>::reallocate_memory(
       p_allocation, p_new,
       idx(old_bytes < settled_bytes ? old_bytes : settled_bytes)
    );
+
    deallocate(p_allocation, idx(old_bytes));
    return p_new;
 }
@@ -2000,24 +2213,28 @@ basic_allocator_musl<is_shared>::reallocate_feedback(
    span<byte> allocation, idx new_bytes
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<sized_allocation<void*>> {
+   [[clang::uninitialized]]
    uword usable_bytes;
+
    auto* const p_result =
       bit_cast<byte*>(reallocate_memory(allocation, new_bytes, &usable_bytes));
+
    if (p_result == nullptr) {
       return allocator_errors::bad_alloc;
    }
+
    return sized_allocation<void*>{p_result, idx(usable_bytes)};
 }
 
 template <bool is_shared>
 auto
-basic_allocator_musl<is_shared>::bytes_used() const noexcept(
-   !__has_feature(cxx_exceptions)
-) -> idx {
+basic_allocator_musl<is_shared>::bytes_used() const noexcept -> idx {
    context const* const p_context = m_p_context.order_acquire();
+
    if (p_context == nullptr) {
       return 0u;
    }
+
    if constexpr (is_shared) {
       return idx(p_context->m_live_bytes.load(memory_order::acquire));
    } else {
@@ -2027,13 +2244,12 @@ basic_allocator_musl<is_shared>::bytes_used() const noexcept(
 
 template <bool is_shared>
 auto
-basic_allocator_musl<is_shared>::bytes_capacity() const noexcept(
-   !__has_feature(cxx_exceptions)
-) -> idx {
+basic_allocator_musl<is_shared>::bytes_capacity() const noexcept -> idx {
    context const* const p_context = m_p_context.order_acquire();
    if (p_context == nullptr) {
       return 0u;
    }
+
    if constexpr (is_shared) {
       return idx(p_context->m_mapped_bytes.load(memory_order::acquire));
    } else {
@@ -2049,7 +2265,9 @@ basic_allocator_musl<is_shared>::is_equivalent(
    if (this == &other) {
       return true;
    }
+
    context* const p_context = m_p_context.order_acquire();
+
    return p_context != nullptr
           && p_context == other.m_p_context.order_acquire();
 }
