@@ -4,8 +4,10 @@
 #ifndef CAT_NO_VDSO
 #include <cat/detail/vdso.hpp>
 #endif
-#ifndef _WIN32
+#ifdef __unix__
 #include <cat/linux>
+#elifdef _WIN32
+#include <cat/span>
 #endif
 #include <cat/runtime>
 
@@ -113,9 +115,16 @@ init_vdso(cat::uword const* _Nonnull p_stack) {
 
 extern "C" {
 [[noreturn, gnu::no_stack_protector, gnu::no_sanitize_address]]
-#if defined(CAT_NO_ARGC_ARGV) && defined(CAT_NO_VDSO)
+#if (defined(CAT_NO_ARGC_ARGV) || defined(_WIN32)) && defined(CAT_NO_VDSO)
 void
 call_main() {
+#if defined(_WIN32) && !defined(CAT_NO_ARGC_ARGV)
+   cat::span<char const* _Nonnull const> const arguments =
+      cat::detail::get_command_arguments();
+   int const argc = static_cast<int>(arguments.size());
+   auto const* const pp_argv =
+      __builtin_bit_cast(char* const*, arguments.data());
+#endif
 #elifdef CAT_NO_VDSO
 [[gnu::used]]
 void
@@ -189,7 +198,7 @@ call_main(cat::uword const* _Nonnull p_stack) {
 
 // We cannot inline `main()` when loading argc/argv, because that must precede
 // subtracting a stack frame.
-#if defined(CAT_NO_ARGC_ARGV) && defined(CAT_NO_VDSO)
+#if (defined(CAT_NO_ARGC_ARGV) || defined(_WIN32)) && defined(CAT_NO_VDSO)
 extern "C" [[gnu::used, gnu::no_stack_protector]]
 void
 cat::detail::_start() {

@@ -42,6 +42,7 @@ target_sources(cat INTERFACE
 set(CAT_COMMON_SOURCES
   ${CATLIB}/new/implementations/new.cpp
   ${CATLIB}/runtime/implementations/exit.cpp
+  ${CATLIB}/runtime/implementations/get_command_arguments.cpp
   ${CATLIB}/string/implementations/memchr.cpp
   ${CATLIB}/string/implementations/memcmp.cpp
   ${CATLIB}/string/implementations/memcpy.cpp
@@ -58,7 +59,6 @@ set(CAT_COMMON_SOURCES
 
 # Sources that only Linux targets compile.
 set(CAT_LINUX_SOURCES
-  ${CATLIB}/runtime/implementations/get_command_arguments.cpp
   ${CATLIB}/runtime/implementations/__stack_chk_fail.cpp
   ${CATLIB}/runtime/implementations/__cxa_atexit.cpp
   ${CATLIB}/runtime/implementations/__cxa_guard.cpp
