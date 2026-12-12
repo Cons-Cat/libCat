@@ -15,7 +15,7 @@ namespace cat::detail {
 inline void
 copy_memory_medium(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char const* p_src = reinterpret_cast<char const*>(p_source);
    idx const byte_count = bytes;
@@ -50,7 +50,7 @@ copy_memory_medium(
 
    // `memmove` copies forward through here when `p_destination < p_source`,
    // so the tail must load all of its bytes before storing any.
-   idx const tail_bytes = (byte_count - byte_offset).to_idx().assert();
+   idx const tail_bytes = idx(byte_count - byte_offset);
    if (tail_bytes > 0u) {
       copy_memory_backward_small(
          p_source + byte_offset, p_destination + byte_offset, tail_bytes

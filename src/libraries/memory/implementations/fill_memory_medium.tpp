@@ -13,7 +13,9 @@ namespace cat::detail {
 // Forward 32-byte SIMD fill for sizes above `fill_memory_small`.
 [[clang::no_builtin("memset")]]
 inline void
-fill_memory_medium(byte* _Nonnull p_destination, byte byte_value, idx bytes) {
+fill_memory_medium(
+   byte* _Nonnull p_destination, byte byte_value, idx bytes
+) noexcept {
    char* p_dest = reinterpret_cast<char*>(p_destination);
    idx const byte_count = bytes;
 

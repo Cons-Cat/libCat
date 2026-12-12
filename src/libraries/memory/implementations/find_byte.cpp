@@ -13,7 +13,7 @@ namespace {
 template <typename Raw>
 [[nodiscard, clang::no_builtin("memchr")]]
 auto
-load_element(byte const* p_data, idx position) -> Raw {
+load_element(byte const* p_data, idx position) noexcept -> Raw {
    Raw value;
    __builtin_memcpy_inline(
       &value, p_data + position * sizeof(Raw), sizeof(Raw)
@@ -23,7 +23,7 @@ load_element(byte const* p_data, idx position) -> Raw {
 
 [[nodiscard, clang::no_builtin("memchr")]]
 auto
-find_byte_small(byte const* p_haystack, idx size, unsigned char needle)
+find_byte_small(byte const* p_haystack, idx size, unsigned char needle) noexcept
    -> maybe<idx> {
    constexpr uword broadcast = 0x01010101'01010101ull;
    constexpr uword high_bits = 0x80808080'80808080ull;
@@ -51,7 +51,8 @@ find_byte_small(byte const* p_haystack, idx size, unsigned char needle)
 template <typename Raw>
 [[nodiscard]]
 auto
-find_element_small(byte const* p_haystack, idx size, Raw needle) -> maybe<idx> {
+find_element_small(byte const* p_haystack, idx size, Raw needle) noexcept
+   -> maybe<idx> {
    for (idx position = 0u; position < size; ++position) {
       if (load_element<Raw>(p_haystack, position) == needle) {
          return position;
@@ -63,8 +64,9 @@ find_element_small(byte const* p_haystack, idx size, Raw needle) -> maybe<idx> {
 template <typename Simd, typename Raw>
 [[nodiscard, gnu::always_inline]]
 auto
-find_element_large(byte const* p_haystack, byte const* p_needle, idx size)
-   -> maybe<idx> {
+find_element_large(
+   byte const* p_haystack, byte const* p_needle, idx size
+) noexcept -> maybe<idx> {
    using simd_type = Simd;
    using lane_type = simd_type::memory_lane;
    constexpr idx lanes = simd_type::size();
@@ -104,8 +106,9 @@ find_element_large(byte const* p_haystack, byte const* p_needle, idx size)
 template <typename Raw>
 [[nodiscard]]
 auto
-find_element_simd(byte const* p_haystack, byte const* p_needle, idx size)
-   -> maybe<idx> {
+find_element_simd(
+   byte const* p_haystack, byte const* p_needle, idx size
+) noexcept -> maybe<idx> {
    // TODO: Investigate making AVX-512 work again, then restore `avx512` to
    // this `$abi` list. Disabled since clang passes 64-byte `simd` values
    // differently across `gnu::target` boundaries.
@@ -121,7 +124,7 @@ template <typename Simd, idx element_bytes>
 auto
 find_grouped_element_large(
    byte const* p_haystack, byte const* p_needle, idx size
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    constexpr idx lanes = Simd::size();
    constexpr idx elements_per_chunk = lanes / element_bytes;
    constexpr idx loaded_elements =
@@ -187,7 +190,7 @@ template <idx element_bytes>
 auto
 find_grouped_element_simd(
    byte const* p_haystack, byte const* p_needle, idx size
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    // TODO: Investigate making AVX-512 work again, then restore `avx512` to
    // this `$abi` list. Disabled since clang passes 64-byte `simd` values
    // differently across `gnu::target` boundaries.
@@ -204,7 +207,7 @@ auto
 detail::find_memory_impl(
    byte const* _Nonnull p_haystack, byte const* _Nonnull p_needle,
    idx element_bytes, idx size
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    if (size == 0u) {
       return nullopt;
    }

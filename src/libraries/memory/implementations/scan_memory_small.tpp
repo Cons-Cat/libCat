@@ -14,7 +14,7 @@ namespace cat::detail {
 inline auto
 scan_memory_chunk(
    byte const* _Nonnull p_left, byte const* _Nonnull p_right, idx bytes
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    for (idx byte_index = 0u; byte_index < bytes; ++byte_index) {
       if (p_left[byte_index].value != p_right[byte_index].value) {
          return byte_index;
@@ -27,7 +27,8 @@ scan_memory_chunk(
 template <idx chunk_bytes>
 [[nodiscard, gnu::always_inline]]
 inline auto
-scan_memory_load(byte const* _Nonnull p_data) -> uint_fixed<chunk_bytes> {
+scan_memory_load(byte const* _Nonnull p_data) noexcept
+   -> uint_fixed<chunk_bytes> {
    uint_fixed<chunk_bytes> word;
    __builtin_memcpy_inline(&word, p_data, chunk_bytes);
    return word;
@@ -35,8 +36,9 @@ scan_memory_load(byte const* _Nonnull p_data) -> uint_fixed<chunk_bytes> {
 
 [[nodiscard]]
 inline auto
-scan_memory_word(byte const* _Nonnull p_left, byte const* _Nonnull p_right)
-   -> maybe<idx> {
+scan_memory_word(
+   byte const* _Nonnull p_left, byte const* _Nonnull p_right
+) noexcept -> maybe<idx> {
    uword const differing_bits =
       scan_memory_load<8u>(p_left) ^ scan_memory_load<8u>(p_right);
    if (differing_bits == 0u) {
@@ -54,7 +56,7 @@ template <memory_scan scan>
 inline auto
 scan_memory_small(
    byte const* _Nonnull p_left, byte const* _Nonnull p_right, idx byte_count
-) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    if (byte_count == 0u) {
       return memory_scan_none<scan>();
    }

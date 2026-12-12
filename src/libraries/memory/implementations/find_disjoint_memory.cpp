@@ -7,7 +7,7 @@ namespace cat::detail {
 auto
 find_disjoint_memory_impl(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> idx {
+) noexcept -> idx {
    if (p_lhs == p_rhs) {
       return bytes;
    }

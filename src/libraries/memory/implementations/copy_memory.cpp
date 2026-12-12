@@ -17,7 +17,7 @@ void
 copy_memory_impl(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    __builtin_assume_separate_storage(p_source, p_destination);
 
    if (bytes <= 127u) {

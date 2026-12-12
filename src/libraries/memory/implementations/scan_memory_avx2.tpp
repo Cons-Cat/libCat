@@ -16,7 +16,7 @@ template <memory_scan scan, typename Simd>
 inline auto
 scan_memory_strided(
    char const* _Nonnull p_left, char const* _Nonnull p_right, idx byte_count
-) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    constexpr idx simd_size = sizeof(Simd);
    // `byte_count` is at least `simd_size`. The last chunk ends at
    // `byte_count`, overlapping the chunk before it.
@@ -53,7 +53,7 @@ template <memory_scan scan>
 inline auto
 scan_memory_avx2(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx byte_count
-) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    char const* _Nonnull const p_left =
       reinterpret_cast<char const* _Nonnull>(p_lhs);
    char const* _Nonnull const p_right =

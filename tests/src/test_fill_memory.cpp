@@ -56,7 +56,39 @@ large_fill_case(cat::idx bytes, cat::idx skew, unsigned char value) {
    cat::verify(page[skew + bytes] == 0xA5_u1);
 }
 
+struct potentially_throwing_equality {
+   auto
+   operator==(potentially_throwing_equality const&) const -> bool;
+};
+
 }  // namespace
+
+$test(memory_noexcept) {
+   cat::array<unsigned char, 16u> source{};
+   cat::array<unsigned char, 16u> destination{};
+   cat::idx bytes = source.size();
+   unsigned char const needle = 0u;
+   cat::array<potentially_throwing_equality, 1u> const values{};
+   potentially_throwing_equality const value{};
+
+   static_assert(
+      noexcept(cat::copy_memory(source.data(), destination.data(), bytes))
+   );
+   static_assert(noexcept(
+      cat::copy_memory_backward(source.data(), destination.data(), bytes)
+   ));
+   static_assert(noexcept(cat::fill_memory(destination.data(), 1_u1, bytes)));
+   static_assert(noexcept(cat::zero_memory(destination.data(), bytes)));
+   static_assert(
+      noexcept(cat::zero_memory_explicit(destination.data(), bytes))
+   );
+   static_assert(noexcept(cat::set_object(destination, 0_u1)));
+   static_assert(noexcept(
+      cat::find_disjoint_memory(source.data(), destination.data(), bytes)
+   ));
+   static_assert(noexcept(cat::find_memory(source.data(), needle, bytes)));
+   static_assert(!noexcept(cat::find_memory(values.data(), value, 1u)));
+}
 
 $test(fill_memory) {
    using namespace cat::arithmetic_literals;

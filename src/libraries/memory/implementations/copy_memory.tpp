@@ -19,7 +19,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) __attribute__((enable_if(bytes > 0u && bytes < 4u, ""))) {
+) noexcept __attribute__((enable_if(bytes > 0u && bytes < 4u, ""))) {
    if consteval {
       __builtin_memcpy(p_destination, p_source, bytes);
    } else {
@@ -35,7 +35,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 4u && bytes < 8u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 4u && bytes < 8u, ""))) {
    if consteval {
       __builtin_memcpy(p_destination, p_source, bytes);
    } else {
@@ -51,7 +51,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 8u && bytes < 16u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 8u && bytes < 16u, ""))) {
    if consteval {
       __builtin_memcpy(p_destination, p_source, bytes);
    } else {
@@ -67,7 +67,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 16u && bytes < 32u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 16u && bytes < 32u, ""))) {
    if consteval {
       __builtin_memcpy(p_destination, p_source, bytes);
    } else {
@@ -83,7 +83,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 32u && bytes < 64u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 32u && bytes < 64u, ""))) {
    if consteval {
       __builtin_memcpy(p_destination, p_source, bytes);
    } else {
@@ -99,7 +99,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 64u && bytes <= 127u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 64u && bytes <= 127u, ""))) {
    if consteval {
       __builtin_memcpy(p_destination, p_source, bytes);
    } else {
@@ -115,7 +115,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    if (bytes == 0u) {
       return;
    }
@@ -136,7 +136,7 @@ constexpr void
 copy_memory_scalar(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    unsigned char const* _Nonnull __restrict const p_src =
       static_cast<unsigned char const* _Nonnull>(p_source);
    unsigned char* _Nonnull __restrict const p_dest =

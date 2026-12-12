@@ -18,7 +18,7 @@ template <typename Simd>
 void
 fill_memory_large(
    byte* _Nonnull p_destination, byte byte_value, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    iword bytes_remaining = bytes;
    // TODO: `cat::simd` should support `cat::byte` better.
 
@@ -35,8 +35,7 @@ fill_memory_large(
    uword const dest_mod = p_handle % simd_align_bytes;
    uword const padding = (simd_align_bytes - dest_mod) % simd_align_bytes;
 
-   for (idx byte_index = 0u; byte_index < padding.to_idx().assert();
-        ++byte_index) {
+   for (idx byte_index = 0u; byte_index < idx(padding); ++byte_index) {
       p_destination[byte_index] = byte_value;
    }
    bytes_remaining -= padding;
@@ -99,13 +98,15 @@ fill_memory_large(
    if (bytes_remaining > 0) {
       fill_memory_medium(
          reinterpret_cast<byte* _Nonnull>(p_handle.get()), byte_value,
-         bytes_remaining.to_idx().assert()
+         idx(bytes_remaining)
       );
    }
 }
 
 void
-fill_memory_impl(byte* _Nonnull p_destination, byte byte_value, idx bytes) {
+fill_memory_impl(
+   byte* _Nonnull p_destination, byte byte_value, idx bytes
+) noexcept {
    if (bytes <= 127u) {
       fill_memory_small(p_destination, byte_value, bytes);
       return;

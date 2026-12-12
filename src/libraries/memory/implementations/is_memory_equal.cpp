@@ -7,7 +7,7 @@ namespace cat::detail {
 auto
 is_memory_equal_impl(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> bool {
+) noexcept -> bool {
    if (p_lhs == p_rhs) {
       return true;
    }

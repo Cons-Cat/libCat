@@ -18,7 +18,7 @@ namespace cat {
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) __attribute__((enable_if(bytes > 0u && bytes < 4u, ""))) {
+) noexcept __attribute__((enable_if(bytes > 0u && bytes < 4u, ""))) {
    if consteval {
       __builtin_memmove(p_destination, p_source, bytes);
    } else {
@@ -33,7 +33,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 4u && bytes < 8u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 4u && bytes < 8u, ""))) {
    if consteval {
       __builtin_memmove(p_destination, p_source, bytes);
    } else {
@@ -48,7 +48,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 8u && bytes < 16u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 8u && bytes < 16u, ""))) {
    if consteval {
       __builtin_memmove(p_destination, p_source, bytes);
    } else {
@@ -63,7 +63,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 16u && bytes <= 32u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 16u && bytes <= 32u, ""))) {
    if consteval {
       __builtin_memmove(p_destination, p_source, bytes);
    } else {
@@ -78,7 +78,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 33u && bytes <= 64u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 33u && bytes <= 64u, ""))) {
    if consteval {
       __builtin_memmove(p_destination, p_source, bytes);
    } else {
@@ -93,7 +93,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) __attribute__((enable_if(bytes >= 65u && bytes <= 127u, ""))) {
+) noexcept __attribute__((enable_if(bytes >= 65u && bytes <= 127u, ""))) {
    if consteval {
       __builtin_memmove(p_destination, p_source, bytes);
    } else {
@@ -109,7 +109,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    if (bytes == 0u) {
       return;
    }
@@ -129,7 +129,7 @@ copy_memory_backward(
 constexpr void
 copy_memory_backward_scalar(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    unsigned char const* _Nonnull const p_src =
       static_cast<unsigned char const* _Nonnull>(p_source);
    unsigned char* _Nonnull const p_dest =

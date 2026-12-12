@@ -18,7 +18,7 @@ struct needle_anomalies {
 template <typename Raw>
 [[nodiscard]]
 auto
-load_element(byte const* p_data, idx position) -> Raw {
+load_element(byte const* p_data, idx position) noexcept -> Raw {
    Raw value;
    __builtin_memcpy_inline(
       &value, p_data + position * sizeof(Raw), sizeof(Raw)
@@ -29,7 +29,8 @@ load_element(byte const* p_data, idx position) -> Raw {
 template <typename Raw>
 [[nodiscard]]
 auto
-locate_needle_anomalies(byte const* p_needle, idx length) -> needle_anomalies {
+locate_needle_anomalies(byte const* p_needle, idx length) noexcept
+   -> needle_anomalies {
    needle_anomalies a{
       .first = 0u,
       .mid = length / 2u,
@@ -90,16 +91,18 @@ locate_needle_anomalies(byte const* p_needle, idx length) -> needle_anomalies {
 
 [[nodiscard]]
 inline auto
-subspan_matches(byte const* p_haystack, byte const* p_needle, idx bytes)
-   -> bool {
+subspan_matches(
+   byte const* p_haystack, byte const* p_needle, idx bytes
+) noexcept -> bool {
    return is_memory_equal_scalar(p_haystack, p_needle, bytes);
 }
 
 template <typename Simd>
 [[nodiscard, gnu::always_inline]]
 auto
-subspan_matches_simd(byte const* p_haystack, byte const* p_needle, idx bytes)
-   -> bool {
+subspan_matches_simd(
+   byte const* p_haystack, byte const* p_needle, idx bytes
+) noexcept -> bool {
    using byte_simd = rebind_simd<unsigned char, Simd>;
    constexpr idx lanes = byte_simd::size();
 
@@ -123,7 +126,7 @@ subspan_matches_simd(byte const* p_haystack, byte const* p_needle, idx bytes)
 
 [[nodiscard]]
 auto
-find_byte_tail(byte const* p_haystack, idx size, unsigned char needle)
+find_byte_tail(byte const* p_haystack, idx size, unsigned char needle) noexcept
    -> maybe<idx> {
    constexpr uword broadcast = 0x01010101'01010101ull;
    constexpr uword high_bits = 0x80808080'80808080ull;
@@ -153,7 +156,7 @@ auto
 find_subspan_byte_tail(
    byte const* p_haystack, byte const* p_needle, idx size, idx needle_size,
    needle_anomalies anomalies
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    idx const candidate_count = idx(size - needle_size) + 1u;
    unsigned char const anchor =
       load_element<unsigned char>(p_needle, anomalies.last);
@@ -189,7 +192,7 @@ template <typename Simd, typename Raw>
 auto
 find_subspan_large(
    byte const* p_haystack, byte const* p_needle, idx size, idx needle_size
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    using simd_type = Simd;
    constexpr idx lanes = simd_type::size();
    using lane_type = simd_type::memory_lane;
@@ -294,7 +297,7 @@ template <typename Raw>
 auto
 find_subspan_simd(
    byte const* p_haystack, byte const* p_needle, idx size, idx needle_size
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    // TODO: Investigate making AVX-512 work again, then restore `avx512` to
    // this `$abi` list. Disabled since clang passes 64-byte `simd` values
    // differently across `gnu::target` boundaries.
@@ -312,7 +315,7 @@ auto
 detail::find_subspan_memory_impl(
    byte const* _Nonnull p_haystack, byte const* _Nonnull p_needle,
    idx element_bytes, idx size, idx needle_size
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    if (needle_size == 1u) {
       return detail::find_memory_impl(
          p_haystack, p_needle, element_bytes, size

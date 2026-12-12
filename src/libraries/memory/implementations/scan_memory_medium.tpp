@@ -17,7 +17,7 @@ template <memory_scan scan>
 inline auto
 scan_memory_medium(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx byte_count
-) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    char const* _Nonnull const p_left =
       reinterpret_cast<char const* _Nonnull>(p_lhs);
    char const* _Nonnull const p_right =

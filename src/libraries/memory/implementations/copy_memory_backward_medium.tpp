@@ -16,7 +16,7 @@ namespace cat::detail {
 inline void
 copy_memory_backward_medium(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char const* p_src = reinterpret_cast<char const*>(p_source);
    iword bytes_remaining = bytes;
@@ -37,7 +37,7 @@ copy_memory_backward_medium(
       while (bytes_remaining > 64u
              && (cat::uintptr<char>{p_dest + bytes_remaining} % 32u) != 0u) {
          --bytes_remaining;
-         idx const byte_index = bytes_remaining.to_idx().assert();
+         idx const byte_index = idx(bytes_remaining);
          p_dest[byte_index] = p_src[byte_index];
       }
       while (bytes_remaining >= 64u) {
@@ -51,9 +51,7 @@ copy_memory_backward_medium(
    }
 
    if (bytes_remaining > 0u) {
-      copy_memory_backward_small(
-         p_source, p_destination, bytes_remaining.to_idx().assert()
-      );
+      copy_memory_backward_small(p_source, p_destination, idx(bytes_remaining));
    }
 }
 

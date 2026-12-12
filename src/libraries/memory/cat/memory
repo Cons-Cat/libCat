@@ -14,7 +14,7 @@ constexpr void
 copy_memory(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-);
+) noexcept;
 
 template <typename T, idx extent>
 class span;
@@ -45,7 +45,7 @@ constexpr void
 copy_memory_scalar(
    void const* _Nonnull __restrict p_source,
    void* _Nonnull __restrict p_destination, idx bytes
-);
+) noexcept;
 
 // Find the first byte offset from `p_lhs` that differs from the `p_rhs` array
 // of `bytes` length.
@@ -79,8 +79,9 @@ is_memory_equal_scalar(
 template <is_equality_comparable T>
 [[nodiscard]]
 constexpr auto
-find_memory(T const* _Nonnull p_haystack, T const& needle, idx size) noexcept
-   -> maybe<idx>;
+find_memory(T const* _Nonnull p_haystack, T const& needle, idx size) noexcept(
+   noexcept(declval<T const&>() == declval<T const&>())
+) -> maybe<idx>;
 
 // Find the first sequence equal to `[p_needle, p_needle + needle_size)`.
 template <is_equality_comparable T>
@@ -89,7 +90,7 @@ constexpr auto
 find_subspan_memory(
    T const* _Nonnull p_haystack, T const* _Nonnull p_needle, idx size,
    idx needle_size
-) noexcept -> maybe<idx>;
+) noexcept(noexcept(declval<T const&>() == declval<T const&>())) -> maybe<idx>;
 
 // This is implemented in `<cat/span>`.
 template <typename T, typename U>
@@ -112,14 +113,14 @@ copy_memory_backward(span<T> source, span<U> destination) noexcept(
 constexpr void
 copy_memory_backward_scalar(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-);
+) noexcept;
 
 // `memmove`-class copy for arbitrary length. Overlapping source and destination
 // intervals are allowed.
 constexpr void
 copy_memory_backward(
    void const* _Nonnull p_source, void* _Nonnull p_destination, idx bytes
-);
+) noexcept;
 
 template <typename T = unsigned char>
    requires(sizeof(T) <= 8)
@@ -165,43 +166,45 @@ void
 copy_memory_impl(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-);
+) noexcept;
 
 // Implement `copy_memory_backward()` and `memmove()`.
 void
 copy_memory_backward_impl(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-);
+) noexcept;
 
 // Implement `find_disjoint_memory()` and `memcmp()`.
 auto
 find_disjoint_memory_impl(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> idx;
+) noexcept -> idx;
 
 // Implement `is_memory_equal()` and `bcmp()`.
 auto
 is_memory_equal_impl(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> bool;
+) noexcept -> bool;
 
 // Implement the representation-safe runtime path of `find_memory`.
 auto
 find_memory_impl(
    byte const* _Nonnull p_haystack, byte const* _Nonnull p_needle,
    idx element_bytes, idx size
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<idx>;
+) noexcept -> maybe<idx>;
 
 // Implement the representation-safe runtime path of `find_subspan_memory`.
 auto
 find_subspan_memory_impl(
    byte const* _Nonnull p_haystack, byte const* _Nonnull p_needle,
    idx element_bytes, idx size, idx needle_size
-) noexcept(!__has_feature(cxx_exceptions)) -> maybe<idx>;
+) noexcept -> maybe<idx>;
 
 // Implement `fill_memory()` and `memset()`.
 void
-fill_memory_impl(byte* _Nonnull p_destination, byte byte_value, idx bytes);
+fill_memory_impl(
+   byte* _Nonnull p_destination, byte byte_value, idx bytes
+) noexcept;
 
 // Type-erased `fill_memory` function.
 template <typename T>
@@ -209,7 +212,7 @@ template <typename T>
 // Clang may still replace this loop with `memset`. `memset` can call back into
 // this route, which makes a circular reference some linkers reject.
 constexpr void
-fill_memory_detail(void* _Nonnull p_source, T value, idx const size) {
+fill_memory_detail(void* _Nonnull p_source, T value, idx const size) noexcept {
    // TODO: Assert that these parameters do not index out of bounds or loop
    // infinitely.
 
@@ -265,7 +268,7 @@ fill_memory_detail(void* _Nonnull p_source, T value, idx const size) {
 template <typename T = unsigned char>
    requires(sizeof(T) <= 8)
 constexpr void
-fill_memory(void* _Nonnull p_source, T value, idx size) {
+fill_memory(void* _Nonnull p_source, T value, idx size) noexcept {
    detail::fill_memory_detail(p_source, make_raw_arithmetic(value), size);
 }
 
@@ -282,9 +285,7 @@ fill_memory_explicit(void* _Nonnull p_source, T value, idx size) noexcept {
 
 // Set all bytes at this address to zero.
 constexpr void
-zero_memory(void* _Nonnull p_source, idx size) noexcept(
-   !__has_feature(cxx_exceptions)
-) {
+zero_memory(void* _Nonnull p_source, idx size) noexcept {
    detail::fill_memory_detail(p_source, static_cast<unsigned char>(0u), size);
 }
 
@@ -301,7 +302,7 @@ zero_memory_explicit(void* _Nonnull p_source, idx bytes) noexcept {
 template <typename T, typename U = unsigned char>
    requires(is_implicit_lifetime<T> && sizeof(U) == 1)
 constexpr void
-set_object(T& object, U value) {
+set_object(T& object, U value) noexcept {
    if !consteval {
       __builtin_memset_inline(
          __builtin_addressof(object), __builtin_bit_cast(unsigned char, value),
@@ -320,7 +321,7 @@ template <typename T, typename U = unsigned char>
 // `[[gnu::noinline]]` attribute prevents this.
 [[gnu::noinline]]
 constexpr void
-set_object_explicit(T& object, U value) {
+set_object_explicit(T& object, U value) noexcept {
    fill_memory_explicit(__builtin_addressof(object), value, sizeof(T));
 }
 

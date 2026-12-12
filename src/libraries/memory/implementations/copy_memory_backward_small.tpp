@@ -11,7 +11,7 @@ namespace cat::detail {
 inline void
 copy_memory_backward_small_1_to_3(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char const* p_src = reinterpret_cast<char const*>(p_source);
    idx last_byte;
@@ -29,7 +29,7 @@ copy_memory_backward_small_1_to_3(
 inline void
 copy_memory_backward_small_4_to_7(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    uint4 head_word;
    uint4 tail_word;
    __builtin_memcpy_inline(&head_word, p_source, 4);
@@ -42,7 +42,7 @@ copy_memory_backward_small_4_to_7(
 inline void
 copy_memory_backward_small_8_to_15(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    uword head_word;
    uword tail_word;
    __builtin_memcpy_inline(&head_word, p_source, 8);
@@ -55,7 +55,7 @@ copy_memory_backward_small_8_to_15(
 inline void
 copy_memory_backward_small_16_to_32(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    char const* p_src = reinterpret_cast<char const*>(p_source);
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char1x16 head_chunk;
@@ -70,7 +70,7 @@ copy_memory_backward_small_16_to_32(
 inline void
 copy_memory_backward_small_33_to_64(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    char const* p_src = reinterpret_cast<char const*>(p_source);
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char1x16 head_first;
@@ -91,7 +91,7 @@ copy_memory_backward_small_33_to_64(
 inline void
 copy_memory_backward_small_65_to_127(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    char const* p_src = reinterpret_cast<char const*>(p_source);
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char1x16 head_first;
@@ -124,7 +124,7 @@ copy_memory_backward_small_65_to_127(
 inline void
 copy_memory_backward_small(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    if (bytes == 0u) {
       return;
    }

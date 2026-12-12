@@ -17,7 +17,7 @@ template <typename Simd>
 void
 copy_memory_large(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) {
+) noexcept {
    iword bytes_remaining = bytes;
 
    cat::uintptr<char> p_source_handle{
@@ -36,9 +36,7 @@ copy_memory_large(
       align_up(p_destination_handle, alignment) - p_destination_handle;
 
    // `memmove` copies forward through here when `p_destination < p_source`.
-   cat::copy_memory_backward_scalar(
-      p_source, p_destination, padding.to_idx().assert()
-   );
+   cat::copy_memory_backward_scalar(p_source, p_destination, idx(padding));
 
    p_source_handle += padding;
    p_destination_handle += padding;
@@ -52,7 +50,7 @@ copy_memory_large(
       copy_memory_medium(
          reinterpret_cast<byte const* _Nonnull>(p_source_handle.get()),
          reinterpret_cast<byte* _Nonnull>(p_destination_handle.get()),
-         bytes_remaining.to_idx().assert()
+         idx(bytes_remaining)
       );
       return;
    }
@@ -160,7 +158,7 @@ copy_memory_large(
       copy_memory_medium(
          reinterpret_cast<byte const* _Nonnull>(p_source_handle.get()),
          reinterpret_cast<byte* _Nonnull>(p_destination_handle.get()),
-         bytes_remaining.to_idx().assert()
+         idx(bytes_remaining)
       );
    }
 }

@@ -10,7 +10,9 @@ namespace cat::detail {
 // Cosmopolitan-style small `memset` for sizes `<= 127`.
 [[clang::no_builtin("memset")]]
 inline void
-fill_memory_small(byte* _Nonnull p_destination, byte byte_value, idx bytes) {
+fill_memory_small(
+   byte* _Nonnull p_destination, byte byte_value, idx bytes
+) noexcept {
    char* p_dest = reinterpret_cast<char*>(p_destination);
    idx const byte_count = bytes;
    uint1 const fill_byte = byte_value.value;

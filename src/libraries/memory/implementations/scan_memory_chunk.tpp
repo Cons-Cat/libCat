@@ -24,7 +24,7 @@ using memory_scan_result =
 template <memory_scan scan>
 [[nodiscard, gnu::always_inline]]
 constexpr auto
-memory_scan_none() -> memory_scan_result<scan> {
+memory_scan_none() noexcept -> memory_scan_result<scan> {
    if constexpr (scan == memory_scan::mismatch) {
       return nullopt;
    } else {
@@ -35,7 +35,7 @@ memory_scan_none() -> memory_scan_result<scan> {
 template <memory_scan scan>
 [[nodiscard, gnu::always_inline]]
 constexpr auto
-memory_scan_found(memory_scan_result<scan> const& result) -> bool {
+memory_scan_found(memory_scan_result<scan> const& result) noexcept -> bool {
    if constexpr (scan == memory_scan::mismatch) {
       return result.has_value();
    } else {
@@ -47,7 +47,7 @@ memory_scan_found(memory_scan_result<scan> const& result) -> bool {
 template <memory_scan scan>
 [[nodiscard, gnu::always_inline]]
 constexpr auto
-scan_memory_at(memory_scan_result<scan> const& result, idx offset)
+scan_memory_at(memory_scan_result<scan> const& result, idx offset) noexcept
    -> memory_scan_result<scan> {
    if constexpr (scan == memory_scan::mismatch) {
       if (result.has_value()) {
@@ -64,8 +64,9 @@ scan_memory_at(memory_scan_result<scan> const& result, idx offset)
 template <typename Simd>
 [[nodiscard, gnu::always_inline]]
 inline auto
-scan_memory_mismatch_offset(Simd const& left_simd, Simd const& right_simd)
-   -> maybe<idx> {
+scan_memory_mismatch_offset(
+   Simd const& left_simd, Simd const& right_simd
+) noexcept -> maybe<idx> {
    auto const equal_mask = left_simd.equal_lanes(right_simd);
    if (equal_mask.all_of()) {
       return nullopt;
@@ -79,7 +80,7 @@ template <typename Simd>
 inline auto
 scan_memory_equal_lanes(
    char const* _Nonnull p_left, char const* _Nonnull p_right
-) {
+) noexcept {
    Simd left_simd;
    Simd right_simd;
    left_simd.load(p_left);
@@ -92,7 +93,7 @@ template <typename Simd>
 inline auto
 scan_memory_compare_chunk(
    char const* _Nonnull p_left, char const* _Nonnull p_right
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
    Simd left_simd;
    Simd right_simd;
    left_simd.load(p_left);
@@ -107,7 +108,7 @@ inline auto
 scan_memory_chunks(
    char const* _Nonnull p_left, char const* _Nonnull p_right,
    array<idx, count> const& offsets
-) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    if constexpr (scan == memory_scan::mismatch) {
       // Overlap with earlier chunks is already equal, so the first differing
       // chunk holds the first mismatch.

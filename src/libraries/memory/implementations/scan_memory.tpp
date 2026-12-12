@@ -19,7 +19,7 @@ template <typename Simd>
 inline auto
 scan_memory_batch_all_equal(
    array<typename Simd::mask_type, 4u> const& equal_masks
-) -> bool {
+) noexcept -> bool {
    // Bit-and the lanes so that only one mask is tested.
    return (equal_masks[0] & equal_masks[1] & equal_masks[2] & equal_masks[3])
       .all_of();
@@ -30,7 +30,7 @@ template <typename Simd>
 inline auto
 scan_memory_first_mismatch_in_batch(
    array<Simd, 4u> const& left_simds, array<Simd, 4u> const& right_simds
-) -> maybe<idx> {
+) noexcept -> maybe<idx> {
 #pragma unroll 4
    for (idx simd_index = 0u; simd_index < 4u; ++simd_index) {
       if (
@@ -52,7 +52,7 @@ template <memory_scan scan, typename Simd>
 auto
 scan_memory_large(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    char const* _Nonnull const p_left =
       reinterpret_cast<char const* _Nonnull>(p_lhs);
    char const* _Nonnull const p_right =
@@ -108,7 +108,7 @@ template <memory_scan scan>
 auto
 scan_memory(
    byte const* _Nonnull p_lhs, byte const* _Nonnull p_rhs, idx bytes
-) noexcept(!__has_feature(cxx_exceptions)) -> memory_scan_result<scan> {
+) noexcept -> memory_scan_result<scan> {
    if (bytes <= 32u) {
       return scan_memory_small<scan>(p_lhs, p_rhs, bytes);
    }

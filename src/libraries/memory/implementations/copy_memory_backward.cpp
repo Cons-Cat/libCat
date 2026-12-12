@@ -13,7 +13,7 @@ namespace cat::detail {
 void
 copy_memory_forward_overlap_impl(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    if (bytes <= 127u) {
       copy_memory_backward_small(p_source, p_destination, bytes);
       return;
@@ -42,7 +42,7 @@ copy_memory_forward_overlap_impl(
 void
 copy_memory_backward_impl(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    // Ranges that do not overlap can be copied in either order.
    if (!is_memory_overlapping(p_source, bytes, p_destination, bytes)) {
       copy_memory_impl(p_source, p_destination, bytes);

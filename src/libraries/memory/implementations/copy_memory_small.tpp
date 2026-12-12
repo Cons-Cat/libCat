@@ -12,7 +12,7 @@ inline void
 copy_memory_small_1_to_3(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char const* p_src = reinterpret_cast<char const*>(p_source);
    idx last_byte;
@@ -28,7 +28,7 @@ inline void
 copy_memory_small_4_to_7(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    uint4 head_word;
    uint4 tail_word;
    __builtin_memcpy_inline(&head_word, p_source, 4);
@@ -42,7 +42,7 @@ inline void
 copy_memory_small_8_to_15(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    uword head_word;
    uword tail_word;
    __builtin_memcpy_inline(&head_word, p_source, 8);
@@ -56,7 +56,7 @@ inline void
 copy_memory_small_16_to_31(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    char const* p_src = reinterpret_cast<char const*>(p_source);
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char1x16 head_chunk;
@@ -72,7 +72,7 @@ inline void
 copy_memory_small_32_to_63(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    char const* p_src = reinterpret_cast<char const*>(p_source);
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char1x16 head_first;
@@ -94,7 +94,7 @@ inline void
 copy_memory_small_64_to_127(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    char const* p_src = reinterpret_cast<char const*>(p_source);
    char* p_dest = reinterpret_cast<char*>(p_destination);
    char1x16 head_chunks[4];
@@ -125,7 +125,7 @@ inline void
 copy_memory_small(
    byte const* _Nonnull __restrict p_source,
    byte* _Nonnull __restrict p_destination, idx bytes
-) {
+) noexcept {
    if (bytes == 0u) {
       return;
    }

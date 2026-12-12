@@ -16,7 +16,7 @@ template <typename Simd>
 void
 copy_memory_backward_large(
    byte const* _Nonnull p_source, byte* _Nonnull p_destination, idx bytes
-) {
+) noexcept {
    char const* _Nonnull const p_src = reinterpret_cast<char const*>(p_source);
    char* _Nonnull const p_dest = reinterpret_cast<char*>(p_destination);
 
