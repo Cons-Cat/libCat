@@ -2,6 +2,8 @@
 // vim: set ft=cpp:
 #pragma once
 
+#include <cat/array>
+#include <cat/bit>
 #include <cat/scaredy>
 #include <cat/string>
 
@@ -3188,25 +3190,376 @@ current_process() -> handle {
    return {__builtin_bit_cast(void*, -1ll)};
 }
 
+// Copied from `IO_STATUS_BLOCK` in `ntioapi.h`.
 struct io_status_block {
-   nt_error status;
+   union {
+      nt_error status;
+      void* _Nullable p_pointer;
+   };
+
    cat::uword information;
 };
 
+// Copied from `UNICODE_STRING` in `phnt_ntdef.h`.
+struct [[gsl::Pointer(char16_t)]] unicode_string {
+   // This is the length in bytes, not in characters.
+   cat::uint2 length;
+   cat::uint2 maximum_length;
+   char16_t* _Nullable p_buffer;
+};
+
+// Copied from `STRING` in `phnt_ntdef.h`.
+struct [[gsl::Pointer(char)]] ansi_string {
+   cat::uint2 length;
+   cat::uint2 maximum_length;
+   char* _Nullable p_buffer;
+};
+
+// Copied from `LIST_ENTRY` in `winnt.h`.
+struct list_entry {
+   list_entry* _Nullable p_forward;
+   list_entry* _Nullable p_backward;
+};
+
 namespace detail {
-// The prefix of `RTL_USER_PROCESS_PARAMETERS`.
+// Copied from `CURDIR` in `ntrtl.h`.
+struct directory {
+   unicode_string dos_path;
+   nt::handle handle;
+};
+
+// Copied from `RTL_DRIVE_LETTER_CURDIR` in `ntrtl.h`.
+struct drive_letter_directory {
+   cat::uint2 flags;
+   cat::uint2 length;
+   cat::uint4 time_stamp;
+   ansi_string dos_path;
+};
+
+// Copied from `RTL_USER_PROC_FLAGS` in `ntrtl.h`.
+enum class [[clang::flag_enum]] process_parameters_flags : unsigned int {
+   none = 0,
+   parameters_normalized = 0x00000001,
+   profile_user = 0x00000002,
+   profile_kernel = 0x00000004,
+   profile_server = 0x00000008,
+   reserve_1_megabyte = 0x00000020,
+   reserve_16_megabytes = 0x00000040,
+   case_sensitive = 0x00000080,
+   disable_heap_decommit = 0x00000100,
+   dll_redirection_local = 0x00001000,
+   app_manifest_present = 0x00002000,
+   image_key_missing = 0x00004000,
+   developer_override_enabled = 0x00008000,
+   opt_in_process = 0x00020000,
+   session_owner = 0x00040000,
+   handle_user_callback_exceptions = 0x00080000,
+   protected_process = 0x00400000,
+   reserve_placeholder = 0x01000000,
+   secure_process = 0x80000000,
+};
+}  // namespace detail
+}  // namespace nt
+
+template <>
+struct cat::enum_flag_trait<nt::detail::process_parameters_flags>
+    : cat::true_trait {};
+
+namespace nt {
+namespace detail {
+// Copied from `RTL_USER_PROCESS_PARAMETERS` in `ntrtl.h`.
 struct process_parameters {
-   cat::uint1 _[0x20];  // NOLINT
+   cat::uint4 maximum_length;
+   cat::uint4 length;
+   process_parameters_flags flags;
+   cat::uint4 debug_flags;
+   handle console_handle;
+   cat::uint4 console_flags;
    handle standard_input;
    handle standard_output;
    handle standard_error;
+   directory current_directory;
+   unicode_string dll_path;
+   unicode_string image_path_name;
+   unicode_string command_line;
+   void* _Nullable p_environment;
+   cat::uint4 starting_x;
+   cat::uint4 starting_y;
+   cat::uint4 count_x;
+   cat::uint4 count_y;
+   cat::uint4 count_chars_x;
+   cat::uint4 count_chars_y;
+   cat::uint4 fill_attribute;
+   cat::uint4 window_flags;
+   cat::uint4 show_window_flags;
+   unicode_string window_title;
+   unicode_string desktop_info;
+   unicode_string shell_info;
+   unicode_string runtime_data;
+   cat::array<drive_letter_directory, 32> current_directories;
+   cat::uword environment_size;
+   cat::uword environment_version;
+   void* _Nullable p_package_dependency_data;
+   cat::uint4 process_group_id;
+   cat::uint4 loader_threads;
+   unicode_string redirection_dll_name;
+   unicode_string heap_partition_name;
+   cat::uint8* _Nullable p_default_threadpool_cpu_set_masks;
+   cat::uint4 default_threadpool_cpu_set_mask_count;
+   cat::uint4 default_threadpool_thread_maximum;
+   cat::uint4 heap_memory_type_mask;
+   void* _Nullable p_attribute_list;
 };
 
-// The prefix of the `PEB`.
+static_assert(__builtin_offsetof(process_parameters, command_line) == 0x70);
+static_assert(
+   __builtin_offsetof(process_parameters, current_directories) == 0xf0
+);
+static_assert(
+   __builtin_offsetof(process_parameters, environment_size) == 0x3f0
+);
+static_assert(sizeof(process_parameters) == 0x450);
+
+// Copied from `PEB` in `ntpebteb.h`.
 struct process_environment_block {
-   cat::uint1 _[0x20];  // NOLINT
+   bool inherited_address_space;
+   bool read_image_file_execution_options;
+   bool being_debugged;
+
+   union {
+      cat::uint1 bit_field;
+
+      struct {
+         bool image_uses_large_pages          : 1;
+         bool is_protected_process            : 1;
+         bool is_image_dynamically_relocated  : 1;
+         bool skip_patching_user32_forwarders : 1;
+         bool is_packaged_process             : 1;
+         bool is_app_container_process        : 1;
+         bool is_protected_process_light      : 1;
+         bool is_long_path_aware_process      : 1;
+      };
+   };
+
+   handle mutant;
+   void* _Nullable p_image_base_address;
+   void* _Nullable p_loader_data;
    process_parameters* _Nonnull p_process_parameters;
+   void* _Nullable p_subsystem_data;
+   void* _Nullable p_process_heap;
+   void* _Nullable p_fast_peb_lock;
+   void* _Nullable p_atl_thunk_slist;
+   handle image_file_execution_options_key;
+
+   union {
+      cat::uint4 cross_process_flags;
+
+      struct {
+         unsigned process_in_job               : 1;
+         unsigned process_initializing         : 1;
+         unsigned process_using_veh            : 1;
+         unsigned process_using_vch            : 1;
+         unsigned process_using_fth            : 1;
+         unsigned process_previously_throttled : 1;
+         unsigned process_currently_throttled  : 1;
+         unsigned process_images_hot_patched   : 1;
+         unsigned                              : 24;
+      };
+   };
+
+   union {
+      void* _Nullable p_kernel_callback_table;
+      void* _Nullable p_user_shared_info;
+   };
+
+   cat::uint4 _;
+   cat::uint4 atl_thunk_slist_32;
+   void* _Nullable p_api_set_map;
+   cat::uint4 tls_expansion_counter;
+   void* _Nullable p_tls_bitmap;
+   cat::array<cat::uint4, 2> tls_bitmap_bits;
+   void* _Nullable p_read_only_shared_memory_base;
+   void* _Nullable p_shared_data;
+   void* _Nullable* _Nullable pp_read_only_static_server_data;
+   void* _Nullable p_ansi_code_page_data;
+   void* _Nullable p_oem_code_page_data;
+   void* _Nullable p_unicode_case_table_data;
+   cat::uint4 number_of_processors;
+
+   union {
+      cat::uint4 nt_global_flag;
+
+      struct {
+         unsigned stop_on_exception               : 1;
+         unsigned show_loader_snaps               : 1;
+         unsigned debug_initial_command           : 1;
+         unsigned stop_on_hung_gui                : 1;
+         unsigned heap_enable_tail_check          : 1;
+         unsigned heap_enable_free_check          : 1;
+         unsigned heap_validate_parameters        : 1;
+         unsigned heap_validate_all               : 1;
+         unsigned application_verifier            : 1;
+         unsigned monitor_silent_process_exit     : 1;
+         unsigned pool_enable_tagging             : 1;
+         unsigned heap_enable_tagging             : 1;
+         unsigned user_stack_trace_database       : 1;
+         unsigned kernel_stack_trace_database     : 1;
+         unsigned maintain_object_type_list       : 1;
+         unsigned heap_enable_tag_by_dll          : 1;
+         unsigned disable_stack_extension         : 1;
+         unsigned enable_csr_debug                : 1;
+         unsigned enable_kernel_debug_symbol_load : 1;
+         unsigned disable_page_kernel_stacks      : 1;
+         unsigned enable_system_critical_breaks   : 1;
+         unsigned heap_disable_coalescing         : 1;
+         unsigned enable_close_exceptions         : 1;
+         unsigned enable_exception_logging        : 1;
+         unsigned enable_handle_type_tagging      : 1;
+         unsigned heap_page_allocations           : 1;
+         unsigned debug_initial_command_ex        : 1;
+         unsigned disable_debug_print             : 1;
+         unsigned critical_section_event_creation : 1;
+         unsigned loader_top_down                 : 1;
+         unsigned enable_handle_exceptions        : 1;
+         unsigned disable_protected_dlls          : 1;
+      } nt_global_flags;
+   };
+
+   cat::int8 critical_section_timeout;
+   cat::uword heap_segment_reserve;
+   cat::uword heap_segment_commit;
+   cat::uword heap_decommit_total_free_threshold;
+   cat::uword heap_decommit_free_block_threshold;
+   cat::uint4 number_of_heaps;
+   cat::uint4 maximum_number_of_heaps;
+   void* _Nullable* _Nullable pp_process_heaps;
+   void* _Nullable p_gdi_shared_handle_table;
+   void* _Nullable p_process_starter_helper;
+   cat::uint4 gdi_dc_attribute_list;
+   void* _Nullable p_loader_lock;
+   cat::uint4 os_major_version;
+   cat::uint4 os_minor_version;
+   cat::uint2 os_build_number;
+   cat::uint2 os_csd_version;
+   cat::uint4 os_platform_id;
+   cat::uint4 image_subsystem;
+   cat::uint4 image_subsystem_major_version;
+   cat::uint4 image_subsystem_minor_version;
+   cat::uword active_process_affinity_mask;
+   cat::array<cat::uint4, 60> gdi_handle_buffer;
+   void* _Nullable p_post_process_init_routine;
+   void* _Nullable p_tls_expansion_bitmap;
+   cat::array<cat::uint4, 32> tls_expansion_bitmap_bits;
+   cat::uint4 session_id;
+   cat::uint8 app_compat_flags;
+   cat::uint8 app_compat_flags_user;
+   void* _Nullable p_shim_data;
+   void* _Nullable p_app_compat_info;
+   unicode_string csd_version;
+   void* _Nullable p_activation_context_data;
+   void* _Nullable p_process_assembly_storage_map;
+   void* _Nullable p_system_default_activation_context_data;
+   void* _Nullable p_system_assembly_storage_map;
+   cat::uword minimum_stack_commit;
+   void* _Nullable _[2];  // NOLINT
+   void* _Nullable p_patch_loader_data;
+   void* _Nullable p_chpe_v2_process_info;
+   cat::uint4 app_model_feature_state;
+   cat::uint4 _[2];  // NOLINT
+   cat::uint2 active_code_page;
+   cat::uint2 oem_code_page;
+   cat::uint2 use_case_mapping;
+   cat::uint2 _;
+   void* _Nullable p_wer_registration_data;
+   void* _Nullable p_wer_ship_assert;
+
+   union {
+      void* _Nullable p_context_data;
+      void* _Nullable p_ec_code_bitmap;
+   };
+
+   void* _Nullable p_image_header_hash;
+
+   union {
+      cat::uint4 tracing_flags;
+
+      struct {
+         unsigned heap_tracing_enabled             : 1;
+         unsigned critical_section_tracing_enabled : 1;
+         unsigned library_loader_tracing_enabled   : 1;
+         unsigned                                  : 29;
+      };
+   };
+
+   cat::uint8 csr_server_read_only_shared_memory_base;
+   void* _Nullable p_thread_pool_worker_list_lock;
+   list_entry thread_pool_worker_list;
+   cat::array<void* _Nullable, 128> wait_on_address_hash_table;
+   void* _Nullable p_telemetry_coverage_header;
+   cat::uint4 cloud_file_flags;
+   cat::uint4 cloud_file_diagnostic_flags;
+   char placeholder_compatibility_mode;
+   char _[7];  // NOLINT
+   void* _Nullable p_leap_second_data;
+
+   union {
+      cat::uint4 leap_second_flags;
+
+      struct {
+         unsigned sixty_second_enabled : 1;
+         unsigned                      : 31;
+      } leap_second_flag;
+   };
+
+   union {
+      cat::uint4 nt_global_flags_2;
+
+      struct {
+         unsigned enable_leap_second : 1;
+         unsigned                    : 31;
+      } nt_global_flag_2;
+   };
+
+   union {
+      cat::uint8 extended_feature_disable_mask;
+
+      struct {
+         unsigned long long legacy_floating_point_disabled : 1;
+         unsigned long long legacy_sse_disabled            : 1;
+         unsigned long long avx_disabled                   : 1;
+         unsigned long long mpx_bound_registers_disabled   : 1;
+         unsigned long long mpx_bound_csr_disabled         : 1;
+         unsigned long long avx512_opmask_disabled         : 1;
+         unsigned long long avx512_zmm_high_256_disabled   : 1;
+         unsigned long long avx512_zmm_16_high_disabled    : 1;
+         unsigned long long ipt_disabled                   : 1;
+         unsigned long long pkru_disabled                  : 1;
+         unsigned long long                                : 1;
+         unsigned long long cet_user_disabled              : 1;
+         unsigned long long cet_supervisor_disabled        : 1;
+         unsigned long long                                : 4;
+         unsigned long long amx_tile_disabled              : 1;
+         unsigned long long amx_bf16_disabled              : 1;
+         unsigned long long amx_int8_disabled              : 1;
+         unsigned long long                                : 44;
+      };
+   };
+
+   void* _Nullable p_win32_client_process_info;
 };
+
+static_assert(__builtin_offsetof(process_environment_block, bit_field) == 3);
+static_assert(
+   __builtin_offsetof(process_environment_block, p_process_parameters) == 0x20
+);
+static_assert(
+   __builtin_offsetof(process_environment_block, session_id) == 0x2c0
+);
+static_assert(
+   __builtin_offsetof(process_environment_block, p_win32_client_process_info)
+   == 0x7d0
+);
+static_assert(sizeof(process_environment_block) == 0x7d8);
 
 [[gnu::const]]
 inline auto
