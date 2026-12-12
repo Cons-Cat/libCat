@@ -760,7 +760,6 @@ class bitset_shared {
       atomic<storage_type> const& word, storage_type mask, bool old,
       memory_order order
    ) noexcept(!__has_feature(cxx_exceptions)) {
-      detail::assert_load_order(order);
       storage_type observed = word.load(order);
       while (((observed & mask) != storage_type(0u)) == old) {
          word.wait(observed, order);

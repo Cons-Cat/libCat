@@ -331,6 +331,30 @@ $test(atomic_memory_order_helpers) {
    cat::signal_fence(cat::memory_order::seq_cst);
 }
 
+$test(atomic_noexcept) {
+   cat::atomic<int> value;
+   int storage = 0;
+   cat::atomic<int&> reference{storage};
+   cat::atomic_flag flag;
+   cat::memory_order order = cat::memory_order::seq_cst;
+   int expected = 0;
+
+   static_assert(noexcept(value.load(order)));
+   static_assert(noexcept(value.store(1, order)));
+   static_assert(
+      noexcept(value.compare_exchange_weak(expected, 1, order, order))
+   );
+   static_assert(noexcept(value.compare_load(expected, order, order)));
+   static_assert(noexcept(value.fetch_max(1, order)));
+   static_assert(noexcept(value.store_add(1, order)));
+   static_assert(noexcept(value.sat().store_add(1, order)));
+   static_assert(noexcept(value.wait(1, order)));
+   static_assert(noexcept(reference.load(order)));
+   static_assert(noexcept(reference.store(1, order)));
+   static_assert(noexcept(flag.test(order)));
+   static_assert(noexcept(flag.clear(order)));
+}
+
 $test(atomic_flag) {
    static_assert(cat::atomic_flag::is_always_lock_free);
    static_assert(!cat::is_copy_constructible<cat::atomic_flag>);

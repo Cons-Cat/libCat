@@ -164,24 +164,6 @@ atomic_store_order(memory_order order) noexcept -> memory_order {
    return order;
 }
 
-constexpr void
-assert_load_order(memory_order order) noexcept(!__has_feature(cxx_exceptions)) {
-   memory_order test_value = order & detail::mask;
-
-   assert(test_value != memory_order::release);
-   assert(test_value != memory_order::acq_rel);
-}
-
-constexpr void
-assert_store_order(memory_order order) noexcept(
-   !__has_feature(cxx_exceptions)
-) {
-   memory_order test_value = order & detail::mask;
-
-   assert(test_value != memory_order::acquire);
-   assert(test_value != memory_order::acq_rel);
-}
-
 // P3008R6 helpers. These mirror IEEE 754-2019 minimum/maximum and
 // minimumNumber/maximumNumber, with `-0 < +0` and quiet-NaN handling per the
 // paper's recommended semantics.
@@ -295,13 +277,9 @@ class atomic_overflow_reference {
    friend constexpr void
    operator&(atomic_overflow_reference const volatile&&) = delete;
 
-   // `std::atomic_ref` is not rebindable. Keep this disabled until we have
-   // matching evidence.
-
    constexpr auto
-   fetch_add(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> value_type
+   fetch_add(auto operand, memory_order order = memory_order::seq_cst) noexcept
+      -> value_type
       requires(!is_same<value_type, bool>)
    {
       if constexpr (overflow_policy == overflow_policies::saturate) {
@@ -319,9 +297,8 @@ class atomic_overflow_reference {
    }
 
    constexpr auto
-   fetch_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> value_type
+   fetch_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept
+      -> value_type
       requires(!is_same<value_type, bool>)
    {
       if constexpr (overflow_policy == overflow_policies::saturate) {
@@ -358,9 +335,8 @@ class atomic_overflow_reference {
    }
 
    constexpr auto
-   sub_fetch(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> value_type
+   sub_fetch(auto operand, memory_order order = memory_order::seq_cst) noexcept
+      -> value_type
       requires(!is_same<value_type, bool>)
    {
       if constexpr (overflow_policy == overflow_policies::saturate) {
@@ -419,25 +395,43 @@ class atomic_overflow_reference {
       return sub_fetch(operand);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
+   constexpr void
+   store_add(auto, memory_order order)
+      requires(!is_same<value_type, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
    // P3111R8 reduction operations on the wrap/saturate overflow view. These
    // forward to the corresponding `fetch_*`, discarding the prior value.
    constexpr void
-   store_add(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_add(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_same<value_type, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_add(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_sub(auto, memory_order order)
+      requires(!is_same<value_type, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_same<value_type, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_sub(operand, order);
    }
 
@@ -459,7 +453,8 @@ class atomic_overflow_reference {
  private:
    template <bool return_new, typename Operation>
    constexpr auto
-   fetch_update(Operation&& operation, memory_order order) -> value_type {
+   fetch_update(Operation&& operation, memory_order order) noexcept
+      -> value_type {
       memory_order failure_order = cmpexch_failure_order(order);
       value_type observed = m_p_atomic->load(failure_order);
       for (;;) {
@@ -525,16 +520,23 @@ class atomic_flag {
    ~atomic_flag() noexcept = default;
    atomic_flag(atomic_flag const&) = delete;
    auto
-   operator=(atomic_flag const&) noexcept(!__has_feature(cxx_exceptions))
-      -> atomic_flag& = delete;
+   operator=(atomic_flag const&) noexcept -> atomic_flag& = delete;
 
+   // A constant `order` that is not a load order selects this guard instead.
+   template <typename = void>
+   constexpr void
+   test(memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
+   template <typename = void>
    [[nodiscard]]
    auto
-   test(memory_order order = memory_order::seq_cst) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> bool {
-      detail::assert_load_order(order);
-
+   test(memory_order order = memory_order::seq_cst) const noexcept -> bool {
       return __atomic_load_n(&m_value, order);
    }
 
@@ -543,17 +545,37 @@ class atomic_flag {
       return __atomic_test_and_set(&m_value, order);
    }
 
-   void
-   clear(memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
-      detail::assert_store_order(order);
+   // A constant `order` that is not a store order selects this guard instead.
+   template <typename = void>
+   constexpr void
+   clear(memory_order order) __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
 
+   template <typename = void>
+   void
+   clear(memory_order order = memory_order::seq_cst) noexcept {
       __atomic_clear(&m_value, order);
    }
 
+   // A constant `order` that is not a load order selects this guard instead.
+   template <typename = void>
+   constexpr void
+   wait(bool, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
+   template <typename = void>
    void
-   wait(bool old, memory_order order = memory_order::seq_cst) const {
+   wait(bool old, memory_order order = memory_order::seq_cst) const noexcept {
       while (test(order) == old) {
          machine_pause();
       }
@@ -618,12 +640,12 @@ class atomic<T> {
    operator=(atomic const&) noexcept -> atomic& = delete;
 
    constexpr
-   operator T() const noexcept(!__has_feature(cxx_exceptions)) {
+   operator T() const noexcept {
       return load();
    }
 
    constexpr auto
-   operator=(T operand) noexcept(!__has_feature(cxx_exceptions)) -> T {
+   operator=(T operand) noexcept -> T {
       store(operand);
       return operand;
    }
@@ -814,19 +836,22 @@ class atomic<T> {
       return wait_is_always_signal_safe;
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store(T storing, memory_order operand = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
+   store(T, memory_order order) __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store(T storing, memory_order operand = memory_order::seq_cst) noexcept {
       if consteval {
          m_value = storing;
          return;
       }
-
-      memory_order test_value = operand & detail::mask;
-
-      assert(test_value != memory_order::acquire);
-      assert(test_value != memory_order::acq_rel);
 
       if constexpr (is_pointer<T>) {
          __atomic_store_n(storage_ptr(), storing, operand);
@@ -835,18 +860,21 @@ class atomic<T> {
       }
    }
 
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   load(memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
    constexpr auto
-   load(memory_order order = memory_order::seq_cst) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> T {
+   load(memory_order order = memory_order::seq_cst) const noexcept -> T {
       if consteval {
          return m_value;
       }
-
-      memory_order test_value = order & detail::mask;
-
-      assert(test_value != memory_order::release);
-      assert(test_value != memory_order::acq_rel);
 
       return T(__atomic_load_n(storage_ptr(), order));
    }
@@ -869,11 +897,29 @@ class atomic<T> {
       }
    }
 
+   // A constant `failure_order` that is invalid for `success_order` selects
+   // this guard instead.
+   constexpr void
+   compare_exchange_weak(
+      T&, T, memory_order success_order, memory_order failure_order
+   )
+      __attribute__((enable_if(
+         (failure_order & detail::mask) == memory_order::release
+            || (failure_order & detail::mask) == memory_order::acq_rel
+            || (failure_order & detail::mask) > (success_order & detail::mask),
+         ""
+      ))) {
+      static_assert(
+         false, "The failure order must be a load order no stronger than the "
+                "success order!"
+      );
+   }
+
    constexpr auto
    compare_exchange_weak(
       T& operand, T success_value, memory_order success_order,
       memory_order failure_order
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) noexcept -> bool {
       if consteval {
          if (m_value == operand) {
             m_value = success_value;
@@ -882,13 +928,6 @@ class atomic<T> {
          operand = m_value;
          return false;
       }
-
-      memory_order test_value1 = success_order & detail::mask;
-      memory_order test_value2 = failure_order & detail::mask;
-
-      assert(test_value2 != memory_order::release);
-      assert(test_value2 != memory_order::acq_rel);
-      assert(test_value2 <= test_value1);
 
       // The `_n` builtin requires integer or pointer storage; floating-point
       // storage uses the generic `__atomic_compare_exchange` form that does
@@ -923,9 +962,27 @@ class atomic<T> {
    constexpr auto
    compare_exchange_weak(
       T& operand, T success_value, memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) noexcept -> bool {
       return compare_exchange_weak(
          operand, success_value, order, detail::cmpexch_failure_order(order)
+      );
+   }
+
+   // A constant `failure_order` that is invalid for `success_order` selects
+   // this guard instead.
+   constexpr void
+   compare_exchange_strong(
+      T&, T, memory_order success_order, memory_order failure_order
+   )
+      __attribute__((enable_if(
+         (failure_order & detail::mask) == memory_order::release
+            || (failure_order & detail::mask) == memory_order::acq_rel
+            || (failure_order & detail::mask) > (success_order & detail::mask),
+         ""
+      ))) {
+      static_assert(
+         false, "The failure order must be a load order no stronger than the "
+                "success order!"
       );
    }
 
@@ -933,7 +990,7 @@ class atomic<T> {
    compare_exchange_strong(
       T& operand, T success_value, memory_order success_order,
       memory_order failure_order
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) noexcept -> bool {
       if consteval {
          if (m_value == operand) {
             m_value = success_value;
@@ -942,13 +999,6 @@ class atomic<T> {
          operand = m_value;
          return false;
       }
-
-      memory_order test_value1 = success_order & detail::mask;
-      memory_order test_value2 = failure_order & detail::mask;
-
-      assert(test_value2 != memory_order::release);
-      assert(test_value2 != memory_order::acq_rel);
-      assert(test_value2 <= test_value1);
 
       if constexpr (is_pointer<T>) {
          T observed = operand;
@@ -980,9 +1030,27 @@ class atomic<T> {
    constexpr auto
    compare_exchange_strong(
       T& operand, T success_value, memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) noexcept -> bool {
       return compare_exchange_strong(
          operand, success_value, order, detail::cmpexch_failure_order(order)
+      );
+   }
+
+   // Constant orders that are invalid for a comparison select this guard
+   // instead.
+   constexpr void
+   compare(T, memory_order success, memory_order failure) const
+      __attribute__((enable_if(
+         (success & detail::mask) == memory_order::release
+            || (success & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) == memory_order::release
+            || (failure & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) > (success & detail::mask),
+         ""
+      ))) {
+      static_assert(
+         false, "Both orders must be load orders, and the failure order no "
+                "stronger than the success order!"
       );
    }
 
@@ -992,15 +1060,11 @@ class atomic<T> {
    [[nodiscard]]
    constexpr auto
    compare(
-      T expected, memory_order success, memory_order failure
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+      T expected, memory_order success, [[maybe_unused]] memory_order failure
+   ) const noexcept -> bool {
       if consteval {
          return m_value == expected;
       }
-
-      detail::assert_load_order(success);
-      detail::assert_load_order(failure);
-      assert((failure & detail::mask) <= (success & detail::mask));
 
       if constexpr (is_pointer<T>) {
          return __atomic_load_n(storage_ptr(), success) == expected;
@@ -1010,20 +1074,48 @@ class atomic<T> {
       }
    }
 
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   compare(T, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
    [[nodiscard]]
    constexpr auto
    compare(
       T expected, memory_order order = memory_order::seq_cst
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) const noexcept -> bool {
       return compare(expected, order, order);
+   }
+
+   // Constant orders that are invalid for a comparison select this guard
+   // instead.
+   constexpr void
+   compare_load(T&, memory_order success, memory_order failure) const
+      __attribute__((enable_if(
+         (success & detail::mask) == memory_order::release
+            || (success & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) == memory_order::release
+            || (failure & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) > (success & detail::mask),
+         ""
+      ))) {
+      static_assert(
+         false, "Both orders must be load orders, and the failure order no "
+                "stronger than the success order!"
+      );
    }
 
    // P4221R0: like `compare`, but writes the observed value into `expected`
    // on failure (matching `compare_exchange_strong`'s failure path).
    constexpr auto
    compare_load(
-      T& expected, memory_order success, memory_order failure
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+      T& expected, memory_order success, [[maybe_unused]] memory_order failure
+   ) const noexcept -> bool {
       if consteval {
          if (m_value == expected) {
             return true;
@@ -1031,10 +1123,6 @@ class atomic<T> {
          expected = m_value;
          return false;
       }
-
-      detail::assert_load_order(success);
-      detail::assert_load_order(failure);
-      assert((failure & detail::mask) <= (success & detail::mask));
 
       if constexpr (is_pointer<T>) {
          T const observed = __atomic_load_n(storage_ptr(), success);
@@ -1053,10 +1141,20 @@ class atomic<T> {
       }
    }
 
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   compare_load(T&, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
    constexpr auto
    compare_load(
       T& expected, memory_order order = memory_order::seq_cst
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) const noexcept -> bool {
       return compare_load(expected, order, order);
    }
 
@@ -1172,9 +1270,8 @@ class atomic<T> {
    }
 
    constexpr auto
-   fetch_max(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> T
+   fetch_max(T operand, memory_order order = memory_order::seq_cst) noexcept
+      -> T
       requires(!is_same<T, bool>)
    {
       return fetch_update(
@@ -1186,9 +1283,8 @@ class atomic<T> {
    }
 
    constexpr auto
-   fetch_min(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> T
+   fetch_min(T operand, memory_order order = memory_order::seq_cst) noexcept
+      -> T
       requires(!is_same<T, bool>)
    {
       return fetch_update(
@@ -1205,7 +1301,7 @@ class atomic<T> {
    constexpr auto
    fetch_fmaximum(
       T operand, memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> T
+   ) noexcept -> T
       requires(is_floating_point<T>)
    {
       return fetch_update(
@@ -1219,7 +1315,7 @@ class atomic<T> {
    constexpr auto
    fetch_fminimum(
       T operand, memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> T
+   ) noexcept -> T
       requires(is_floating_point<T>)
    {
       return fetch_update(
@@ -1233,7 +1329,7 @@ class atomic<T> {
    constexpr auto
    fetch_fmaximum_num(
       T operand, memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> T
+   ) noexcept -> T
       requires(is_floating_point<T>)
    {
       return fetch_update(
@@ -1258,85 +1354,155 @@ class atomic<T> {
       );
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
+   constexpr void
+   store_add(auto, memory_order order)
+      requires(!is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
    // P3111R8 atomic reduction operations: same effect as `fetch_<key>` but
    // return `void`, allowing hardware that supports "far" or destination-less
    // RMW (PTX `red`, Arm `STADD`, x86 RAO `AADD/AAND/AOR/AXOR`) to skip the
    // read-back. The conservative implementation forwards to `fetch_<key>`.
    constexpr void
-   store_add(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_add(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_add(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_sub(auto, memory_order order)
+      requires(!is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_sub(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_and(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_and(auto, memory_order order)
+      requires(is_integral<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_and(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(is_integral<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_and(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_or(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_or(auto, memory_order order)
+      requires(is_integral<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_or(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(is_integral<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_or(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_xor(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_xor(auto, memory_order order)
+      requires(is_integral<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_xor(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(is_integral<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_xor(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_max(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_max(T, memory_order order)
+      requires(!is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_max(T operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_max(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_min(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_min(T, memory_order order)
       requires(!is_same<T, bool>)
-   {
-      detail::assert_store_order(order);
-      auto _ = fetch_min(operand, order);
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
    }
 
    constexpr void
-   wait(T old, memory_order order = memory_order::seq_cst) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) {
-      detail::assert_load_order(order);
+   store_min(T operand, memory_order order = memory_order::seq_cst) noexcept
+      requires(!is_same<T, bool>)
+   {
+      auto _ = fetch_min(operand, order);
+   }
+
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   wait(T, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
+   constexpr void
+   wait(T old, memory_order order = memory_order::seq_cst) const noexcept {
       while (load(order) == old) {
          machine_pause();
       }
@@ -1398,7 +1564,7 @@ class atomic<T> {
    }
 
    constexpr auto
-   fetch_update(auto&& operation, memory_order order) -> T {
+   fetch_update(auto&& operation, memory_order order) noexcept -> T {
       if consteval {
          T observed = m_value;
          m_value = operation(observed);
@@ -1477,13 +1643,12 @@ class atomic<T&> {
       -> atomic& = delete ("`cat::atomic` references cannot be rebound!");
 
    constexpr
-   operator value_type() const noexcept(!__has_feature(cxx_exceptions)) {
+   operator value_type() const noexcept {
       return load();
    }
 
    constexpr auto
-   operator=(value_type operand) noexcept(!__has_feature(cxx_exceptions))
-      -> value_type
+   operator=(value_type operand) noexcept -> value_type
       requires(!is_const<T>)
    {
       store(operand);
@@ -1655,21 +1820,28 @@ class atomic<T&> {
       return m_p_value;
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
+   constexpr void
+   store(value_type, memory_order order)
+      requires(!is_const<T>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
    constexpr void
    store(
       value_type storing, memory_order operand = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions))
+   ) noexcept
       requires(!is_const<T>)
    {
       if consteval {
          *m_p_value = storing;
          return;
       }
-
-      memory_order test_value = operand & detail::mask;
-
-      assert(test_value != memory_order::acquire);
-      assert(test_value != memory_order::acq_rel);
 
       if constexpr (is_pointer<T>) {
          __atomic_store_n(storage_ptr(), storing, operand);
@@ -1678,18 +1850,22 @@ class atomic<T&> {
       }
    }
 
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   load(memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
    constexpr auto
-   load(memory_order order = memory_order::seq_cst) const noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> value_type {
+   load(memory_order order = memory_order::seq_cst) const noexcept
+      -> value_type {
       if consteval {
          return *m_p_value;
       }
-
-      memory_order test_value = order & detail::mask;
-
-      assert(test_value != memory_order::release);
-      assert(test_value != memory_order::acq_rel);
 
       return value_type(__atomic_load_n(storage_ptr(), order));
    }
@@ -1711,11 +1887,31 @@ class atomic<T&> {
       );
    }
 
+   // A constant `failure_order` that is invalid for `success_order` selects
+   // this guard instead.
+   constexpr void
+   compare_exchange_weak(
+      value_type&, value_type, memory_order success_order,
+      memory_order failure_order
+   )
+      requires(!is_const<T>)
+   __attribute__((enable_if(
+      (failure_order & detail::mask) == memory_order::release
+         || (failure_order & detail::mask) == memory_order::acq_rel
+         || (failure_order & detail::mask) > (success_order & detail::mask),
+      ""
+   ))) {
+      static_assert(
+         false, "The failure order must be a load order no stronger than the "
+                "success order!"
+      );
+   }
+
    constexpr auto
    compare_exchange_weak(
       value_type& operand, value_type success_value, memory_order success_order,
       memory_order failure_order
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool
+   ) noexcept -> bool
       requires(!is_const<T>)
    {
       if consteval {
@@ -1726,13 +1922,6 @@ class atomic<T&> {
          operand = *m_p_value;
          return false;
       }
-
-      memory_order test_value1 = success_order & detail::mask;
-      memory_order test_value2 = failure_order & detail::mask;
-
-      assert(test_value2 != memory_order::release);
-      assert(test_value2 != memory_order::acq_rel);
-      assert(test_value2 <= test_value1);
 
       raw_value observed = make_raw_arithmetic(operand);
       if constexpr (is_floating_point<T>) {
@@ -1756,7 +1945,7 @@ class atomic<T&> {
    compare_exchange_weak(
       value_type& operand, value_type success_value,
       memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool
+   ) noexcept -> bool
       requires(!is_const<T>)
    {
       return compare_exchange_weak(
@@ -1764,11 +1953,31 @@ class atomic<T&> {
       );
    }
 
+   // A constant `failure_order` that is invalid for `success_order` selects
+   // this guard instead.
+   constexpr void
+   compare_exchange_strong(
+      value_type&, value_type, memory_order success_order,
+      memory_order failure_order
+   )
+      requires(!is_const<T>)
+   __attribute__((enable_if(
+      (failure_order & detail::mask) == memory_order::release
+         || (failure_order & detail::mask) == memory_order::acq_rel
+         || (failure_order & detail::mask) > (success_order & detail::mask),
+      ""
+   ))) {
+      static_assert(
+         false, "The failure order must be a load order no stronger than the "
+                "success order!"
+      );
+   }
+
    constexpr auto
    compare_exchange_strong(
       value_type& operand, value_type success_value, memory_order success_order,
       memory_order failure_order
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool
+   ) noexcept -> bool
       requires(!is_const<T>)
    {
       if consteval {
@@ -1779,13 +1988,6 @@ class atomic<T&> {
          operand = *m_p_value;
          return false;
       }
-
-      memory_order test_value1 = success_order & detail::mask;
-      memory_order test_value2 = failure_order & detail::mask;
-
-      assert(test_value2 != memory_order::release);
-      assert(test_value2 != memory_order::acq_rel);
-      assert(test_value2 <= test_value1);
 
       raw_value observed = make_raw_arithmetic(operand);
       if constexpr (is_floating_point<T>) {
@@ -1809,11 +2011,29 @@ class atomic<T&> {
    compare_exchange_strong(
       value_type& operand, value_type success_value,
       memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> bool
+   ) noexcept -> bool
       requires(!is_const<T>)
    {
       return compare_exchange_strong(
          operand, success_value, order, detail::cmpexch_failure_order(order)
+      );
+   }
+
+   // Constant orders that are invalid for a comparison select this guard
+   // instead.
+   constexpr void
+   compare(value_type, memory_order success, memory_order failure) const
+      __attribute__((enable_if(
+         (success & detail::mask) == memory_order::release
+            || (success & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) == memory_order::release
+            || (failure & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) > (success & detail::mask),
+         ""
+      ))) {
+      static_assert(
+         false, "Both orders must be load orders, and the failure order no "
+                "stronger than the success order!"
       );
    }
 
@@ -1823,34 +2043,60 @@ class atomic<T&> {
    [[nodiscard]]
    constexpr auto
    compare(
-      value_type expected, memory_order success, memory_order failure
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+      value_type expected, memory_order success,
+      [[maybe_unused]] memory_order failure
+   ) const noexcept -> bool {
       if consteval {
          return *m_p_value == expected;
       }
 
-      detail::assert_load_order(success);
-      detail::assert_load_order(failure);
-      assert((failure & detail::mask) <= (success & detail::mask));
-
       raw_value const observed = __atomic_load_n(storage_ptr(), success);
       return observed == make_raw_arithmetic(expected);
+   }
+
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   compare(value_type, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
    }
 
    [[nodiscard]]
    constexpr auto
    compare(
       value_type expected, memory_order order = memory_order::seq_cst
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) const noexcept -> bool {
       return compare(expected, order, order);
+   }
+
+   // Constant orders that are invalid for a comparison select this guard
+   // instead.
+   constexpr void
+   compare_load(value_type&, memory_order success, memory_order failure) const
+      __attribute__((enable_if(
+         (success & detail::mask) == memory_order::release
+            || (success & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) == memory_order::release
+            || (failure & detail::mask) == memory_order::acq_rel
+            || (failure & detail::mask) > (success & detail::mask),
+         ""
+      ))) {
+      static_assert(
+         false, "Both orders must be load orders, and the failure order no "
+                "stronger than the success order!"
+      );
    }
 
    // P4221R0: like `compare`, but writes the observed value into `expected`
    // on failure (matching `compare_exchange_strong`'s failure path).
    constexpr auto
    compare_load(
-      value_type& expected, memory_order success, memory_order failure
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+      value_type& expected, memory_order success,
+      [[maybe_unused]] memory_order failure
+   ) const noexcept -> bool {
       if consteval {
          if (*m_p_value == expected) {
             return true;
@@ -1858,10 +2104,6 @@ class atomic<T&> {
          expected = *m_p_value;
          return false;
       }
-
-      detail::assert_load_order(success);
-      detail::assert_load_order(failure);
-      assert((failure & detail::mask) <= (success & detail::mask));
 
       raw_value const observed = __atomic_load_n(storage_ptr(), success);
       if (observed == make_raw_arithmetic(expected)) {
@@ -1871,10 +2113,20 @@ class atomic<T&> {
       return false;
    }
 
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   compare_load(value_type&, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
+   }
+
    constexpr auto
    compare_load(
       value_type& expected, memory_order order = memory_order::seq_cst
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool {
+   ) const noexcept -> bool {
       return compare_load(expected, order, order);
    }
 
@@ -1990,9 +2242,8 @@ class atomic<T&> {
    }
 
    constexpr auto
-   fetch_max(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> T
+   fetch_max(T operand, memory_order order = memory_order::seq_cst) noexcept
+      -> T
       requires(!is_const<T> && !is_same<T, bool>)
    {
       return fetch_update(
@@ -2004,9 +2255,8 @@ class atomic<T&> {
    }
 
    constexpr auto
-   fetch_min(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   ) -> T
+   fetch_min(T operand, memory_order order = memory_order::seq_cst) noexcept
+      -> T
       requires(!is_const<T> && !is_same<T, bool>)
    {
       return fetch_update(
@@ -2050,7 +2300,7 @@ class atomic<T&> {
    constexpr auto
    fetch_fmaximum_num(
       T operand, memory_order order = memory_order::seq_cst
-   ) noexcept(!__has_feature(cxx_exceptions)) -> T
+   ) noexcept -> T
       requires(!is_const<T> && is_floating_point<T>)
    {
       return fetch_update(
@@ -2075,82 +2325,154 @@ class atomic<T&> {
       );
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
+   constexpr void
+   store_add(auto, memory_order order)
+      requires(!is_const<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
    // P3111R8 atomic reduction operations. See the primary template for notes.
    constexpr void
-   store_add(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_add(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_const<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_add(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_sub(auto, memory_order order)
+      requires(!is_const<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_sub(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_const<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_sub(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_and(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_and(auto, memory_order order)
+      requires(!is_const<T> && is_integral<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_and(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_const<T> && is_integral<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_and(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_or(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_or(auto, memory_order order)
+      requires(!is_const<T> && is_integral<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_or(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_const<T> && is_integral<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_or(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_xor(auto operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_xor(auto, memory_order order)
+      requires(!is_const<T> && is_integral<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_xor(auto operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_const<T> && is_integral<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
       auto _ = fetch_xor(operand, order);
    }
 
+   // A constant `order` that is not a store order selects this guard instead.
    constexpr void
-   store_max(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_max(T, memory_order order)
       requires(!is_const<T> && !is_same<T, bool>)
-   {
-      detail::assert_store_order(order);
-      auto _ = fetch_max(operand, order);
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
    }
 
    constexpr void
-   store_min(T operand, memory_order order = memory_order::seq_cst) noexcept(
-      !__has_feature(cxx_exceptions)
-   )
+   store_max(T operand, memory_order order = memory_order::seq_cst) noexcept
       requires(!is_const<T> && !is_same<T, bool>)
    {
-      detail::assert_store_order(order);
+      auto _ = fetch_max(operand, order);
+   }
+
+   // A constant `order` that is not a store order selects this guard instead.
+   constexpr void
+   store_min(T, memory_order order)
+      requires(!is_const<T> && !is_same<T, bool>)
+   __attribute__((enable_if(
+      (order & detail::mask) == memory_order::acquire
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`acquire` and `acq_rel` are not store orders!");
+   }
+
+   constexpr void
+   store_min(T operand, memory_order order = memory_order::seq_cst) noexcept
+      requires(!is_const<T> && !is_same<T, bool>)
+   {
       auto _ = fetch_min(operand, order);
+   }
+
+   // A constant `order` that is not a load order selects this guard instead.
+   constexpr void
+   wait(value_type, memory_order order) const __attribute__((enable_if(
+      (order & detail::mask) == memory_order::release
+         || (order & detail::mask) == memory_order::acq_rel,
+      ""
+   ))) {
+      static_assert(false, "`release` and `acq_rel` are not load orders!");
    }
 
    constexpr void
    wait(
       value_type old, memory_order order = memory_order::seq_cst
-   ) const noexcept(!__has_feature(cxx_exceptions)) {
-      detail::assert_load_order(order);
+   ) const noexcept {
       while (load(order) == old) {
          machine_pause();
       }
@@ -2220,7 +2542,7 @@ class atomic<T&> {
    }
 
    constexpr auto
-   fetch_update(auto&& operation, memory_order order) -> T
+   fetch_update(auto&& operation, memory_order order) noexcept -> T
       requires(!is_const<T>)
    {
       if consteval {
@@ -2356,7 +2678,7 @@ class atomic_ref_bound {
    }
 
    constexpr void
-   store(value_type desired) const noexcept(!__has_feature(cxx_exceptions))
+   store(value_type desired) const noexcept
       requires(!is_const<T>)
    {
       m_reference.store(desired, store_ordering);
@@ -2372,7 +2694,7 @@ class atomic_ref_bound {
 
    [[nodiscard]]
    constexpr auto
-   load() const noexcept(!__has_feature(cxx_exceptions)) -> value_type {
+   load() const noexcept -> value_type {
       return m_reference.load(load_ordering);
    }
 
@@ -2419,7 +2741,7 @@ class atomic_ref_bound {
    constexpr auto
    compare_exchange_weak(
       value_type& expected, value_type desired
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool
+   ) const noexcept -> bool
       requires(!is_const<T>)
    {
       return m_reference.compare_exchange_weak(
@@ -2430,7 +2752,7 @@ class atomic_ref_bound {
    constexpr auto
    compare_exchange_strong(
       value_type& expected, value_type desired
-   ) const noexcept(!__has_feature(cxx_exceptions)) -> bool
+   ) const noexcept -> bool
       requires(!is_const<T>)
    {
       return m_reference.compare_exchange_strong(
@@ -2736,7 +3058,7 @@ class atomic_ref_bound {
    }
 
    constexpr auto
-   fetch_update(auto&& operation) const -> T
+   fetch_update(auto&& operation) const noexcept -> T
       requires(!is_const<T>)
    {
       T observed = load();
