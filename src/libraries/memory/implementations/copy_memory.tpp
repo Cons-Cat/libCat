@@ -14,6 +14,8 @@
 
 namespace cat {
 
+// TODO: clang-cl currently doesn't support attribute `enable_if`.
+#ifndef _MSC_VER
 [[gnu::always_inline]]
 constexpr void
 copy_memory(
@@ -109,6 +111,7 @@ copy_memory(
       );
    }
 }
+#endif
 
 // Copy non-overlapping memory ranges.
 constexpr void
