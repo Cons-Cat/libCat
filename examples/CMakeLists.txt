@@ -17,6 +17,7 @@ target_link_libraries(cat-examples INTERFACE cat)
 if (WIN32)
   set(CAT_BUILD_ALL_EXAMPLES OFF)
   set(CAT_BUILD_EXAMPLE_HELLO ON)
+  set(CAT_BUILD_EXAMPLE_ECHO ON)
 endif()
 
 option(CAT_BUILD_ALL_EXAMPLES "Compile all examples unconditionally." ON)

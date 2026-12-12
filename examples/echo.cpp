@@ -1,4 +1,4 @@
-#include <cat/linux>
+#include <cat/string>
 
 // This is a minimal echo of equal size to 64-bit:
 // https://blog.mandejan.nl/posts/smallest-echo.html
@@ -20,9 +20,11 @@ main(int argc, char* _Nonnull p_argv[]) -> int {
    for (cat::idx i = 1; i < argc; ++i) {
       while (*p_end != 0) {
          ++p_end;
-         // Prevent a large `vpcmpistri` sequence that bloats `.text` by ~200 bytes.
-         // Currently libCat struggles with the attributes on `main()` to fix this.
-         asm volatile("" : "+r"(p_end));
+         // Prevent a large `vpcmpistri` sequence that bloats `.text` by ~200
+         // bytes. Currently libCat struggles with the attributes on `main()` to
+         // fix this.
+         asm volatile(""
+                      : "+r"(p_end));
       }
       *p_end++ = (i == argc - 1) ? '\n' : ' ';
    }

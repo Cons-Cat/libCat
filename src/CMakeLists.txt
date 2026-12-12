@@ -49,10 +49,17 @@ set(CAT_COMMON_SOURCES
   ${CATLIB}/string/implementations/memmove.cpp
   ${CATLIB}/string/implementations/memset.cpp
   ${CATLIB}/string/implementations/print.cpp
+  ${CATLIB}/string/implementations/println.cpp
   ${CATLIB}/string/implementations/eprint.cpp
   ${CATLIB}/string/implementations/eprintln.cpp
   ${CATLIB}/string/implementations/strlen.cpp
   ${CATLIB}/memory/implementations/fill_memory_impl.cpp
+  ${CATLIB}/memory/implementations/copy_memory.cpp
+  ${CATLIB}/memory/implementations/copy_memory_backward.cpp
+  ${CATLIB}/memory/implementations/find_disjoint_memory.cpp
+  ${CATLIB}/memory/implementations/is_memory_equal.cpp
+  ${CATLIB}/memory/implementations/find_byte.cpp
+  ${CATLIB}/memory/implementations/find_memory_substr.cpp
   ${CATLIB}/debug/implementations/assert_failure.cpp
   ${CATLIB}/debug/implementations/scoped_assert_handler.cpp
 )
@@ -108,13 +115,6 @@ set(CAT_LINUX_SOURCES
   ${CATLIB}/math/implementations/tanh.cpp
   ${CATLIB}/chrono/implementations/clock_tsc.cpp
   ${CATLIB}/bit/implementations/popcount.cpp
-  ${CATLIB}/memory/implementations/copy_memory.cpp
-  ${CATLIB}/memory/implementations/copy_memory_backward.cpp
-  ${CATLIB}/memory/implementations/find_disjoint_memory.cpp
-  ${CATLIB}/memory/implementations/is_memory_equal.cpp
-  ${CATLIB}/memory/implementations/find_byte.cpp
-  ${CATLIB}/memory/implementations/find_memory_substr.cpp
-  ${CATLIB}/string/implementations/println.cpp
   ${CATLIB}/format/implementations/ftoa_dragonbox.cpp
   ${CATLIB}/format/implementations/format.cpp
   ${CATLIB}/format/implementations/find_debug_escape.cpp
