@@ -27,6 +27,13 @@ namespace cat {
 namespace detail {
 template <bool is_shared>
 struct musl_context;
+
+// Allocators without mappings point here.
+template <bool is_shared>
+extern musl_context<is_shared> musl_empty_context;
+
+extern template musl_context<false> musl_empty_context<false>;
+extern template musl_context<true> musl_empty_context<true>;
 }  // namespace detail
 
 template <bool is_shared>
@@ -38,6 +45,7 @@ class basic_allocator_musl
 
    friend allocator_interface<self_type>;
    friend struct allocator_dyn_friend;
+
    friend auto
    make_allocator_musl() noexcept(!__has_feature(cxx_exceptions))
       -> basic_allocator_musl<false>;
@@ -60,8 +68,9 @@ class basic_allocator_musl
    template <typename>
    friend class allocator_ref;
 
-   // TODO: This should be non-atomic when `is_shared` is false.
-   atomic<context*> m_p_context{nullptr};
+   conditional<is_shared, atomic<context*>, context*> m_p_context{
+      &detail::musl_empty_context<is_shared>,
+   };
    uint8 m_secret = 0u;
 
    explicit basic_allocator_musl(uint8 secret) noexcept(
@@ -70,6 +79,13 @@ class basic_allocator_musl
        : m_secret(secret) {
       verify(secret != 0u);
    }
+
+   [[nodiscard]]
+   auto
+   get_context() const noexcept -> context* _Nonnull;
+
+   auto
+   exchange_context(context* _Nonnull p_desired) noexcept -> context* _Nonnull;
 
    auto
    ensure_context() noexcept(!__has_feature(cxx_exceptions))

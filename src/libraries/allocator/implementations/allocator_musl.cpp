@@ -317,6 +317,12 @@ struct musl_context {
 // The `m_mutex` member should compile away when `is_shared` is false.
 static_assert(__builtin_offsetof(musl_context<false>, m_secret) == 0u);
 
+template <bool is_shared>
+constinit musl_context<is_shared> musl_empty_context{};
+
+template musl_context<false> musl_empty_context<false>;
+template musl_context<true> musl_empty_context<true>;
+
 namespace {
 
 auto
@@ -645,7 +651,7 @@ musl_context<is_shared>::get_meta(byte const* _Nonnull p_allocation) noexcept(
    auto const* const p_base = bit_cast<group<is_shared> const*>(
       p_allocation - (musl_quanta * offset + musl_quanta)
    );
-   meta<is_shared> const* _Nonnull const p_metadata = p_base->p_meta;
+   meta<is_shared> const* _Nullable const p_metadata = p_base->p_meta;
    verify(p_metadata->p_memory == p_base);
    verify(index <= p_metadata->last_idx);
 
@@ -1797,11 +1803,36 @@ namespace cat {
 
 template <bool is_shared>
 auto
+basic_allocator_musl<is_shared>::get_context() const noexcept
+   -> context* _Nonnull {
+   if constexpr (is_shared) {
+      return m_p_context.order_acquire();
+   } else {
+      return m_p_context;
+   }
+}
+
+template <bool is_shared>
+auto
+basic_allocator_musl<is_shared>::exchange_context(
+   context* _Nonnull p_desired
+) noexcept -> context* _Nonnull {
+   if constexpr (is_shared) {
+      return m_p_context.exchange(p_desired, memory_order::acq_rel);
+   } else {
+      context* _Nonnull const p_context = m_p_context;
+      m_p_context = p_desired;
+      return p_context;
+   }
+}
+
+template <bool is_shared>
+auto
 basic_allocator_musl<is_shared>::ensure_context() noexcept(
    !__has_feature(cxx_exceptions)
 ) -> context* _Nullable {
-   context* p_context = m_p_context.order_acquire();
-   if (p_context != nullptr) {
+   context* _Nonnull p_context = get_context();
+   if (p_context != &detail::musl_empty_context<is_shared>) {
       return p_context;
    }
 
@@ -1810,15 +1841,20 @@ basic_allocator_musl<is_shared>::ensure_context() noexcept(
       return nullptr;
    }
 
-   context* p_expected = nullptr;
-   if (!m_p_context.compare_exchange_strong(
-          p_expected, p_candidate, memory_order::release, memory_order::acquire
-       )) {
-      p_candidate->deallocate_pages(
-         bit_cast<byte*>(p_candidate), detail::musl_page_bytes
-      );
+   if constexpr (is_shared) {
+      context* p_expected = &detail::musl_empty_context<is_shared>;
+      if (!m_p_context.compare_exchange_strong(
+             p_expected, p_candidate, memory_order::release,
+             memory_order::acquire
+          )) {
+         p_candidate->deallocate_pages(
+            bit_cast<byte*>(p_candidate), detail::musl_page_bytes
+         );
 
-      return p_expected;
+         return p_expected;
+      }
+   } else {
+      m_p_context = p_candidate;
    }
 
    return p_candidate;
@@ -1827,13 +1863,12 @@ basic_allocator_musl<is_shared>::ensure_context() noexcept(
 template <bool is_shared>
 basic_allocator_musl<is_shared>::basic_allocator_musl(
    basic_allocator_musl&& other
-) noexcept {
-   m_secret = other.m_secret;
+) noexcept
+    : m_p_context(
+         other.exchange_context(&detail::musl_empty_context<is_shared>)
+      ),
+      m_secret(other.m_secret) {
    other.m_secret = 0u;
-   m_p_context.store(
-      other.m_p_context.exchange(nullptr, memory_order::acq_rel),
-      memory_order::release
-   );
 }
 
 template <bool is_shared>
@@ -1846,10 +1881,14 @@ basic_allocator_musl<is_shared>::operator=(
 
       m_secret = other.m_secret;
       other.m_secret = 0u;
-      m_p_context.store(
-         other.m_p_context.exchange(nullptr, memory_order::acq_rel),
-         memory_order::release
-      );
+      context* _Nonnull const p_context =
+         other.exchange_context(&detail::musl_empty_context<is_shared>);
+
+      if constexpr (is_shared) {
+         m_p_context.store(p_context, memory_order::release);
+      } else {
+         m_p_context = p_context;
+      }
    }
 
    return *this;
@@ -1863,9 +1902,9 @@ basic_allocator_musl<is_shared>::~basic_allocator_musl() noexcept {
 template <bool is_shared>
 void
 basic_allocator_musl<is_shared>::reset() noexcept {
-   context* const p_context =
-      m_p_context.exchange(nullptr, memory_order::acq_rel);
-   if (p_context == nullptr) {
+   context* _Nonnull const p_context =
+      exchange_context(&detail::musl_empty_context<is_shared>);
+   if (p_context == &detail::musl_empty_context<is_shared>) {
       return;
    }
 
@@ -2003,7 +2042,7 @@ basic_allocator_musl<is_shared>::allocate_zeroed_feedback(
       allocate_feedback(requested_bytes);
 
    if (result.has_value()) {
-      context* _Nonnull const p_context = m_p_context.order_acquire();
+      context* _Nonnull const p_context = get_context();
 
       auto* const p_result = bit_cast<byte*>(result.value().get_ptr());
       if (!p_context->is_all_zero(p_result)) {
@@ -2048,7 +2087,7 @@ basic_allocator_musl<is_shared>::aligned_allocate_zeroed_feedback(
       aligned_allocate_feedback(alignment, requested_bytes);
 
    if (result.has_value()) {
-      context* _Nonnull const p_context = m_p_context.order_acquire();
+      context* _Nonnull const p_context = get_context();
 
       auto* const p_result = bit_cast<byte*>(result.value().get_ptr());
       if (!p_context->is_all_zero(p_result)) {
@@ -2066,7 +2105,7 @@ auto
 basic_allocator_musl<is_shared>::recorded_allocation_bytes(
    void const* p_storage
 ) noexcept(!__has_feature(cxx_exceptions)) -> idx {
-   context* _Nonnull const p_context = m_p_context.order_acquire();
+   context* _Nonnull const p_context = get_context();
    auto* const p_allocation =
       const_cast<byte*>(bit_cast<byte const*>(p_storage));
    auto* const p_metadata = p_context->get_meta(p_allocation);
@@ -2084,7 +2123,7 @@ void
 basic_allocator_musl<is_shared>::deallocate(
    void const* p_storage, idx allocation_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) {
-   context* _Nonnull const p_context = m_p_context.order_acquire();
+   context* _Nonnull const p_context = get_context();
 
    auto* const p_allocation =
       const_cast<byte*>(bit_cast<byte const*>(p_storage));
@@ -2117,7 +2156,7 @@ auto
 basic_allocator_musl<is_shared>::grow(
    span<byte> allocation, idx new_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> maybe<void> {
-   context* _Nonnull const p_context = m_p_context.order_acquire();
+   context* _Nonnull const p_context = get_context();
 
    byte* p_allocation = allocation.data();
    idx const old_bytes =
@@ -2136,7 +2175,7 @@ auto
 basic_allocator_musl<is_shared>::grow_feedback(
    span<byte> allocation, idx new_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> maybe_non_zero<idx> {
-   context* _Nonnull const p_context = m_p_context.order_acquire();
+   context* _Nonnull const p_context = get_context();
 
    byte* p_allocation = allocation.data();
    idx const old_bytes =
@@ -2162,7 +2201,7 @@ auto
 basic_allocator_musl<is_shared>::reallocate_memory(
    span<byte> allocation, idx new_bytes, uword* _Nullable p_feedback_bytes
 ) noexcept(!__has_feature(cxx_exceptions)) -> void* _Nullable {
-   context* _Nonnull const p_context = m_p_context.order_acquire();
+   context* _Nonnull const p_context = get_context();
 
    byte* p_allocation = allocation.data();
    uword const settled_bytes = new_bytes == 0u ? 1u : new_bytes;
@@ -2229,11 +2268,7 @@ basic_allocator_musl<is_shared>::reallocate_feedback(
 template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::bytes_used() const noexcept -> idx {
-   context const* const p_context = m_p_context.order_acquire();
-
-   if (p_context == nullptr) {
-      return 0u;
-   }
+   context const* _Nonnull const p_context = get_context();
 
    if constexpr (is_shared) {
       return idx(p_context->m_live_bytes.load(memory_order::acquire));
@@ -2245,10 +2280,7 @@ basic_allocator_musl<is_shared>::bytes_used() const noexcept -> idx {
 template <bool is_shared>
 auto
 basic_allocator_musl<is_shared>::bytes_capacity() const noexcept -> idx {
-   context const* const p_context = m_p_context.order_acquire();
-   if (p_context == nullptr) {
-      return 0u;
-   }
+   context const* _Nonnull const p_context = get_context();
 
    if constexpr (is_shared) {
       return idx(p_context->m_mapped_bytes.load(memory_order::acquire));
@@ -2266,10 +2298,10 @@ basic_allocator_musl<is_shared>::is_equivalent(
       return true;
    }
 
-   context* const p_context = m_p_context.order_acquire();
+   context* _Nonnull const p_context = get_context();
 
-   return p_context != nullptr
-          && p_context == other.m_p_context.order_acquire();
+   return p_context != &detail::musl_empty_context<is_shared>
+          && p_context == other.get_context();
 }
 
 template class basic_allocator_musl<false>;

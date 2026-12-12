@@ -217,7 +217,7 @@ deallocate_foreign_pointer(nix::file_descriptor marker) {
    void* const p_context = allocate_bytes(allocator, 1u);
    cat::verify(p_context != nullptr);
    // `get_meta` reads the 16 bytes before an allocation. Zeroing them makes it
-   // reject `p_foreign` rather than follow whatever the stack held there.
+   // fault on a null `p_meta` rather than follow whatever the stack held there.
    alignas(16) cat::array<cat::byte, 48u> storage{};
    cat::byte* const p_foreign = storage.data() + 16u;
    mark_child(marker, child_armed);
@@ -330,7 +330,12 @@ verify_child_hardening(void (*p_test)(nix::file_descriptor)) {
    char markers[2] = {};
    idx const bytes = nix::sys_read(pipe[0], markers, 2u).verify();
    nix::sys_close(pipe[0]).verify();
-   cat::verify(child_status == 1u << 8u);
+   // Like upstream musl, some bad frees stop the program by faulting.
+   cat::verify(
+      child_status == 1u << 8u
+      || (cat::make_unsigned(child_status) & 0x7fu)
+            == cat::to_underlying(nix::signal::segmentation_violation)
+   );
    cat::verify(bytes == 1u);
    cat::verify(markers[0] == child_armed);
 }
