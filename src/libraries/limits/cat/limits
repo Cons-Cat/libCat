@@ -285,6 +285,54 @@ struct limits<__UINT64_TYPE__> {
    static constexpr bool is_iec559 = false;
 };
 
+template <unsigned width>
+struct limits<_BitInt(width)> {
+   constexpr limits() = delete;
+
+   static consteval auto
+   min() noexcept -> _BitInt(width) {
+      return -max() - 1;
+   }
+
+   static consteval auto
+   max() noexcept -> _BitInt(width) {
+      return static_cast<_BitInt(width)>(
+         ~static_cast<unsigned _BitInt(width)>(0u) >> 1u
+      );
+   }
+
+   static constexpr unsigned digits = width - 1u;
+   static constexpr unsigned digits10 = digits * 30'103u / 100'000u;
+   static constexpr unsigned bits = width;
+   static constexpr unsigned _BitInt(width) high_bit =
+      static_cast<unsigned _BitInt(width)>(1u) << (width - 1u);
+
+   static constexpr bool is_iec559 = false;
+};
+
+template <unsigned width>
+struct limits<unsigned _BitInt(width)> {
+   constexpr limits() = delete;
+
+   static consteval auto
+   min() noexcept -> unsigned _BitInt(width) {
+      return 0u;
+   }
+
+   static consteval auto
+   max() noexcept -> unsigned _BitInt(width) {
+      return ~static_cast<unsigned _BitInt(width)>(0u);
+   }
+
+   static constexpr unsigned digits = width;
+   static constexpr unsigned digits10 = digits * 30'103u / 100'000u;
+   static constexpr unsigned bits = width;
+   static constexpr unsigned _BitInt(width) high_bit =
+      static_cast<unsigned _BitInt(width)>(1u) << (width - 1u);
+
+   static constexpr bool is_iec559 = false;
+};
+
 template <>
 struct limits<__int128> {
    constexpr limits() = delete;

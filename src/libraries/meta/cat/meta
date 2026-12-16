@@ -448,6 +448,12 @@ inline constexpr bool is_integral_detail = is_either<
    signed int, unsigned int, signed long, unsigned long, signed long long,
    unsigned long long, __int128, unsigned __int128>;
 
+template <unsigned bits>
+inline constexpr bool is_integral_detail<_BitInt(bits)> = true;
+
+template <unsigned bits>
+inline constexpr bool is_integral_detail<unsigned _BitInt(bits)> = true;
+
 template <typename T, auto policy, auto quantity>
 inline constexpr bool is_integral_detail<basic_int<T, policy, quantity>> =
    is_integral_detail<T>;
@@ -577,6 +583,11 @@ struct make_signed_trait<unsigned __int128> {
    using type = __int128;
 };
 
+template <unsigned bits>
+struct make_signed_trait<unsigned _BitInt(bits)> {
+   using type = _BitInt(bits);
+};
+
 template <typename T, auto policy, auto quantity>
 struct make_signed_trait<basic_int<T, policy, quantity>> {
    using type =
@@ -630,6 +641,11 @@ struct make_unsigned_trait<signed long long> {
 template <>
 struct make_unsigned_trait<__int128> {
    using type = unsigned __int128;
+};
+
+template <unsigned bits>
+struct make_unsigned_trait<_BitInt(bits)> {
+   using type = unsigned _BitInt(bits);
 };
 }  // namespace detail
 

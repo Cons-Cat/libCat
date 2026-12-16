@@ -886,6 +886,25 @@ $test(meta_sign_type_traits) {
    static_assert(!is_signed<make_unsigned_type<int4>>);
    static_assert(!is_signed<make_unsigned_type<int4 const>>);
 
+   static_assert(is_integral<_BitInt(63u)>);
+   static_assert(is_integral<unsigned _BitInt(63u) const>);
+   static_assert(is_signed<_BitInt(63u)>);
+   static_assert(!is_signed<unsigned _BitInt(63u)>);
+   static_assert(
+      is_same<make_signed_type<unsigned _BitInt(63u)>, _BitInt(63u)>
+   );
+   static_assert(
+      is_same<make_unsigned_type<_BitInt(63u)>, unsigned _BitInt(63u)>
+   );
+   static_assert(limits<_BitInt(63u)>::max() == 0x3fffffff'ffffffffll);
+   static_assert(limits<_BitInt(63u)>::min() == -0x40000000'00000000ll);
+   static_assert(
+      limits<unsigned _BitInt(63u)>::max() == 0x7fffffff'ffffffffull
+   );
+   static_assert(limits<unsigned _BitInt(63u)>::digits == 63u);
+   static_assert(limits<unsigned _BitInt(63u)>::digits10 == 18u);
+   static_assert(limits<_BitInt(63u)>::digits == 62u);
+
    // Signedness comes from the first type. Width, cv, and overflow policy
    // come from the second. `idx` and `ualign` are unsigned sources and are
    // not valid targets.
