@@ -278,7 +278,7 @@ namespace {
 // rotating a `bitset`. The storage bits outside of the span must not change.
 template <cat::idx bits_count>
 constexpr auto
-bit_span_rotations_match_bitset(cat::idx bit_offset) -> bool {
+bit_span_rotations_match_bitset(cat::idx bit_offset, bool is_left) -> bool {
    constexpr cat::idx word_count = (bits_count + 16u + 7u) / 8u;
    cat::bitset<bits_count> pattern;
    for (cat::idx index; index < bits_count; ++index) {
@@ -287,32 +287,30 @@ bit_span_rotations_match_bitset(cat::idx bit_offset) -> bool {
 
    cat::iword const span = cat::iword(bits_count) * 2;
    for (cat::iword shift = -span; shift <= span; ++shift) {
-      for (bool const is_left : {true, false}) {
-         cat::array<cat::uint1, word_count> words;
-         for (cat::uint1& word : words) {
-            word = 0b1010'0101_u1;
-         }
-         cat::array<cat::uint1, word_count> expected_words = words;
+      cat::array<cat::uint1, word_count> words;
+      for (cat::uint1& word : words) {
+         word = 0b1010'0101_u1;
+      }
+      cat::array<cat::uint1, word_count> expected_words = words;
 
-         cat::bit_span bits(words, bit_offset, bits_count);
-         for (cat::idx index; index < bits_count; ++index) {
-            bits[index] = bool(pattern[index]);
-         }
-         cat::bitset<bits_count> const expected =
-            is_left ? pattern.rotate_left(shift) : pattern.rotate_right(shift);
-         cat::bit_span expected_bits(expected_words, bit_offset, bits_count);
-         for (cat::idx index; index < bits_count; ++index) {
-            expected_bits[index] = bool(expected[index]);
-         }
+      cat::bit_span bits(words, bit_offset, bits_count);
+      for (cat::idx index; index < bits_count; ++index) {
+         bits[index] = bool(pattern[index]);
+      }
+      cat::bitset<bits_count> const expected =
+         is_left ? pattern.rotate_left(shift) : pattern.rotate_right(shift);
+      cat::bit_span expected_bits(expected_words, bit_offset, bits_count);
+      for (cat::idx index; index < bits_count; ++index) {
+         expected_bits[index] = bool(expected[index]);
+      }
 
-         if (is_left) {
-            bits.rotate_left(shift);
-         } else {
-            bits.rotate_right(shift);
-         }
-         if (words != expected_words) {
-            return false;
-         }
+      if (is_left) {
+         bits.rotate_left(shift);
+      } else {
+         bits.rotate_right(shift);
+      }
+      if (words != expected_words) {
+         return false;
       }
    }
    return true;
@@ -320,17 +318,23 @@ bit_span_rotations_match_bitset(cat::idx bit_offset) -> bool {
 }  // namespace
 
 $test(bit_span_rotate_matches_bitset) {
-   static_assert(bit_span_rotations_match_bitset<1>(0u));
-   static_assert(bit_span_rotations_match_bitset<5>(3u));
-   static_assert(bit_span_rotations_match_bitset<8>(0u));
-   static_assert(bit_span_rotations_match_bitset<8>(5u));
-   for (cat::idx bit_offset : {0u, 1u, 3u, 7u, 8u, 13u}) {
-      cat::verify(bit_span_rotations_match_bitset<1>(bit_offset));
-      cat::verify(bit_span_rotations_match_bitset<7>(bit_offset));
-      cat::verify(bit_span_rotations_match_bitset<13>(bit_offset));
-      cat::verify(bit_span_rotations_match_bitset<16>(bit_offset));
-      cat::verify(bit_span_rotations_match_bitset<64>(bit_offset));
-      cat::verify(bit_span_rotations_match_bitset<77>(bit_offset));
+   static_assert(bit_span_rotations_match_bitset<1>(0u, true));
+   static_assert(bit_span_rotations_match_bitset<1>(0u, false));
+   static_assert(bit_span_rotations_match_bitset<5>(3u, true));
+   static_assert(bit_span_rotations_match_bitset<5>(3u, false));
+   static_assert(bit_span_rotations_match_bitset<8>(0u, true));
+   static_assert(bit_span_rotations_match_bitset<8>(0u, false));
+   static_assert(bit_span_rotations_match_bitset<8>(5u, true));
+   static_assert(bit_span_rotations_match_bitset<8>(5u, false));
+   for (bool const is_left : {true, false}) {
+      for (cat::idx bit_offset : {0u, 1u, 3u, 7u, 8u, 13u}) {
+         cat::verify(bit_span_rotations_match_bitset<1>(bit_offset, is_left));
+         cat::verify(bit_span_rotations_match_bitset<7>(bit_offset, is_left));
+         cat::verify(bit_span_rotations_match_bitset<13>(bit_offset, is_left));
+         cat::verify(bit_span_rotations_match_bitset<16>(bit_offset, is_left));
+         cat::verify(bit_span_rotations_match_bitset<64>(bit_offset, is_left));
+         cat::verify(bit_span_rotations_match_bitset<77>(bit_offset, is_left));
+      }
    }
 
    // The most negative shift has no positive counterpart.
