@@ -692,7 +692,7 @@ $test(compare_memory_large_non_temporal_size) {
 
 // The large path with each SIMD ISA.
 $test(compare_memory_direct_large_paths) {
-   for_each_simd([]<typename Simd>() [[gnu::always_inline]] {
+   for_each_simd([]<typename Simd> [[gnu::always_inline]] () {
       // It needs at least four `Simd`s. Cover six batches and every tail.
       for (cat::idx bytes = 4u * sizeof(Simd); bytes <= 24u * sizeof(Simd);
            ++bytes) {
@@ -801,7 +801,7 @@ verify_in_bounds(
          );
       }
 
-      for_each_simd([&]<typename Simd>() [[gnu::always_inline]] {
+      for_each_simd([&]<typename Simd> [[gnu::always_inline]] () {
          if (bytes >= 4u * sizeof(Simd)) {
             verify_large<Simd>(p_left, p_right, bytes, mismatch);
          }
@@ -1046,21 +1046,19 @@ $test(copy_memory_backward_every_size_and_distance) {
 
 // `copy_memory_large` and `copy_memory_backward_large` with each SIMD ISA.
 $test(copy_memory_direct_large_paths) {
-   for_each_simd([]<typename Simd>() [[gnu::always_inline]] {
+   for_each_simd([]<typename Simd> [[gnu::always_inline]] () {
       auto const forward =
-         [](cat::byte const* p_source, cat::byte* p_destination, cat::idx size)
-            [[gnu::always_inline]]
-      {
-         cat::detail::copy_memory_large<Simd>(p_source, p_destination, size);
-      };
+         [] [[gnu::always_inline]]
+         (cat::byte const* p_source, cat::byte* p_destination, cat::idx size) {
+            cat::detail::copy_memory_large<Simd>(p_source, p_destination, size);
+         };
       auto const backward =
-         [](cat::byte const* p_source, cat::byte* p_destination, cat::idx size)
-            [[gnu::always_inline]]
-      {
-         cat::detail::copy_memory_backward_large<Simd>(
-            p_source, p_destination, size
-         );
-      };
+         [] [[gnu::always_inline]]
+         (cat::byte const* p_source, cat::byte* p_destination, cat::idx size) {
+            cat::detail::copy_memory_backward_large<Simd>(
+               p_source, p_destination, size
+            );
+         };
 
       // `copy_memory_large` first copies up to one `Simd` of alignment padding.
       for (cat::idx bytes = 64u; bytes <= 1'100u; ++bytes) {
@@ -1135,7 +1133,7 @@ verify_copies_in_bounds(
          verify_copy_result(p_source, p_destination, bytes);
 
          if (bytes >= 64u) {
-            for_each_simd([&]<typename Simd>() [[gnu::always_inline]] {
+            for_each_simd([&]<typename Simd> [[gnu::always_inline]] () {
                fill_bytes(p_destination, bytes, copy_canary);
                cat::detail::copy_memory_large<Simd>(
                   p_source, p_destination, bytes
