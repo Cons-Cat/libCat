@@ -1,3 +1,5 @@
+#pragma clang diagnostic ignored "-Wpass-failed"
+
 #include <cat/hash>
 #include <cat/simd>
 

@@ -20,9 +20,10 @@
 // This code is tested in `tests/src/test_hash.cpp` against the reference
 // implementation.
 
+#include <cat/detail/hash_interface.hpp>
+
 #include <cat/arithmetic>
 #include <cat/array>
-#include <cat/simd>
 #include <cat/span>
 
 namespace cat {
@@ -61,7 +62,11 @@ wyhash_read(span<byte const> bytes, idx offset, idx count) -> uint8 {
    return value;
 }
 
-struct wyhash_impl {
+struct wyhash_impl : hash_interface<wyhash_impl> {
+   using hash_interface::operator();
+
+   constexpr wyhash_impl() = default;
+
    // Hash a string of bytes.
    [[nodiscard]]
    static constexpr auto
@@ -153,22 +158,6 @@ struct wyhash_impl {
       uint8 b = seed ^ secret[1u];
       detail::wyhash_multiply(a, b);
       return detail::wyhash_mix(a ^ secret[0u], b ^ secret[1u]);
-   }
-
-   template <is_simd Simd>
-   [[nodiscard]]
-   static constexpr auto
-   operator()(Simd const& value, uint8 seed = 0u) {
-      using result_abi = cat::simd_abi::deduce<
-         uint8, Simd::abi_type::lanes, typename Simd::abi_type>;
-      simd<uint8, result_abi> result{};
-
-      for (idx lane = 0u; lane < Simd::abi_type::lanes; ++lane) {
-         auto const lane_value = value[lane];
-         result.set_lane(lane, wyhash_impl::operator()(lane_value, seed));
-      }
-
-      return result;
    }
 };
 

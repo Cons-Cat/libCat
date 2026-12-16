@@ -8,9 +8,13 @@
 //
 //    uint8 hash_value = cat::hash(bytes);
 //
+// A `cat::hash_interface` CRTP class is provided to generate hash-functor
+// boilerplate.
+//
 // These algorithms are implemented:
 //    `cat::wyhash`, in `./detail/wyhash.hpp`.
 
+#include <cat/detail/hash_interface.hpp>
 #include <cat/detail/wyhash.hpp>
 
 namespace cat {
