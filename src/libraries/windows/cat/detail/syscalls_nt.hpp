@@ -13,7 +13,7 @@ namespace nt {
 extern "C" {
 
 auto
-nt_write_file(
+sys_write_file(
    handle file, handle event, void* _Nullable p_apc_routine,
    void* _Nullable p_apc_context, io_status_block* _Nonnull p_io_status,
    void const* _Nonnull p_buffer, cat::uint4 length,
@@ -21,8 +21,8 @@ nt_write_file(
 ) noexcept -> nt_error asm("NtWriteFile");
 
 auto
-nt_terminate_process(handle process, cat::int4 exit_status) noexcept -> nt_error
-   asm("NtTerminateProcess");
+sys_terminate_process(handle process, cat::int4 exit_status) noexcept
+   -> nt_error asm("NtTerminateProcess");
 
 }  // extern "C"
 }  // namespace nt
