@@ -824,6 +824,14 @@ $test(arithmetic_traits_is_safe_arithmetic_conversion) {
    static_assert(!cat::is_safe_arithmetic_conversion<float8, int8>);
 }
 
+template <idx count>
+constexpr auto
+idx_arithmetic_with_size() -> idx {
+   return (count + sizeof(int)) * sizeof(int) / sizeof(short) % 100u;
+}
+
+static_assert(idx_arithmetic_with_size<2_idx>() == 12_idx);
+
 $test(arithmetic_traits_is_same) {
    static_assert(
       cat::is_same<decltype(uintptr{static_cast<int*>(nullptr)}), uintptr<int>>
@@ -874,9 +882,73 @@ $test(arithmetic_traits_is_same) {
    static_assert(cat::is_same<decltype(cat::make_unsigned(idx(1u))), idx>);
 
    static_assert(cat::is_same<decltype(1_idx + 1_sz), idx>);
-   static_assert(cat::is_same<decltype(1_sz + 1_idx), iword>);
+   static_assert(cat::is_same<decltype(1_sz + 1_idx), idx>);
    static_assert(cat::is_same<decltype(1_idx + 1_uz), uword>);
    static_assert(cat::is_same<decltype(1_uz + 1_idx), uword>);
+   // `idx` against a positive signed constant, a negative signed constant, and
+   // an unsigned value, on both sides of every operator.
+   static_assert(cat::is_same<decltype(1_idx + 2), idx>);
+   static_assert(cat::is_same<decltype(1_idx + -1), iword>);
+   static_assert(cat::is_same<decltype(1_idx + sizeof(int)), idx>);
+   static_assert(cat::is_same<decltype(2 + 1_idx), idx>);
+   static_assert(cat::is_same<decltype(-1 + 1_idx), iword>);
+   static_assert(cat::is_same<decltype(sizeof(int) + 1_idx), idx>);
+   static_assert(cat::is_same<decltype(1_idx + cat::ualign(8u)), uword>);
+   static_assert(cat::is_same<decltype(cat::ualign(8u) + 1_idx), uword>);
+   static_assert(1_idx + cat::ualign(8u) == 9u);
+   static_assert(cat::is_same<decltype(1_idx + 0xd1b54a32'd192ed03ull), uword>);
+   static_assert(cat::is_same<decltype(0xd1b54a32'd192ed03ull + 1_idx), uword>);
+   static_assert(1_idx + 0xd1b54a32'd192ed03ull == 0xd1b54a32'd192ed04ull);
+
+   static_assert(cat::is_same<decltype(1_idx - 2), iword>);
+   static_assert(cat::is_same<decltype(1_idx - -1), idx>);
+   static_assert(cat::is_same<decltype(8_idx - sizeof(int)), idx>);
+   static_assert(
+      cat::is_same<decltype(8_idx - cat::deconst(sizeof(int))), iword>
+   );
+   static_assert(cat::is_same<decltype(2 - 1_idx), idx>);
+   static_assert(cat::is_same<decltype(1 - 2_idx), iword>);
+   static_assert(cat::is_same<decltype(-1 - 1_idx), iword>);
+   static_assert(cat::is_same<decltype(sizeof(int) - 1_idx), idx>);
+   static_assert(
+      cat::is_same<decltype(cat::deconst(sizeof(int)) - 1_idx), iword>
+   );
+
+   static_assert(cat::is_same<decltype(1_idx * 2), idx>);
+   static_assert(cat::is_same<decltype(1_idx * -1), iword>);
+   static_assert(cat::is_same<decltype(1_idx * sizeof(int)), idx>);
+   static_assert(cat::is_same<decltype(2 * 1_idx), idx>);
+   static_assert(cat::is_same<decltype(-1 * 1_idx), iword>);
+   static_assert(cat::is_same<decltype(sizeof(int) * 1_idx), idx>);
+   static_assert(cat::is_same<decltype(1_idx * 0xd1b54a32'd192ed03ull), uword>);
+   static_assert(cat::is_same<decltype(0xd1b54a32'd192ed03ull * 1_idx), uword>);
+
+   static_assert(cat::is_same<decltype(1_idx / 2), idx>);
+   static_assert(cat::is_same<decltype(1_idx / -1), iword>);
+   static_assert(cat::is_same<decltype(1_idx / sizeof(int)), idx>);
+   static_assert(cat::is_same<decltype(2 / 1_idx), idx>);
+   static_assert(cat::is_same<decltype(-1 / 1_idx), iword>);
+   static_assert(cat::is_same<decltype(sizeof(int) / 1_idx), idx>);
+
+   static_assert(cat::is_same<decltype(1_idx % 2), idx>);
+   static_assert(cat::is_same<decltype(1_idx % -1), idx>);
+   static_assert(cat::is_same<decltype(1_idx % sizeof(int)), idx>);
+   static_assert(cat::is_same<decltype(2 % 1_idx), idx>);
+   static_assert(cat::is_same<decltype(-1 % 1_idx), iword>);
+   static_assert(cat::is_same<decltype(sizeof(int) % 1_idx), idx>);
+
+   static_assert(cat::is_same<decltype(1_idx << 2), idx>);
+   static_assert(cat::is_same<decltype(1_idx << sizeof(int)), idx>);
+   static_assert(cat::is_same<decltype(2 << 1_idx), int>);
+   static_assert(cat::is_same<decltype(-1 << 1_idx), int>);
+   static_assert(cat::is_same<decltype(sizeof(int) << 1_idx), __SIZE_TYPE__>);
+
+   static_assert(cat::is_same<decltype(1_idx >> 2), idx>);
+   static_assert(cat::is_same<decltype(1_idx >> sizeof(int)), idx>);
+   static_assert(cat::is_same<decltype(2 >> 1_idx), int>);
+   static_assert(cat::is_same<decltype(-1 >> 1_idx), int>);
+   static_assert(cat::is_same<decltype(sizeof(int) >> 1_idx), __SIZE_TYPE__>);
+
    static_assert(cat::is_same<decltype(1_i4 + 1_idx), idx>);
    static_assert(cat::is_same<decltype(1_idx + 1_i4), idx>);
 
@@ -2541,30 +2613,30 @@ $test(arithmetic_implicit_idx_constexpr_const) {
    ix += uw_fit;
    ix += uw_const_fit;
    cat::verify(ix == 0_idx);
-   auto ix_sum_int_constexpr = ix + signed_fit;
-   auto ix_sum_int_const = ix + signed_const_fit;
-   auto ix_sum_uint_constexpr = ix + unsigned_fit;
-   auto ix_sum_uint_const = ix + unsigned_const_fit;
-   auto ix_sum_long_constexpr = ix + long_fit;
-   auto ix_sum_long_const = ix + long_const_fit;
-   auto ix_sum_ulong_constexpr = ix + ulong_fit;
-   auto ix_sum_ulong_const = ix + ulong_const_fit;
-   auto ix_sum_iword_constexpr = ix + iw_fit;
-   auto ix_sum_iword_const = ix + iw_const_fit;
-   auto ix_sum_uword_constexpr = ix + uw_fit;
-   auto ix_sum_uword_const = ix + uw_const_fit;
-   cat::verify(ix_sum_int_constexpr == 0_idx);
-   cat::verify(ix_sum_int_const == 0_idx);
-   cat::verify(ix_sum_uint_constexpr == 0_idx);
-   cat::verify(ix_sum_uint_const == 0_idx);
-   cat::verify(ix_sum_long_constexpr == 0_idx);
-   cat::verify(ix_sum_long_const == 0_idx);
-   cat::verify(ix_sum_ulong_constexpr == 0_idx);
-   cat::verify(ix_sum_ulong_const == 0_idx);
-   cat::verify(ix_sum_iword_constexpr == 0_idx);
-   cat::verify(ix_sum_iword_const == 0_idx);
-   cat::verify(ix_sum_uword_constexpr == 0_idx);
-   cat::verify(ix_sum_uword_const == 0_idx);
+   auto idx_value_sum_int_constexpr = ix + signed_fit;
+   auto idx_value_sum_int_const = ix + signed_const_fit;
+   auto idx_value_sum_uint_constexpr = ix + unsigned_fit;
+   auto idx_value_sum_uint_const = ix + unsigned_const_fit;
+   auto idx_value_sum_long_constexpr = ix + long_fit;
+   auto idx_value_sum_long_const = ix + long_const_fit;
+   auto idx_value_sum_ulong_constexpr = ix + ulong_fit;
+   auto idx_value_sum_ulong_const = ix + ulong_const_fit;
+   auto idx_value_sum_iword_constexpr = ix + iw_fit;
+   auto idx_value_sum_iword_const = ix + iw_const_fit;
+   auto idx_value_sum_uword_constexpr = ix + uw_fit;
+   auto idx_value_sum_uword_const = ix + uw_const_fit;
+   cat::verify(idx_value_sum_int_constexpr == 0_idx);
+   cat::verify(idx_value_sum_int_const == 0_idx);
+   cat::verify(idx_value_sum_uint_constexpr == 0_idx);
+   cat::verify(idx_value_sum_uint_const == 0_idx);
+   cat::verify(idx_value_sum_long_constexpr == 0_idx);
+   cat::verify(idx_value_sum_long_const == 0_idx);
+   cat::verify(idx_value_sum_ulong_constexpr == 0_idx);
+   cat::verify(idx_value_sum_ulong_const == 0_idx);
+   cat::verify(idx_value_sum_iword_constexpr == 0_idx);
+   cat::verify(idx_value_sum_iword_const == 0_idx);
+   cat::verify(idx_value_sum_uword_constexpr == 0_idx);
+   cat::verify(idx_value_sum_uword_const == 0_idx);
 
    // Runtime `iword`/`uword` operands must still require an `explicit`
    // construction. Only compile-time-known values that fit may convert
@@ -2593,34 +2665,34 @@ $test(arithmetic_idx_all_operators_constexpr_const) {
    unsigned long const ulong_const_two = 2ul;
 
    // Compound += accepts every cross-signed-ness compile-time constant.
-   idx ix = 12_idx;
-   ix += signed_two;
-   ix += signed_const_two;
-   ix += unsigned_two;
-   ix += unsigned_const_two;
-   ix += long_two;
-   ix += long_const_two;
-   ix += ulong_two;
-   ix += ulong_const_two;
-   cat::verify(ix == 28_idx);
+   idx idx_value = 12_idx;
+   idx_value += signed_two;
+   idx_value += signed_const_two;
+   idx_value += unsigned_two;
+   idx_value += unsigned_const_two;
+   idx_value += long_two;
+   idx_value += long_const_two;
+   idx_value += ulong_two;
+   idx_value += ulong_const_two;
+   cat::verify(idx_value == 28_idx);
 
    // Compound *= and %= on unsigned compile-time constants. Mixed-sign inputs
    // would still resolve since `multiply`/`modulo_by` return `idx`.
-   ix = 6_idx;
-   ix *= signed_two;
-   cat::verify(ix == 12_idx);
-   ix *= unsigned_const_two;
-   cat::verify(ix == 24_idx);
-   ix %= unsigned_const_two;
-   cat::verify(ix == 0_idx);
+   idx_value = 6_idx;
+   idx_value *= signed_two;
+   cat::verify(idx_value == 12_idx);
+   idx_value *= unsigned_const_two;
+   cat::verify(idx_value == 24_idx);
+   idx_value %= unsigned_const_two;
+   cat::verify(idx_value == 0_idx);
 
    // Compound /= on an unsigned operand keeps `idx` storage. The signed
    // overload is correctly absent (it would return `iword`).
-   ix = 24_idx;
-   ix /= unsigned_two;
-   cat::verify(ix == 12_idx);
-   ix /= ulong_const_two;
-   cat::verify(ix == 6_idx);
+   idx_value = 24_idx;
+   idx_value /= unsigned_two;
+   cat::verify(idx_value == 12_idx);
+   idx_value /= ulong_const_two;
+   cat::verify(idx_value == 6_idx);
 
    // Binary + return types follow the `basic_idx::add` overloads:
    //   * unsigned operand: `promoted_type<basic_idx, U>`. `idx` (order 7) wins
@@ -2629,21 +2701,21 @@ $test(arithmetic_idx_all_operators_constexpr_const) {
    //   * non-negative signed constants keep `idx` because they cannot
    //   underflow.
    //     Runtime signed operands still yield `iword`.
-   ix = 12_idx;
+   idx_value = 12_idx;
    int runtime_signed_two = 2;
    long runtime_long_two = 2;
    constexpr int signed_negative = -2;
-   auto sum_int_constexpr = ix + signed_two;
-   auto sum_int_const = ix + signed_const_two;
-   auto sum_int_runtime = ix + runtime_signed_two;
-   auto sum_uint_constexpr = ix + unsigned_two;
-   auto sum_uint_const = ix + unsigned_const_two;
-   auto sum_long_constexpr = ix + long_two;
-   auto sum_long_const = ix + long_const_two;
-   auto sum_long_runtime = ix + runtime_long_two;
-   auto sum_ulong_constexpr = ix + ulong_two;
-   auto sum_ulong_const = ix + ulong_const_two;
-   auto sum_negative_constexpr = ix + signed_negative;
+   auto sum_int_constexpr = idx_value + signed_two;
+   auto sum_int_const = idx_value + signed_const_two;
+   auto sum_int_runtime = idx_value + runtime_signed_two;
+   auto sum_uint_constexpr = idx_value + unsigned_two;
+   auto sum_uint_const = idx_value + unsigned_const_two;
+   auto sum_long_constexpr = idx_value + long_two;
+   auto sum_long_const = idx_value + long_const_two;
+   auto sum_long_runtime = idx_value + runtime_long_two;
+   auto sum_ulong_constexpr = idx_value + ulong_two;
+   auto sum_ulong_const = idx_value + ulong_const_two;
+   auto sum_negative_constexpr = idx_value + signed_negative;
    cat::verify(sum_int_constexpr == 14_idx);
    cat::verify(sum_int_const == 14_idx);
    cat::verify(sum_int_runtime == 14_idx);
@@ -2655,42 +2727,44 @@ $test(arithmetic_idx_all_operators_constexpr_const) {
    cat::verify(sum_ulong_constexpr == 14_idx);
    cat::verify(sum_ulong_const == 14_idx);
    cat::verify(sum_negative_constexpr == 10_idx);
-   static_assert(cat::is_same<decltype(ix + signed_two), idx>);
-   static_assert(cat::is_same<decltype(ix + signed_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix + runtime_signed_two), iword>);
-   static_assert(cat::is_same<decltype(ix + cat::deconst(signed_two)), iword>);
-   static_assert(cat::is_same<decltype(ix + unsigned_two), idx>);
-   static_assert(cat::is_same<decltype(ix + unsigned_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix + long_two), idx>);
-   static_assert(cat::is_same<decltype(ix + long_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix + runtime_long_two), iword>);
-   static_assert(cat::is_same<decltype(ix + ulong_two), uword>);
-   static_assert(cat::is_same<decltype(ix + ulong_const_two), uword>);
-   static_assert(cat::is_same<decltype(ix + signed_negative), iword>);
+   static_assert(cat::is_same<decltype(idx_value + signed_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + signed_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + runtime_signed_two), iword>);
+   static_assert(
+      cat::is_same<decltype(idx_value + cat::deconst(signed_two)), iword>
+   );
+   static_assert(cat::is_same<decltype(idx_value + unsigned_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + unsigned_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + long_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + long_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + runtime_long_two), iword>);
+   static_assert(cat::is_same<decltype(idx_value + ulong_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + ulong_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value + signed_negative), iword>);
 
    // Binary - yields `iword` (the signed distance), regardless of operand
    // signed-ness, because `basic_idx` cannot represent a negative result.
-   auto diff_int_constexpr = ix - signed_two;
-   auto diff_uint_const = ix - unsigned_const_two;
-   auto diff_ulong_const = ix - ulong_const_two;
+   auto diff_int_constexpr = idx_value - signed_two;
+   auto diff_uint_const = idx_value - unsigned_const_two;
+   auto diff_ulong_const = idx_value - ulong_const_two;
    cat::verify(diff_int_constexpr == 10_sz);
    cat::verify(diff_uint_const == 10_sz);
    cat::verify(diff_ulong_const == 10_sz);
-   static_assert(cat::is_same<decltype(ix - signed_two), iword>);
-   static_assert(cat::is_same<decltype(ix - unsigned_const_two), iword>);
-   static_assert(cat::is_same<decltype(ix - ulong_const_two), iword>);
+   static_assert(cat::is_same<decltype(idx_value - signed_two), iword>);
+   static_assert(cat::is_same<decltype(idx_value - unsigned_const_two), iword>);
+   static_assert(cat::is_same<decltype(idx_value - ulong_const_two), iword>);
 
    // Binary * and % always return `idx` (the `basic_idx::multiply` /
    // `modulo_by` overloads cast through wide integers and rebuild an `idx`).
    // Binary *, /, and % with positive signed operands also stay in `idx`.
-   auto product_signed_const = ix * signed_const_two;
-   auto product_signed_runtime = ix * runtime_signed_two;
-   auto quotient_signed_constexpr = ix / signed_two;
-   auto quotient_signed_const = ix / long_const_two;
-   auto quotient_signed_runtime = ix / runtime_signed_two;
-   auto quotient_ulong_const = ix / ulong_const_two;
-   auto remainder_signed_const = ix % signed_const_two;
-   auto remainder_signed_runtime = ix % runtime_signed_two;
+   auto product_signed_const = idx_value * signed_const_two;
+   auto product_signed_runtime = idx_value * runtime_signed_two;
+   auto quotient_signed_constexpr = idx_value / signed_two;
+   auto quotient_signed_const = idx_value / long_const_two;
+   auto quotient_signed_runtime = idx_value / runtime_signed_two;
+   auto quotient_ulong_const = idx_value / ulong_const_two;
+   auto remainder_signed_const = idx_value % signed_const_two;
+   auto remainder_signed_runtime = idx_value % runtime_signed_two;
    cat::verify(product_signed_const == 24_idx);
    cat::verify(product_signed_runtime == 24_idx);
    cat::verify(quotient_signed_constexpr == 6_idx);
@@ -2699,20 +2773,22 @@ $test(arithmetic_idx_all_operators_constexpr_const) {
    cat::verify(quotient_ulong_const == 6_idx);
    cat::verify(remainder_signed_const == 0_idx);
    cat::verify(remainder_signed_runtime == 0_idx);
-   static_assert(cat::is_same<decltype(ix * signed_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix * runtime_signed_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value * signed_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value * runtime_signed_two), iword>);
    static_assert(
-      cat::is_same<decltype(ix * cat::deconst(signed_const_two)), idx>
+      cat::is_same<decltype(idx_value * cat::deconst(signed_const_two)), iword>
    );
-   static_assert(cat::is_same<decltype(ix / signed_two), idx>);
-   static_assert(cat::is_same<decltype(ix / long_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix / runtime_signed_two), iword>);
-   static_assert(cat::is_same<decltype(ix / cat::deconst(signed_two)), iword>);
-   static_assert(cat::is_same<decltype(ix / ulong_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix % signed_const_two), idx>);
-   static_assert(cat::is_same<decltype(ix % runtime_signed_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value / signed_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value / long_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value / runtime_signed_two), iword>);
    static_assert(
-      cat::is_same<decltype(ix % cat::deconst(signed_const_two)), idx>
+      cat::is_same<decltype(idx_value / cat::deconst(signed_two)), iword>
+   );
+   static_assert(cat::is_same<decltype(idx_value / ulong_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value % signed_const_two), idx>);
+   static_assert(cat::is_same<decltype(idx_value % runtime_signed_two), idx>);
+   static_assert(
+      cat::is_same<decltype(idx_value % cat::deconst(signed_const_two)), idx>
    );
 }
 
@@ -2986,40 +3062,40 @@ $test(arithmetic_implicit_idx_sat_constexpr_const) {
    constexpr unsigned long ulong_fit = 0ul;
    unsigned long const ulong_const_fit = 0ul;
 
-   idx ix = 1_idx;
-   ix.sat() = signed_fit;
-   ix.sat() = signed_const_fit;
-   ix.sat() = unsigned_fit;
-   ix.sat() = unsigned_const_fit;
-   ix.sat() = long_fit;
-   ix.sat() = long_const_fit;
-   ix.sat() = ulong_fit;
-   ix.sat() = ulong_const_fit;
-   ix.sat() += signed_fit;
-   ix.sat() += signed_const_fit;
-   ix.sat() += unsigned_fit;
-   ix.sat() += unsigned_const_fit;
-   ix.sat() += long_fit;
-   ix.sat() += long_const_fit;
-   ix.sat() += ulong_fit;
-   ix.sat() += ulong_const_fit;
-   cat::verify(ix == 0_idx);
-   auto ix_sum_int_constexpr = ix.sat() + signed_fit;
-   auto ix_sum_int_const = ix.sat() + signed_const_fit;
-   auto ix_sum_uint_constexpr = ix.sat() + unsigned_fit;
-   auto ix_sum_uint_const = ix.sat() + unsigned_const_fit;
-   auto ix_sum_long_constexpr = ix.sat() + long_fit;
-   auto ix_sum_long_const = ix.sat() + long_const_fit;
-   auto ix_sum_ulong_constexpr = ix.sat() + ulong_fit;
-   auto ix_sum_ulong_const = ix.sat() + ulong_const_fit;
-   cat::verify(ix_sum_int_constexpr == 0_idx);
-   cat::verify(ix_sum_int_const == 0_idx);
-   cat::verify(ix_sum_uint_constexpr == 0_idx);
-   cat::verify(ix_sum_uint_const == 0_idx);
-   cat::verify(ix_sum_long_constexpr == 0_idx);
-   cat::verify(ix_sum_long_const == 0_idx);
-   cat::verify(ix_sum_ulong_constexpr == 0_idx);
-   cat::verify(ix_sum_ulong_const == 0_idx);
+   idx idx_value = 1_idx;
+   idx_value.sat() = signed_fit;
+   idx_value.sat() = signed_const_fit;
+   idx_value.sat() = unsigned_fit;
+   idx_value.sat() = unsigned_const_fit;
+   idx_value.sat() = long_fit;
+   idx_value.sat() = long_const_fit;
+   idx_value.sat() = ulong_fit;
+   idx_value.sat() = ulong_const_fit;
+   idx_value.sat() += signed_fit;
+   idx_value.sat() += signed_const_fit;
+   idx_value.sat() += unsigned_fit;
+   idx_value.sat() += unsigned_const_fit;
+   idx_value.sat() += long_fit;
+   idx_value.sat() += long_const_fit;
+   idx_value.sat() += ulong_fit;
+   idx_value.sat() += ulong_const_fit;
+   cat::verify(idx_value == 0_idx);
+   auto idx_value_sum_int_constexpr = idx_value.sat() + signed_fit;
+   auto idx_value_sum_int_const = idx_value.sat() + signed_const_fit;
+   auto idx_value_sum_uint_constexpr = idx_value.sat() + unsigned_fit;
+   auto idx_value_sum_uint_const = idx_value.sat() + unsigned_const_fit;
+   auto idx_value_sum_long_constexpr = idx_value.sat() + long_fit;
+   auto idx_value_sum_long_const = idx_value.sat() + long_const_fit;
+   auto idx_value_sum_ulong_constexpr = idx_value.sat() + ulong_fit;
+   auto idx_value_sum_ulong_const = idx_value.sat() + ulong_const_fit;
+   cat::verify(idx_value_sum_int_constexpr == 0_idx);
+   cat::verify(idx_value_sum_int_const == 0_idx);
+   cat::verify(idx_value_sum_uint_constexpr == 0_idx);
+   cat::verify(idx_value_sum_uint_const == 0_idx);
+   cat::verify(idx_value_sum_long_constexpr == 0_idx);
+   cat::verify(idx_value_sum_long_const == 0_idx);
+   cat::verify(idx_value_sum_ulong_constexpr == 0_idx);
+   cat::verify(idx_value_sum_ulong_const == 0_idx);
 }
 
 // The same conversions as
@@ -3308,22 +3384,22 @@ $test(arithmetic_implicit_idx_wrap_constexpr_const) {
    ix.wrap() += ulong_fit;
    ix.wrap() += ulong_const_fit;
    cat::verify(ix == 0_idx);
-   auto ix_sum_int_constexpr = ix.wrap() + signed_fit;
-   auto ix_sum_int_const = ix.wrap() + signed_const_fit;
-   auto ix_sum_uint_constexpr = ix.wrap() + unsigned_fit;
-   auto ix_sum_uint_const = ix.wrap() + unsigned_const_fit;
-   auto ix_sum_long_constexpr = ix.wrap() + long_fit;
-   auto ix_sum_long_const = ix.wrap() + long_const_fit;
-   auto ix_sum_ulong_constexpr = ix.wrap() + ulong_fit;
-   auto ix_sum_ulong_const = ix.wrap() + ulong_const_fit;
-   cat::verify(ix_sum_int_constexpr == 0_idx);
-   cat::verify(ix_sum_int_const == 0_idx);
-   cat::verify(ix_sum_uint_constexpr == 0_idx);
-   cat::verify(ix_sum_uint_const == 0_idx);
-   cat::verify(ix_sum_long_constexpr == 0_idx);
-   cat::verify(ix_sum_long_const == 0_idx);
-   cat::verify(ix_sum_ulong_constexpr == 0_idx);
-   cat::verify(ix_sum_ulong_const == 0_idx);
+   auto idx_value_sum_int_constexpr = ix.wrap() + signed_fit;
+   auto idx_value_sum_int_const = ix.wrap() + signed_const_fit;
+   auto idx_value_sum_uint_constexpr = ix.wrap() + unsigned_fit;
+   auto idx_value_sum_uint_const = ix.wrap() + unsigned_const_fit;
+   auto idx_value_sum_long_constexpr = ix.wrap() + long_fit;
+   auto idx_value_sum_long_const = ix.wrap() + long_const_fit;
+   auto idx_value_sum_ulong_constexpr = ix.wrap() + ulong_fit;
+   auto idx_value_sum_ulong_const = ix.wrap() + ulong_const_fit;
+   cat::verify(idx_value_sum_int_constexpr == 0_idx);
+   cat::verify(idx_value_sum_int_const == 0_idx);
+   cat::verify(idx_value_sum_uint_constexpr == 0_idx);
+   cat::verify(idx_value_sum_uint_const == 0_idx);
+   cat::verify(idx_value_sum_long_constexpr == 0_idx);
+   cat::verify(idx_value_sum_long_const == 0_idx);
+   cat::verify(idx_value_sum_ulong_constexpr == 0_idx);
+   cat::verify(idx_value_sum_ulong_const == 0_idx);
 }
 
 // `cat::overflow_reference` is a public type, like `cat::bit_reference`. It is
@@ -3405,12 +3481,11 @@ $test(arithmetic_overflow_reference_public_type) {
    cat::verify(i4_storage == cat::int4_min);
 
    // `basic_idx` and `basic_intptr` work the same way.
-   idx ix_storage = 5_idx;
-   cat::overflow_reference<idx, cat::overflow_policies::wrap> ix_wrap_ref(
-      ix_storage
-   );
-   ix_wrap_ref += 10u;
-   cat::verify(ix_storage == 15_idx);
+   idx idx_value_storage = 5_idx;
+   cat::overflow_reference<idx, cat::overflow_policies::wrap>
+      idx_value_wrap_ref(idx_value_storage);
+   idx_value_wrap_ref += 10u;
+   cat::verify(idx_value_storage == 15_idx);
 
    uintptr<void> uptr_storage{0xdeadul};
    cat::overflow_reference<uintptr<void>, cat::overflow_policies::wrap>
@@ -6758,7 +6833,7 @@ $test(arithmetic_semantics_idx_subtract_returns_signed_distance) {
    static_assert(cat::is_same<decltype(idx{1} % int4{1}), idx>);
    static_assert(cat::is_same<decltype(idx{} - int4{-1}), idx>);
    static_assert(cat::is_same<decltype(idx{} + cat::deconst(int4{})), iword>);
-   static_assert(cat::is_same<decltype(idx{} * cat::deconst(int4{})), idx>);
+   static_assert(cat::is_same<decltype(idx{} * cat::deconst(int4{})), iword>);
    static_assert(cat::is_same<decltype(idx{1} / cat::deconst(int4{1})), iword>);
    static_assert(cat::is_same<decltype(idx{1} % cat::deconst(int4{1})), idx>);
    static_assert(cat::is_same<decltype(idx{} - cat::deconst(int4{-1})), iword>);

@@ -54,13 +54,13 @@ struct complex_raw_trait<__UINT32_TYPE__> {
 };
 
 template <>
-struct complex_raw_trait<__INT64_TYPE__> {
-   using type = _Complex __INT64_TYPE__;
+struct complex_raw_trait<signed long long> {
+   using type = _Complex signed long long;
 };
 
 template <>
-struct complex_raw_trait<__UINT64_TYPE__> {
-   using type = _Complex __UINT64_TYPE__;
+struct complex_raw_trait<unsigned long long> {
+   using type = _Complex unsigned long long;
 };
 
 template <>
@@ -80,7 +80,7 @@ using complex_raw = complex_raw_trait<T>::type;
 template <typename T>
 concept is_complex_int_component = is_either<
    T, __INT8_TYPE__, __UINT8_TYPE__, __INT16_TYPE__, __UINT16_TYPE__,
-   __INT32_TYPE__, __UINT32_TYPE__, __INT64_TYPE__, __UINT64_TYPE__>;
+   __INT32_TYPE__, __UINT32_TYPE__, signed long long, unsigned long long>;
 
 template <typename T>
 concept is_complex_float_component = is_either<T, float, double>;
@@ -156,9 +156,9 @@ using complex_uint4 =
    basic_complex_int<__UINT32_TYPE__, overflow_policies::undefined>;
 
 using complex_int8 =
-   basic_complex_int<__INT64_TYPE__, overflow_policies::undefined>;
+   basic_complex_int<signed long long, overflow_policies::undefined>;
 using complex_uint8 =
-   basic_complex_int<__UINT64_TYPE__, overflow_policies::undefined>;
+   basic_complex_int<unsigned long long, overflow_policies::undefined>;
 
 using complex_float4 = basic_complex_float<float>;
 using complex_float8 = basic_complex_float<double>;
@@ -179,9 +179,9 @@ using wrap_complex_uint4 =
    basic_complex_int<__UINT32_TYPE__, overflow_policies::wrap>;
 
 using wrap_complex_int8 =
-   basic_complex_int<__INT64_TYPE__, overflow_policies::wrap>;
+   basic_complex_int<signed long long, overflow_policies::wrap>;
 using wrap_complex_uint8 =
-   basic_complex_int<__UINT64_TYPE__, overflow_policies::wrap>;
+   basic_complex_int<unsigned long long, overflow_policies::wrap>;
 
 using sat_complex_int1 =
    basic_complex_int<__INT8_TYPE__, overflow_policies::saturate>;
@@ -199,9 +199,9 @@ using sat_complex_uint4 =
    basic_complex_int<__UINT32_TYPE__, overflow_policies::saturate>;
 
 using sat_complex_int8 =
-   basic_complex_int<__INT64_TYPE__, overflow_policies::saturate>;
+   basic_complex_int<signed long long, overflow_policies::saturate>;
 using sat_complex_uint8 =
-   basic_complex_int<__UINT64_TYPE__, overflow_policies::saturate>;
+   basic_complex_int<unsigned long long, overflow_policies::saturate>;
 
 using complex_float4_fast =
    basic_complex_float<float, precision_policies::fast>;

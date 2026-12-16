@@ -40,13 +40,13 @@ $test(complex_aliases) {
    );
    static_assert(sizeof(cat::complex_uint4) == 2u * sizeof(unsigned int));
 
-   static_assert(cat::is_same<cat::complex_int8::raw_type, _Complex long>);
-   static_assert(sizeof(cat::complex_int8) == 2u * sizeof(long));
+   static_assert(cat::is_same<cat::complex_int8::raw_type, _Complex long long>);
+   static_assert(sizeof(cat::complex_int8) == 2u * sizeof(long long));
 
    static_assert(
-      cat::is_same<cat::complex_uint8::raw_type, _Complex unsigned long>
+      cat::is_same<cat::complex_uint8::raw_type, _Complex unsigned long long>
    );
-   static_assert(sizeof(cat::complex_uint8) == 2u * sizeof(unsigned long));
+   static_assert(sizeof(cat::complex_uint8) == 2u * sizeof(unsigned long long));
 
    static_assert(cat::is_same<cat::complex_float4::raw_type, _Complex float>);
    static_assert(sizeof(cat::complex_float4) == 2u * sizeof(float));
@@ -102,7 +102,9 @@ $test(complex_aliases) {
 
    // There is no `_Complex __int128`, and components must match the template.
    // NOLINTNEXTLINE
-   static_assert(requires { typename cat::basic_complex_int<__INT64_TYPE__>; });
+   static_assert(requires {
+                    typename cat::basic_complex_int<signed long long>;
+                 });
    // NOLINTNEXTLINE
    static_assert(requires { typename cat::basic_complex_float<double>; });
    static_assert(!cat::detail::is_complex_int_component<__int128>);
@@ -745,8 +747,8 @@ $test(complex_alias_template) {
    static_assert(cat::is_same<cat::complex<short>, complex_int2>);
    static_assert(cat::is_same<cat::complex<unsigned short>, complex_uint2>);
 
-   static_assert(cat::is_same<cat::complex<long>, complex_int8>);
-   static_assert(cat::is_same<cat::complex<unsigned long>, complex_uint8>);
+   static_assert(cat::is_same<cat::complex<long long>, complex_int8>);
+   static_assert(cat::is_same<cat::complex<unsigned long long>, complex_uint8>);
 
    static_assert(cat::is_same<cat::complex<float>, complex_float4>);
    static_assert(cat::is_same<cat::complex<double>, complex_float8>);

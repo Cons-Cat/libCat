@@ -769,8 +769,7 @@ class overflow_reference
       requires(is_idx<wrapper_type>)
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   add(U other) const noexcept
-      -> basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policy> {
+   add(U other) const noexcept -> basic_int<signed long long, overflow_policy> {
       return view().add(other);
    }
 
@@ -809,14 +808,14 @@ class overflow_reference
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
    subtract_by(U other) const noexcept
-      -> basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policy> {
+      -> basic_int<signed long long, overflow_policy> {
       return view().subtract_by(other);
    }
 
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
    subtract_by(basic_idx<overflow_policy> other) const noexcept
-      -> basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policy>
+      -> basic_int<signed long long, overflow_policy>
       requires(is_idx<wrapper_type>)
    {
       return view().subtract_by(other);

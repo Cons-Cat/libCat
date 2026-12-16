@@ -352,7 +352,7 @@ struct format_type_constant {
 
 // An index into the packed `format_arg_storage`.
 struct [[gnu::gcc_struct]] format_argument_compact_index {
-   iword::raw_type m_byte_index               : 60;
+   signed long long m_byte_index              : 60;
    detail::format_discriminant m_discriminant : 4;
 };
 

@@ -193,8 +193,8 @@ using int2 = basic_int<__INT16_TYPE__, overflow_policies::undefined>;
 using uint2 = basic_int<__UINT16_TYPE__, overflow_policies::undefined>;
 using int4 = basic_int<__INT32_TYPE__, overflow_policies::undefined>;
 using uint4 = basic_int<__UINT32_TYPE__, overflow_policies::undefined>;
-using int8 = basic_int<__INT64_TYPE__, overflow_policies::undefined>;
-using uint8 = basic_int<__UINT64_TYPE__, overflow_policies::undefined>;
+using int8 = basic_int<signed long long, overflow_policies::undefined>;
+using uint8 = basic_int<unsigned long long, overflow_policies::undefined>;
 using int16 = basic_int<__int128, overflow_policies::undefined>;
 using uint16 = basic_int<unsigned __int128, overflow_policies::undefined>;
 
@@ -205,9 +205,8 @@ using float8_fast = basic_float<double, precision_policies::fast>;
 
 using idx = cat::basic_idx<overflow_policies::undefined>;
 
-using iword =
-   basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policies::undefined>;
-using uword = basic_int<__SIZE_TYPE__, overflow_policies::undefined>;
+using iword = basic_int<signed long long, overflow_policies::undefined>;
+using uword = basic_int<unsigned long long, overflow_policies::undefined>;
 using ualign = basic_ualign<uword>;
 
 // `__INTPTR_TYPE__` is defined by the Clang compiler.
@@ -225,8 +224,8 @@ using wrap_int2 = basic_int<__INT16_TYPE__, overflow_policies::wrap>;
 using wrap_uint2 = basic_int<__UINT16_TYPE__, overflow_policies::wrap>;
 using wrap_int4 = basic_int<__INT32_TYPE__, overflow_policies::wrap>;
 using wrap_uint4 = basic_int<__UINT32_TYPE__, overflow_policies::wrap>;
-using wrap_int8 = basic_int<__INT64_TYPE__, overflow_policies::wrap>;
-using wrap_uint8 = basic_int<__UINT64_TYPE__, overflow_policies::wrap>;
+using wrap_int8 = basic_int<signed long long, overflow_policies::wrap>;
+using wrap_uint8 = basic_int<unsigned long long, overflow_policies::wrap>;
 using wrap_int16 = basic_int<__int128, overflow_policies::wrap>;
 using wrap_uint16 = basic_int<unsigned __int128, overflow_policies::wrap>;
 
@@ -236,8 +235,8 @@ using sat_int2 = basic_int<__INT16_TYPE__, overflow_policies::saturate>;
 using sat_uint2 = basic_int<__UINT16_TYPE__, overflow_policies::saturate>;
 using sat_int4 = basic_int<__INT32_TYPE__, overflow_policies::saturate>;
 using sat_uint4 = basic_int<__UINT32_TYPE__, overflow_policies::saturate>;
-using sat_int8 = basic_int<__INT64_TYPE__, overflow_policies::saturate>;
-using sat_uint8 = basic_int<__UINT64_TYPE__, overflow_policies::saturate>;
+using sat_int8 = basic_int<signed long long, overflow_policies::saturate>;
+using sat_uint8 = basic_int<unsigned long long, overflow_policies::saturate>;
 using sat_int16 = basic_int<__int128, overflow_policies::saturate>;
 using sat_uint16 = basic_int<unsigned __int128, overflow_policies::saturate>;
 }  // namespace arithmetic
@@ -486,6 +485,16 @@ struct rebind_overflow_policy {
       is_floating_point<T>, basic_float<T>, basic_int<T, new_policy>>;
 };
 
+template <overflow_policies new_policy>
+struct rebind_overflow_policy<__SIZE_TYPE__, new_policy> {
+   using type = basic_int<unsigned long long, new_policy>;
+};
+
+template <overflow_policies new_policy>
+struct rebind_overflow_policy<__PTRDIFF_TYPE__, new_policy> {
+   using type = basic_int<signed long long, new_policy>;
+};
+
 template <
    typename T, overflow_policies old_policy, auto quantity,
    overflow_policies new_policy>
@@ -617,10 +626,7 @@ concept is_safe_arithmetic_conversion =
    // doesn't work by default because they have different signed-ness. This is
    // only used for `undefined` overflow.
    || (is_same<From, basic_idx<overflow_policies::undefined>>
-       && is_same<
-          To,
-          basic_int<
-             make_signed_type<__SIZE_TYPE__>, overflow_policies::undefined>>);
+       && is_same<To, iword>);
 
 // Two arithmetic operands can be safely compared if either can be safely
 // converted to the other (i.e., one widens losslessly into the common
@@ -1829,8 +1835,7 @@ basic_float<T, precision, quantity>::fast() const& noexcept
 // TODO: Mark these member functions `[[gnu::nodebug]]`.
 // TODO: Implement trapping overflow policy.
 // `basic_int` represents integer values. It prevents
-// unsafe casts or operations. This is a trivial `struct` so it can be used as a
-// non-type template parameter.
+// unsafe casts or operations.
 template <typename T, overflow_policies overflow_policy, auto quantity>
 class
    [[clang::preferred_name(int1), clang::preferred_name(uint1),
@@ -2000,7 +2005,11 @@ class
       )
    [[gnu::always_inline, gnu::nodebug]]
    constexpr explicit(
-      !is_same<U, raw_type> || !is_dimensionless_quantity<quantity_type>
+      !(
+         is_same<U, raw_type>
+         || (is_either<U, __PTRDIFF_TYPE__, __INTPTR_TYPE__, __SIZE_TYPE__, __UINTPTR_TYPE__> && sizeof(U) == sizeof(raw_type) && is_signed<U> == is_signed<raw_type>)
+      )
+      || !is_dimensionless_quantity<quantity_type>
    )
    operator U() const noexcept {
       // When this integer is saturating, a narrow cast saturates.
@@ -2864,7 +2873,7 @@ class
    to_idx() const noexcept
       requires(
          is_integral<T> && overflow_policy == overflow_policies::undefined
-         && is_either<T, __SIZE_TYPE__, make_signed_type<__SIZE_TYPE__>>
+         && is_either<T, unsigned long long, signed long long>
       );
 
    // `basic_int` derives public storage from `detail::arithmetic_storage`.
@@ -3758,12 +3767,7 @@ basic_intptr<T, Storage, overflow_policy>::sat() const& noexcept
 
 namespace detail {
 template <typename T>
-concept explicit_word_for_index_ctor =
-   is_same<
-      remove_cvref<T>, basic_int<__SIZE_TYPE__, overflow_policies::undefined>>
-   || is_same<
-      remove_cvref<T>,
-      basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policies::undefined>>;
+concept explicit_word_for_index_ctor = is_either<T, uword, iword>;
 }  // namespace detail
 
 template <overflow_policies overflow_policy = overflow_policies::undefined>
@@ -3774,8 +3778,12 @@ basic_idx :
  private:
    // Signed distance has the same representation as `cat::iword` when
    // `overflow_policy` is `undefined`.
-   using signed_distance =
-      basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policy>;
+   using signed_distance = basic_int<signed long long, overflow_policy>;
+
+   template <typename U>
+   static constexpr bool is_index_compatible =
+      !is_idx<U>
+      && ((is_raw_arithmetic<U> && sizeof(U) == sizeof(__SIZE_TYPE__)) || is_same<detail::promoted_type<basic_idx, U>, basic_idx>);
 
  public:
    using raw_type = __SIZE_TYPE__;
@@ -3821,7 +3829,7 @@ basic_idx :
    [[gnu::always_inline, gnu::nodebug]]
    constexpr explicit(
       !is_safe_arithmetic_conversion<U, raw_type>
-      || detail::explicit_word_for_index_ctor<remove_cvref<U>>
+      || detail::explicit_word_for_index_ctor<U>
    ) basic_idx(U other) noexcept
        : raw(static_cast<__SIZE_TYPE__>(make_raw_arithmetic(other))) {
    }
@@ -3875,28 +3883,67 @@ basic_idx :
    }
 
    // Generate `operator+`.
-   template <is_unsigned_integral T>
+   template <is_unsigned_integral U>
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   add(T other) const noexcept -> detail::promoted_type<basic_idx<policy>, T> {
-      using result = detail::promoted_type<basic_idx<policy>, T>;
-      using raw_result = raw_arithmetic_type<result>;
-      return result(
-         static_cast<raw_result>(raw)
-         + static_cast<raw_result>(make_raw_arithmetic(other))
-      );
+   add(U other) const noexcept {
+      if constexpr (is_index_compatible<U>) {
+         auto const rhs_raw = static_cast<raw_type>(make_raw_arithmetic(other));
+         raw_type const sum = raw + rhs_raw;
+         if constexpr (policy == overflow_policies::undefined) {
+            assert(((rhs_raw | sum) >> 63u) == 0u);
+         }
+         return basic_idx(sum);
+      } else {
+         using result = detail::promoted_type<basic_idx, U>;
+         using raw_result = raw_arithmetic_type<result>;
+         return result(
+            static_cast<raw_result>(raw)
+            + static_cast<raw_result>(make_raw_arithmetic(other))
+         );
+      }
+   }
+
+   template <is_unsigned_integral U>
+      requires(policy == overflow_policies::undefined && is_index_compatible<U>)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr uword
+   operator+(basic_idx self, U other) noexcept __attribute__((
+      enable_if(make_raw_arithmetic(other) > limits<basic_idx>::max(), "")
+   )) {
+      return uword(self.raw) + other;
+   }
+
+   template <is_unsigned_integral U>
+      requires(policy == overflow_policies::undefined && is_index_compatible<U>)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr uword
+   operator+(U other, basic_idx self) noexcept __attribute__((
+      enable_if(make_raw_arithmetic(other) > limits<basic_idx>::max(), "")
+   )) {
+      return other + uword(self.raw);
+   }
+
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator+(basic_idx self, ualign other) noexcept -> uword {
+      return uword(self.raw) + uword(other);
+   }
+
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr auto
+   operator+(ualign other, basic_idx self) noexcept -> uword {
+      return uword(other) + uword(self.raw);
    }
 
    // Adding a runtime signed value has the potential of underflowing, so the
    // `basic_idx` should cast to `iword`.
    template <is_signed_integral Signed>
    [[gnu::always_inline, gnu::nodebug]]
-   constexpr basic_int<make_signed_type<__SIZE_TYPE__>, policy>
+   constexpr signed_distance
    add(Signed other) const noexcept {
       // Return an `iword`.
-      return basic_int<make_signed_type<__SIZE_TYPE__>, policy>(
-         raw + make_raw_arithmetic(other)
-      );
+      return signed_distance(raw + make_raw_arithmetic(other));
    }
 
    template <is_signed_integral Signed>
@@ -3907,6 +3954,16 @@ basic_idx :
       enable_if(detail::raw_source_fits_implicit_storage<raw_type>(other), "")
    )) {
       return basic_idx(self.raw + make_raw_arithmetic(other));
+   }
+
+   template <is_signed_integral Signed>
+      requires(policy == overflow_policies::undefined)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_idx
+   operator+(Signed other, basic_idx self) noexcept __attribute__((
+      enable_if(detail::raw_source_fits_implicit_storage<raw_type>(other), "")
+   )) {
+      return basic_idx(make_raw_arithmetic(other) + self.raw);
    }
 
    // Generate `operator+` for pointer arithmetic.
@@ -3979,11 +4036,36 @@ basic_idx :
       return basic_idx(self.raw - make_raw_arithmetic(other));
    }
 
+   template <is_integral T>
+      requires(policy == overflow_policies::undefined && !is_idx<T>)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_idx
+   operator-(T other, basic_idx self) noexcept
+      __attribute__((enable_if(other >= 0 && other >= self.raw, ""))) {
+      return basic_idx(make_raw_arithmetic(other) - self.raw);
+   }
+
    template <is_arithmetic U>
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
    subtract_from(U other) const noexcept {
-      return other - raw;
+      using enum overflow_policies;
+      if constexpr (!is_integral<U>) {
+         return other - raw;
+      } else if constexpr (policy == undefined) {
+         return signed_distance(
+            static_cast<signed long long>(make_raw_arithmetic(other))
+            - static_cast<signed long long>(raw)
+         );
+      } else if constexpr (policy == wrap) {
+         return basic_idx(wrap_sub(
+            static_cast<__SIZE_TYPE__>(make_raw_arithmetic(other)), raw
+         ));
+      } else if constexpr (policy == saturate) {
+         return basic_idx(
+            sat_sub(static_cast<__SIZE_TYPE__>(make_raw_arithmetic(other)), raw)
+         );
+      }
    }
 
    // Generate `operator-` for pointer arithmetic.
@@ -4018,11 +4100,24 @@ basic_idx :
               "and then assigning the result to a `cat::iword` instead.");
 
    // Generate `operator*`.
-   template <is_integral T>
+   template <is_unsigned_integral T>
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
    multiply(T other) const noexcept -> basic_idx {
-      return basic_idx(
+      auto const rhs_raw = static_cast<raw_type>(make_raw_arithmetic(other));
+      raw_type product;
+      bool const overflowed = __builtin_mul_overflow(raw, rhs_raw, &product);
+      if constexpr (policy == overflow_policies::undefined) {
+         assert(!overflowed && (product >> 63u) == 0u);
+      }
+      return basic_idx(product);
+   }
+
+   template <is_signed_integral T>
+   [[gnu::always_inline, gnu::nodebug]]
+   constexpr auto
+   multiply(T other) const noexcept -> signed_distance {
+      return signed_distance(
          static_cast<signed long long>(raw)
          * static_cast<signed long long>(make_raw_arithmetic(other))
       );
@@ -4036,6 +4131,36 @@ basic_idx :
       enable_if(detail::raw_source_fits_implicit_storage<raw_type>(other), "")
    )) {
       return basic_idx(self.raw * make_raw_arithmetic(other));
+   }
+
+   template <is_signed_integral Signed>
+      requires(policy == overflow_policies::undefined)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_idx
+   operator*(Signed other, basic_idx self) noexcept __attribute__((
+      enable_if(detail::raw_source_fits_implicit_storage<raw_type>(other), "")
+   )) {
+      return basic_idx(make_raw_arithmetic(other) * self.raw);
+   }
+
+   template <is_unsigned_integral U>
+      requires(policy == overflow_policies::undefined && is_index_compatible<U>)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr uword
+   operator*(basic_idx self, U other) noexcept __attribute__((
+      enable_if(make_raw_arithmetic(other) > limits<basic_idx>::max(), "")
+   )) {
+      return uword(self.raw) * other;
+   }
+
+   template <is_unsigned_integral U>
+      requires(policy == overflow_policies::undefined && is_index_compatible<U>)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr uword
+   operator*(U other, basic_idx self) noexcept __attribute__((
+      enable_if(make_raw_arithmetic(other) > limits<basic_idx>::max(), "")
+   )) {
+      return other * uword(self.raw);
    }
 
    // Generate `operator*` for pointer arithmetic.
@@ -4074,11 +4199,25 @@ basic_idx :
       return basic_idx(self.raw / make_raw_arithmetic(other));
    }
 
+   template <is_signed_integral Signed>
+      requires(policy == overflow_policies::undefined)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_idx
+   operator/(Signed other, basic_idx self) noexcept __attribute__((
+      enable_if(detail::raw_source_fits_implicit_storage<raw_type>(other), "")
+   )) {
+      return basic_idx(make_raw_arithmetic(other) / self.raw);
+   }
+
    template <is_unsigned_integral T>
    [[gnu::always_inline, gnu::nodebug]]
    constexpr auto
-   divide_into(T other) const noexcept -> T {
-      return static_cast<T>(make_raw_arithmetic(other) / raw);
+   divide_into(T other) const noexcept {
+      if constexpr (is_index_compatible<T>) {
+         return basic_idx(make_raw_arithmetic(other) / raw);
+      } else {
+         return static_cast<T>(make_raw_arithmetic(other) / raw);
+      }
    }
 
    template <is_signed_integral T>
@@ -4117,11 +4256,31 @@ basic_idx :
       return basic_idx(raw % rhs_abs);
    }
 
-   template <is_integral T>
+   template <is_unsigned_integral T>
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
    constexpr auto
    modulo_into(T operand) const noexcept -> basic_idx {
-      return make_raw_arithmetic(operand) % raw;
+      return basic_idx(make_raw_arithmetic(operand) % raw);
+   }
+
+   template <is_signed_integral T>
+   [[nodiscard, gnu::always_inline, gnu::nodebug]]
+   constexpr auto
+   modulo_into(T operand) const noexcept -> signed_distance {
+      return signed_distance(
+         static_cast<signed long long>(make_raw_arithmetic(operand))
+         % static_cast<signed long long>(raw)
+      );
+   }
+
+   template <is_signed_integral Signed>
+      requires(policy == overflow_policies::undefined)
+   [[gnu::always_inline, gnu::nodebug]]
+   friend constexpr basic_idx
+   operator%(Signed other, basic_idx self) noexcept __attribute__((
+      enable_if(detail::raw_source_fits_implicit_storage<raw_type>(other), "")
+   )) {
+      return basic_idx(make_raw_arithmetic(other) % self.raw);
    }
 
    // `cat::basic_idx` does not provide the bitwise operators (&, |, ~) because,

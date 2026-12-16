@@ -2163,16 +2163,14 @@ namespace cat {
 template <>
 [[nodiscard]]
 constexpr auto
-basic_int<make_signed_type<__SIZE_TYPE__>, overflow_policies::undefined>::
-   to_idx() const noexcept {
+iword::to_idx() const noexcept {
    return narrow_cast<idx>(*this);
 }
 
 template <>
 [[nodiscard]]
 constexpr auto
-basic_int<
-   __SIZE_TYPE__, overflow_policies::undefined>::to_idx() const noexcept {
+uword::to_idx() const noexcept {
    return narrow_cast<idx>(*this);
 }
 }

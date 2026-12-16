@@ -505,3 +505,27 @@ conversions_never_yield_references() {
    static_cast<double>(floating);
    static_cast<long const&>(integer);
 }
+
+template <idx count>
+constexpr auto
+idx_plus_size() -> idx {
+   return count + sizeof(int);
+}
+
+void
+idx_unsigned_arithmetic_asserts() {
+   // expected-error@+1 {{}}
+   constexpr idx underflow_left = 1_idx - sizeof(int);
+   // expected-error@+1 {{}}
+   constexpr idx underflow_right = sizeof(int) - 8_idx;
+   // expected-error@+1 {{}}
+   constexpr idx overflow_add = idx::max() + sizeof(int);
+   // expected-error@+1 {{}}
+   constexpr idx overflow_add_reversed = sizeof(int) + idx::max();
+   // expected-error@+1 {{}}
+   constexpr idx overflow_multiply = idx::max() * sizeof(int);
+   // expected-error@+1 {{}}
+   constexpr idx overflow_multiply_reversed = sizeof(int) * idx::max();
+   // expected-error@+1 {{}}
+   constexpr idx overflow_template = idx_plus_size<idx::max()>();
+}

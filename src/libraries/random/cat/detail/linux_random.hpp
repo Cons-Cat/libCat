@@ -20,8 +20,9 @@ kernel_random_uint8(getrandom_flags flags) noexcept(
 
    while (filled < sizeof(result)) {
       // Stream random bytes into `result` one byte at a time.
-      scaredy_nix<cat::idx> read_result =
-         sys_getrandom(p_output + filled, sizeof(result) - filled, flags);
+      scaredy_nix<cat::idx> read_result = sys_getrandom(
+         p_output + filled, cat::idx(sizeof(result) - filled), flags
+      );
 
       if (read_result.is_empty()) {
          if (read_result.error() == linux_error::intr) {
@@ -56,8 +57,9 @@ kernel_random_file_uint8(cat::zstr_view path) noexcept(
    cat::idx filled = 0u;
 
    while (filled < sizeof(result)) {
-      scaredy_nix<cat::idx> read_result =
-         sys_read(descriptor, p_output + filled, sizeof(result) - filled);
+      scaredy_nix<cat::idx> read_result = sys_read(
+         descriptor, p_output + filled, cat::idx(sizeof(result) - filled)
+      );
 
       if (read_result.is_empty()) {
          if (read_result.error() == linux_error::intr) {

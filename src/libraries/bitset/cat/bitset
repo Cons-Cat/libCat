@@ -84,9 +84,10 @@ bitset : public bitwise_interface<bitset<bits_count, T>>,
    // The number of bits NOT counted in the first 1, 2, 4, or 8 bytes of this
    // bitset.
    static constexpr idx leading_skipped_bits =
-      // The number of bits in the entire storage, minus the bits declared for
-      // use.
-      sizeof(array_type) * 8u - bits_count;
+      // TODO: The `idx` cast is necessary because attribute `enable_if` can't
+      // recognize when its calling type is a non-type template parameter. When
+      // Clang relaxes this, remove the cast.
+      idx(sizeof(array_type) * 8u - bits_count);
 
    // The number of bits counted in the first 1, 2, 4, or 8 bytes of this
    // bitset.
