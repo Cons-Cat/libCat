@@ -491,12 +491,11 @@ dangling_raii_vec_allocator_filled_random_distribution(
    );
 }
 
-using linear_raii_vec = __typeof_unqual(
-   cat::raii::make_vec_reserved<cat::uint8, cat::allocator_linear>(
-      cat::declval<cat::allocator_linear&>(), 1u
-   )
-      .value()
-);
+using linear_raii_vec = __typeof_unqual(cat::raii::make_vec_reserved<
+                                           cat::uint8, cat::allocator_linear>(
+   cat::declval<cat::allocator_linear&>(), 1u
+)
+                                           .value());
 
 auto
 dangling_raii_vec_allocator_clone(

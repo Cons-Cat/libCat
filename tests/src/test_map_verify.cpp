@@ -359,12 +359,12 @@ dangling_raii_map_allocator_dyn(cat::span<cat::byte> arena) -> auto {
    );
 }
 
-using linear_raii_map = __typeof_unqual(
-   cat::raii::make_map<cat::uint8, cat::uint8, cat::allocator_linear>(
+using linear_raii_map =
+   __typeof_unqual(cat::raii::make_map<
+                      cat::uint8, cat::uint8, cat::allocator_linear>(
       cat::declval<cat::allocator_linear&>()
    )
-      .value()
-);
+                      .value());
 
 auto
 dangling_raii_map_allocator_clone(

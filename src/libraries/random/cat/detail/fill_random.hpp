@@ -418,9 +418,10 @@ fill_random_scalar_distribution_batch(
                unwrapped.size()
                >= relaxed_random_bulk_threshold<abi_type, Generator>()
             ) {
-               using session_type = __typeof_unqual(
-                  make_relaxed_random_bulk_session<abi_type>(generator)
-               );
+               using session_type =
+                  __typeof_unqual(make_relaxed_random_bulk_session<abi_type>(
+                     generator
+                  ));
                if constexpr (requires(session_type& session) {
                                 generate_random_distribution_batch<abi_type>(
                                    distribution, session
@@ -455,9 +456,10 @@ fill_random_scalar_distribution_batch(
                ) {
                   return false;
                }
-               using session_type = __typeof_unqual(
-                  make_relaxed_random_bulk_session<abi_type>(generator)
-               );
+               using session_type =
+                  __typeof_unqual(make_relaxed_random_bulk_session<abi_type>(
+                     generator
+                  ));
                if constexpr (requires(session_type& session) {
                                 generate_random_distribution_batch<abi_type>(
                                    distribution, session

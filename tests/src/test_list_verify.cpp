@@ -272,12 +272,12 @@ dangling_raii_forward_list_allocator_filled_random_distribution(
       cat::uint8, cat::allocator_linear>(linear, 3u, engine, distribution);
 }
 
-using linear_raii_forward_list = __typeof_unqual(
-   cat::raii::make_forward_list<cat::uint8, cat::allocator_linear>(
+using linear_raii_forward_list =
+   __typeof_unqual(cat::raii::make_forward_list<
+                      cat::uint8, cat::allocator_linear>(
       cat::declval<cat::allocator_linear&>()
    )
-      .value()
-);
+                      .value());
 
 auto
 dangling_raii_forward_list_allocator_clone(
