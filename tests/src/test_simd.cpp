@@ -2167,6 +2167,8 @@ $test(simd_compress_expand) {
    cat::verify(float_expanded_lanes[2] == 9_f4);
 }
 
+// Without AVX-512 VBMI2, this cannot vectorize.
+#ifdef __AVX512VBMI2__
 $test(simd_wide_compress_expand_cross_native_boundaries) {
    using wide = cat::fixed_size_simd<cat::int4, 18u>;
    wide input{};
@@ -2193,6 +2195,7 @@ $test(simd_wide_compress_expand_cross_native_boundaries) {
       cat::verify(expanded[i] == (selector[i] ? input[i] : cat::int4(-1)));
    }
 }
+#endif
 
 $test(simd_compact_and_partial_masked_load_constant_evaluation) {
    static_assert([] consteval {
