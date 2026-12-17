@@ -16,7 +16,7 @@ enum class [[clang::enum_extensibility(
    lock_order_inversion,
 };
 
-inline constexpr idx tsan_stack_size = 16_uki;
+inline constexpr idx tsan_stack_size = 64_uki;
 
 namespace detail {
 inline constinit cat::atomic<bool> is_expecting_tsan_reports;

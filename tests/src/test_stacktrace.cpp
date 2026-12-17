@@ -153,7 +153,7 @@ $test(stacktrace_on_child_thread) {
    };
    worker
       .spawn(
-         g_tests_alloc, 16_uki,
+         g_tests_alloc, 64_uki,
          [&] {
             p_frame = __builtin_frame_address(0);
             p_stack = cat::get_stack_pointer();

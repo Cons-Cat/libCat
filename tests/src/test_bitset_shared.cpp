@@ -6,7 +6,7 @@
 
 namespace {
 
-constexpr cat::idx worker_stack_size = 16_uki;
+constexpr cat::idx worker_stack_size = 64_uki;
 
 template <cat::idx bits_count>
 void

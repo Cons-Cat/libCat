@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr idx worker_stack_size = 16_uki;
+constexpr idx worker_stack_size = 64_uki;
 
 static_assert(cat::semaphore_counting<>::max() == cat::uint4_max);
 static_assert(cat::semaphore_binary::max() == 1u);

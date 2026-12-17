@@ -8,7 +8,7 @@
 
 namespace {
 
-constexpr idx worker_stack_size = 16_uki;
+constexpr idx worker_stack_size = 64_uki;
 
 constinit cat::atomic<int4> destroyed_markers{};
 constinit cat::atomic<int4> recorded_order{};

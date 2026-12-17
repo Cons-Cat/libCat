@@ -44,7 +44,7 @@ has_fresh_thread_locals(int4 mark) -> bool {
    return is_fresh;
 }
 
-constexpr idx g_thread_test_stack_size = 16_uki;
+constexpr idx g_thread_test_stack_size = 64_uki;
 
 void
 function_1() {

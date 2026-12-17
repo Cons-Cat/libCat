@@ -17,7 +17,7 @@ inline cat::allocator_inplace<5_uki> g_mutex_runtime_allocator;
 
 namespace {
 
-constexpr idx worker_stack_size = 16_uki;
+constexpr idx worker_stack_size = 64_uki;
 
 struct not_mutex {
    void

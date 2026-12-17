@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr idx worker_stack_size = 16_uki;
+constexpr idx worker_stack_size = 64_uki;
 
 constinit cat::idx block_hits{};
 constinit cat::idx inner_hits{};

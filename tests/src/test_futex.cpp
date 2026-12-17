@@ -106,7 +106,7 @@ $test(futex_wake_counts) {
    for (cat::thread& thread : threads) {
       thread
          .spawn(
-            g_tests_alloc, 16_uki,
+            g_tests_alloc, 64_uki,
             [&] {
                // Retry after a signal interrupts the wait. The word never
                // changes, so only a wake returns successfully.
@@ -236,7 +236,7 @@ $test(futex_bitset) {
       nix::futex_bitset const bitset = &thread == &threads[0] ? first : second;
       thread
          .spawn(
-            g_tests_alloc, 16_uki,
+            g_tests_alloc, 64_uki,
             [&futex_word, bitset] {
                // Retry after a signal interrupts the wait. The word never
                // changes, so only a wake returns successfully.
