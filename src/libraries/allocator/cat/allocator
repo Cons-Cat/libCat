@@ -13,6 +13,10 @@
 #include <cat/scaredy>
 #include <cat/tuple>
 
+// TODO: `inline_` functions are deeply problematic today, because they copy
+// by-value at every GNU statement expression (like `$prop`) and cannot take
+// full advantage of NRVO. This needs to be reconsidered.
+
 namespace cat {
 
 // Every allocator inherits from `allocator_interface<Self>` via CRTP.

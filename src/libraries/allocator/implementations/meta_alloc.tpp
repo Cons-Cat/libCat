@@ -390,25 +390,6 @@ allocator_interface<Derived>::meta_uninit_alloc(
    using return_handle = alias_types::return_handle;
    idx const allocation_bytes = allocation_count * sizeof(T);
 
-   if constexpr (is_inline) {
-      if !consteval {
-         if (allocation_bytes <= inline_size) {
-            typename alias_types::handle_type handle;
-            handle.set_inlined(true);
-            if constexpr (is_multiple) {
-               handle.set_count(inline_size / sizeof(T));
-            }
-            if constexpr (has_feedback) {
-               return return_handle(
-                  sized_inline_allocation{move(handle), idx(inline_size)}
-               );
-            } else {
-               return return_handle(move(handle));
-            }
-         }
-      }
-   }
-
    if consteval {
       std::allocator<T> allocator;
       T* _Nonnull const p_allocation = allocator.allocate(allocation_count);
@@ -446,45 +427,59 @@ allocator_interface<Derived>::meta_uninit_alloc(
          }
       }
    } else {
-      meta_alloc_raw_allocation<has_feedback> raw_memory;
-      bool const over_aligned =
-         is_aligned && allocation_alignment > Derived::min_alignment;
-      if constexpr (has_feedback) {
-         raw_memory = over_aligned ? this->meta_alloc_aligned_feedback(
-                                        allocation_alignment, allocation_bytes
-                                     )
-                                   : this->meta_alloc_unaligned_feedback(
-                                        allocation_alignment, allocation_bytes
-                                     );
-      } else {
-         raw_memory = over_aligned
-                         ? this->meta_alloc_aligned(
-                              allocation_alignment, allocation_bytes
-                           )
-                         : this->meta_alloc_unaligned(allocation_bytes);
-      }
-
-      if constexpr (is_fail_safe) {
-         if (raw_memory.is_empty()) {
-            return return_handle(allocator_errors::bad_alloc);
+      auto allocate_raw = [&] -> meta_alloc_raw_allocation<has_feedback> {
+         bool const over_aligned =
+            is_aligned && allocation_alignment > Derived::min_alignment;
+         if constexpr (has_feedback) {
+            return over_aligned ? this->meta_alloc_aligned_feedback(
+                                     allocation_alignment, allocation_bytes
+                                  )
+                                : this->meta_alloc_unaligned_feedback(
+                                     allocation_alignment, allocation_bytes
+                                  );
+         } else {
+            return over_aligned ? this->meta_alloc_aligned(
+                                     allocation_alignment, allocation_bytes
+                                  )
+                                : this->meta_alloc_unaligned(allocation_bytes);
          }
-      }
+      };
 
-      auto [p_allocation, prepared_bytes] =
-         detail::meta_alloc_unpoison_memory<T, has_feedback>(
-            raw_memory, allocation_bytes
-         );
       if constexpr (is_inline) {
-         typename alias_types::underlying_handle raw_handle{p_allocation};
-         typename alias_types::handle_type handle(move(raw_handle));
-         handle.set_inlined(false);
-         if constexpr (is_multiple) {
-            if constexpr (has_feedback) {
-               handle.set_count(prepared_bytes / sizeof(T));
-            } else {
-               handle.set_count(allocation_count);
+         typename alias_types::handle_type handle;
+         idx prepared_bytes = inline_size;
+
+         if (allocation_bytes <= inline_size) {
+            handle.set_inlined(true);
+            if constexpr (is_multiple) {
+               handle.set_count(inline_size / sizeof(T));
+            }
+         } else {
+            meta_alloc_raw_allocation<has_feedback> const raw_memory =
+               allocate_raw();
+
+            if constexpr (is_fail_safe) {
+               if (raw_memory.is_empty()) {
+                  return return_handle(allocator_errors::bad_alloc);
+               }
+            }
+
+            sized_allocation<T* _Nonnull> const allocation =
+               detail::meta_alloc_unpoison_memory<T, has_feedback>(
+                  raw_memory, allocation_bytes
+               );
+            prepared_bytes = allocation.bytes();
+            handle.get().p_storage = allocation.get_ptr();
+            handle.set_inlined(false);
+            if constexpr (is_multiple) {
+               if constexpr (has_feedback) {
+                  handle.set_count(prepared_bytes / sizeof(T));
+               } else {
+                  handle.set_count(allocation_count);
+               }
             }
          }
+
          if constexpr (has_feedback) {
             return return_handle(
                sized_inline_allocation{move(handle), prepared_bytes}
@@ -492,23 +487,38 @@ allocator_interface<Derived>::meta_uninit_alloc(
          } else {
             return return_handle(move(handle));
          }
-      } else if constexpr (has_feedback) {
-         if constexpr (is_multiple) {
-            return return_handle(
-               multi_allocation<T>{
-                  span<T>(p_allocation, allocation_count), prepared_bytes
-               }
-            );
-         } else {
-            return return_handle(
-               sized_allocation<T* _Nonnull>{p_allocation, prepared_bytes}
-            );
-         }
       } else {
-         if constexpr (is_multiple) {
-            return return_handle(span<T>(p_allocation, allocation_count));
+         meta_alloc_raw_allocation<has_feedback> const raw_memory =
+            allocate_raw();
+
+         if constexpr (is_fail_safe) {
+            if (raw_memory.is_empty()) {
+               return return_handle(allocator_errors::bad_alloc);
+            }
+         }
+
+         auto [p_allocation, prepared_bytes] =
+            detail::meta_alloc_unpoison_memory<T, has_feedback>(
+               raw_memory, allocation_bytes
+            );
+         if constexpr (has_feedback) {
+            if constexpr (is_multiple) {
+               return return_handle(
+                  multi_allocation<T>{
+                     span<T>(p_allocation, allocation_count), prepared_bytes
+                  }
+               );
+            } else {
+               return return_handle(
+                  sized_allocation<T* _Nonnull>{p_allocation, prepared_bytes}
+               );
+            }
          } else {
-            return return_handle(p_allocation);
+            if constexpr (is_multiple) {
+               return return_handle(span<T>(p_allocation, allocation_count));
+            } else {
+               return return_handle(p_allocation);
+            }
          }
       }
    }
