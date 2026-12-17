@@ -690,12 +690,17 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
       idx minimum_capacity
    ) -> scaredy_alloc<multi_allocation<T>> {
       if constexpr (detail::vec_storage<T, flags>::is_inline) {
-         auto [handle, allocation_bytes] =
-            $prop((allocator.template inline_align_salloc_multi_uninit<
-                   T, flags.container.inline_storage_count * sizeof(T)>(
+         scaredy maybe_allocation =
+            allocator.template inline_align_salloc_multi_uninit<
+               T, flags.container.inline_storage_count * sizeof(T)>(
                flags.container.minimum_alignment, minimum_capacity
-            )));
+            );
 
+         if (maybe_allocation.is_empty()) {
+            return propagate_error(maybe_allocation);
+         }
+
+         auto& [handle, allocation_bytes] = maybe_allocation.value();
          m_storage.m_handle = move(handle);
          m_storage.m_has_handle = true;
 
@@ -850,11 +855,17 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
       idx const new_size = size() + gap_count;
       // Allocate manually because unused capacity must remain uninitialized.
       if constexpr (detail::vec_storage<T, flags>::is_inline) {
-         auto [new_handle, allocation_bytes] =
-            $prop((allocator.template inline_align_salloc_multi_uninit<
-                   T, flags.container.inline_storage_count * sizeof(T)>(
+         scaredy maybe_allocation =
+            allocator.template inline_align_salloc_multi_uninit<
+               T, flags.container.inline_storage_count * sizeof(T)>(
                flags.container.minimum_alignment, minimum_capacity
-            )));
+            );
+
+         if (maybe_allocation.is_empty()) {
+            return propagate_error(maybe_allocation);
+         }
+
+         auto& [new_handle, allocation_bytes] = maybe_allocation.value();
 
          if (new_handle.is_inline()) {
             // Moving a handle copies its inline bytes, so inline elements are
