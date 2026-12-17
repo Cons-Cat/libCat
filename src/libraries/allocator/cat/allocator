@@ -75,7 +75,7 @@ struct mem_handle {
    }
 
    constexpr auto
-   get() const -> mem_handle const& {
+   get() const [[clang::lifetimebound]] -> mem_handle const& {
       return *this;
    }
 };
@@ -148,17 +148,17 @@ struct multi_memory_handle {
 
    // Get the allocator-specific handle type.
    constexpr auto
-   get() const& -> decltype(auto) {
+   get() const& [[clang::lifetimebound]] -> decltype(auto) {
       return this->handle.get();
    }
 
    constexpr auto
-   get_inline() & noexcept -> value_type& {
+   get_inline() & noexcept [[clang::lifetimebound]] -> value_type& {
       return this->handle.get_inline();
    }
 
    constexpr auto
-   get_inline() const& noexcept -> value_type const& {
+   get_inline() const& noexcept [[clang::lifetimebound]] -> value_type const& {
       return this->handle.get_inline();
    }
 
@@ -168,7 +168,8 @@ struct multi_memory_handle {
    }
 
    constexpr auto
-   get_inline_ptr() const noexcept -> value_type const* _Nonnull {
+   get_inline_ptr() const noexcept [[clang::lifetimebound]]
+   -> value_type const* _Nonnull {
       return this->handle.get_inline_ptr();
    }
 };
@@ -261,7 +262,7 @@ struct inline_memory_handle {
 
    // Get the allocator-specific handle type.
    constexpr auto
-   get() const& -> decltype(auto) {
+   get() const& [[clang::lifetimebound]] -> decltype(auto) {
       return this->handle.get();
    }
 
@@ -273,7 +274,7 @@ struct inline_memory_handle {
 
    // Intercept calls to `.get_inline()`.
    constexpr auto
-   get_inline() const& noexcept -> value_type const& {
+   get_inline() const& noexcept [[clang::lifetimebound]] -> value_type const& {
       return *get_inline_ptr();
    }
 
@@ -287,7 +288,8 @@ struct inline_memory_handle {
    }
 
    constexpr auto
-   get_inline_ptr() const noexcept -> value_type const* _Nonnull {
+   get_inline_ptr() const noexcept [[clang::lifetimebound]]
+   -> value_type const* _Nonnull {
       if constexpr (is_same<inline_value, value_type>) {
          return __builtin_addressof(inline_storage);
       } else {
@@ -465,7 +467,9 @@ struct default_scaredy_compact_trait<multi_allocation<T>, allocator_errors>
 template <typename Handle>
 class sized_inline_allocation {
  public:
-   constexpr sized_inline_allocation(Handle input_handle, idx allocation_bytes)
+   constexpr sized_inline_allocation(
+      Handle&& input_handle, idx allocation_bytes
+   )
        : m_storage{move(input_handle), allocation_bytes} {
    }
 
@@ -485,7 +489,7 @@ class sized_inline_allocation {
       requires(index < 2u)
    [[nodiscard]]
    constexpr auto
-   get(this auto&& self) {
+   get(this auto&& self [[clang::lifetimebound]]) -> decltype(auto) {
       return $fwd(self).m_storage.template get<index>();
    }
 
@@ -6024,7 +6028,7 @@ class allocator_interface {
    template <typename T>
    [[nodiscard]]
    constexpr auto
-   get(T const* _Nonnull p_handle) & -> T&;
+   get(T const* _Nonnull p_handle [[clang::lifetimebound]]) & -> T const&;
 
    // Get a pointer to an allocated non-`const` memory handle.
    template <typename T>
@@ -6036,7 +6040,7 @@ class allocator_interface {
    template <typename T>
    [[nodiscard]]
    constexpr auto
-   get_ptr(T const& memory) noexcept -> auto;
+   get_ptr(T const& memory [[clang::lifetimebound]]) noexcept -> auto;
 
    // If the allocator does not override a `.reset()` method, produce a no-op.
    constexpr void

@@ -201,3 +201,80 @@ use_after_scope_scaredy_alloc() {
    }
    *p_escaped = 2;
 }
+
+// Negative cases: inline buffers and handles accessed through `const` live
+// inside their handle.
+
+using inline_handle =
+   cat::detail::inline_memory_handle<cat::mem_handle<int4>, 16u>;
+using multi_inline_handle = cat::detail::multi_memory_handle<inline_handle>;
+
+auto
+dangling_mem_handle_get() -> cat::mem_handle<int4> const& {
+   cat::mem_handle<int4> const handle{nullptr};
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get();
+}
+
+auto
+dangling_inline_handle_get() -> cat::mem_handle<int4> const& {
+   inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get();
+}
+
+auto
+dangling_inline_handle_get_inline() -> int4 const& {
+   inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get_inline();
+}
+
+auto
+dangling_inline_handle_get_inline_ptr() -> int4 const* {
+   inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get_inline_ptr();
+}
+
+auto
+dangling_multi_inline_handle_get() -> cat::mem_handle<int4> const& {
+   multi_inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get();
+}
+
+auto
+dangling_multi_inline_handle_get_inline() -> int4& {
+   multi_inline_handle handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get_inline();
+}
+
+auto
+dangling_multi_inline_handle_get_inline_const() -> int4 const& {
+   multi_inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get_inline();
+}
+
+auto
+dangling_multi_inline_handle_get_inline_ptr() -> int4 const* {
+   multi_inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return handle.get_inline_ptr();
+}
+
+auto
+dangling_allocator_get_const_pointer(cat::allocator_page& page) -> int4 const& {
+   int4 const local = 1;
+   // expected-warning@+1 2 {{local variable 'local'}}
+   return page.get(&local);
+}
+
+auto
+dangling_allocator_get_ptr_const(cat::allocator_page& page) -> int4 const* {
+   inline_handle const handle;
+   // expected-warning@+1 2 {{local variable 'handle'}}
+   return page.get_ptr(handle);
+}

@@ -67,7 +67,7 @@ template <typename Derived>
 template <typename T>
 [[nodiscard]]
 constexpr auto
-allocator_interface<Derived>::get(T const* _Nonnull p_handle) & -> T& {
+allocator_interface<Derived>::get(T const* _Nonnull p_handle) & -> T const& {
    return *p_handle;
 }
 
