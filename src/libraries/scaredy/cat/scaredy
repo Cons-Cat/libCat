@@ -67,6 +67,15 @@ struct scaredy_variant_storage {
 
    constexpr scaredy_variant_storage() = default;
 
+   // Construct a value in-place.
+   template <typename... Args>
+      requires(is_constructible<value_type, Args&&...>)
+   constexpr scaredy_variant_storage(
+      in_place_type /*in_place*/, Args&&... arguments
+   ) noexcept(is_nothrow_constructible<value_type, Args&&...>)
+       : m_storage(in_place_index<0u>, $fwd(arguments)...) {
+   }
+
    // Convert and copy-construct a value.
    template <typename U>
       requires(is_value<U>)
@@ -252,6 +261,15 @@ struct scaredy_compact_storage {
 
    constexpr scaredy_compact_storage() = default;
 
+   // Construct a value in-place.
+   template <typename... Args>
+      requires(is_constructible<value_type, Args&&...>)
+   constexpr scaredy_compact_storage(
+      in_place_type /*in_place*/, Args&&... arguments
+   ) noexcept(is_nothrow_constructible<value_type, Args&&...>)
+       : m_storage($fwd(arguments)...) {
+   }
+
    template <typename U>
       requires(is_value<U>)
    constexpr scaredy_compact_storage(U const& input)
@@ -411,6 +429,15 @@ struct scaredy_niche_storage {
       !is_same<U, value_type> && is_same<Error, U>;
 
    constexpr scaredy_niche_storage() = default;
+
+   // Construct a value in-place.
+   template <typename... Args>
+      requires(is_constructible<value_type, Args&&...>)
+   constexpr scaredy_niche_storage(
+      in_place_type /*in_place*/, Args&&... arguments
+   ) noexcept(is_nothrow_constructible<value_type, Args&&...>)
+       : m_storage($fwd(arguments)...) {
+   }
 
    template <typename U>
       requires(is_value<U>)
@@ -652,13 +679,22 @@ class scaredy_base {
        : m_storage(convert_storage(move(other))) {
    }
 
+   // Construct a value in-place in the storage.
+   template <typename... Args>
+      requires(is_constructible<value_type, Args&&...>)
+   constexpr scaredy_base(
+      in_place_type /*in_place*/, Args&&... arguments
+   ) noexcept(is_nothrow_constructible<value_type, Args&&...>)
+       : m_storage(in_place, $fwd(arguments)...) {
+   }
+
    // Forward a value into the storage.
    template <typename U>
       requires(is_value<U> && !is_pointer<value_type>)
    constexpr explicit(!is_convertible<U const&, value_type>) scaredy_base(
       U const& input
    )
-       : m_storage(input) {
+       : m_storage(in_place, input) {
    }
 
    template <is_forwarding_move U>
@@ -666,7 +702,7 @@ class scaredy_base {
    // `is_forwarding_move` sufficiently constrains this constructor.
    // NOLINTNEXTLINE
    constexpr explicit(!is_convertible<U&&, value_type>) scaredy_base(U&& input)
-       : m_storage($fwd(input)) {
+       : m_storage(in_place, $fwd(input)) {
    }
 
    // Forward an error into the storage.
@@ -1423,6 +1459,17 @@ concept is_scaredy = requires(T scaredy) {
 constexpr auto
 propagate_error(is_scaredy auto const& scaredy) {
    return scaredy.error();
+}
+
+template <typename T, typename... Errors, typename... Args>
+   requires(
+      detail::is_valid_scaredy_errors<Errors...> && !is_reference<T>
+      && !is_void<T>
+   )
+[[nodiscard]]
+constexpr auto
+make_scaredy(Args&&... arguments) -> scaredy<T, Errors...> {
+   return scaredy<T, Errors...>{in_place, $fwd(arguments)...};
 }
 
 // Deducing a `maybe` from a `scaredy` would hide its error.

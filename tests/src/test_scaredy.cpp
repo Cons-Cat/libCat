@@ -1201,3 +1201,112 @@ static_assert(cat::is_trivially_relocatable<
               cat::scaredy<relocatable_probe, relocatable_error>>);
 static_assert(!cat::is_trivially_relocatable<
               cat::scaredy<self_referential, relocatable_error>>);
+
+namespace {
+// Counts copies and moves, so that in-place construction can be observed.
+struct in_place_counted {
+   static inline int4 copies = 0;
+   static inline int4 moves = 0;
+
+   int4 first;
+   int4 second;
+
+   constexpr in_place_counted(int4 input_first, int4 input_second)
+       : first(input_first), second(input_second) {
+   }
+
+   in_place_counted(in_place_counted const& other)
+       : first(other.first), second(other.second) {
+      ++copies;
+   }
+
+   in_place_counted(in_place_counted&& other)
+       : first(other.first), second(other.second) {
+      ++moves;
+   }
+};
+
+struct in_place_immovable {
+   int4 value;
+
+   constexpr in_place_immovable(int4 input) : value(input) {
+   }
+
+   in_place_immovable(in_place_immovable const&) = delete;
+   in_place_immovable(in_place_immovable&&) = delete;
+};
+
+struct in_place_compact {
+   int4 first;
+   int4 second;
+};
+
+constexpr auto
+in_place_compact_engaged(in_place_compact value) -> bool {
+   return value.first != 0;
+}
+
+enum class in_place_niche_error : unsigned char {
+   failed = 1u,
+};
+
+auto
+in_place_niche_engaged(in_place_counted const& value) -> bool {
+   return value.first != -1;
+}
+
+auto
+in_place_niche_error_state(in_place_niche_error error) -> in_place_counted {
+   return in_place_counted(-1, int4(cat::to_underlying(error)));
+}
+
+auto
+in_place_niche_error_of(in_place_counted const& value) -> in_place_niche_error {
+   return static_cast<in_place_niche_error>(value.second.raw);
+}
+}  // namespace
+
+$test(scaredy_in_place) {
+   in_place_counted::copies = 0;
+   in_place_counted::moves = 0;
+
+   cat::scaredy<in_place_counted, error_type_one> variant_value{
+      cat::in_place, 1, 2
+   };
+   cat::verify(variant_value.has_value());
+   cat::verify(variant_value.value().first == 1);
+   cat::verify(variant_value.value().second == 2);
+
+   using niche = cat::scaredy<
+      cat::compact_scaredy<
+         in_place_counted, &in_place_niche_engaged, &in_place_niche_error_state,
+         &in_place_niche_error_of>,
+      in_place_niche_error>;
+   niche niche_value{cat::in_place, 3, 4};
+   cat::verify(niche_value.has_value());
+   cat::verify(niche_value.value().first == 3);
+   cat::verify(niche_value.value().second == 4);
+
+   cat::scaredy<in_place_counted, error_type_one> made =
+      cat::make_scaredy<in_place_counted, error_type_one>(5, 6);
+   cat::verify(made.value().first == 5);
+   cat::verify(made.value().second == 6);
+
+   cat::verify(in_place_counted::copies == 0);
+   cat::verify(in_place_counted::moves == 0);
+
+   using compact = cat::scaredy<
+      cat::compact_scaredy<in_place_compact, &in_place_compact_engaged>,
+      error_type_one>;
+   constexpr compact compact_value{cat::in_place, 7, 8};
+   static_assert(compact_value.has_value());
+   static_assert(compact_value.value().first == 7);
+   static_assert(compact_value.value().second == 8);
+
+   cat::scaredy<in_place_immovable, error_type_one> const immovable =
+      cat::make_scaredy<in_place_immovable, error_type_one>(9);
+   cat::verify(immovable.value().value == 9);
+
+   static_assert(cat::is_nothrow_constructible<
+                 cat::scaredy<int4, error_type_one>, cat::in_place_type, int4>);
+}
