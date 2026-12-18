@@ -185,11 +185,7 @@ find_kernel_version(cat::uint1 const* _Nonnull p_notes, cat::idx notes_size)
       ) {
          cat::uint4 code;
          __builtin_memcpy_inline(&code, p_notes + descriptor_offset, 4u);
-         // The shifts and mask make these fit.
-         return nix::kernel_version{
-            cat::narrow_cast<cat::int4>(code >> 16u).value(),
-            cat::narrow_cast<cat::int4>((code >> 8u) & 0xffu).value(),
-         };
+         return nix::kernel_version{code >> 16u, (code >> 8u) & 0xffu};
       }
 
       offset = next_offset;

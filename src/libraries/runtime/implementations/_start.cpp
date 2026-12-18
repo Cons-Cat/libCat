@@ -49,24 +49,30 @@ call_static_constructors() {
 }
 #endif
 
-#ifndef CAT_NO_SYSCALL_CHECKS
+#ifdef __unix__
 [[clang::always_inline]]
 inline void
 detect_syscall_support() {
-   nix::kernel_version const version = nix::get_kernel_version();
+   // Destructuring `get_kernel_version` prevents dead code elimination under
+   // LTO for mysterious reasons. Bit-packing this manually instead works
+   // correctly.
+   auto pack_version = [](nix::kernel_version const& version) -> cat::uint8 {
+      return (version.major() << 32u) | version.minor();
+   };
+
+   cat::uint8 const version = pack_version(nix::get_kernel_version());
 
    // For most syscalls, we assume it is available if the kernel version is
    // at least their minimum required version.
-   nix::detail::has_sys_cachestat_cache = version >= nix::kernel_version{6, 5};
-   nix::detail::has_sys_fchmodat2_cache = version >= nix::kernel_version{6, 6};
+   nix::detail::has_sys_cachestat_cache = version >= pack_version({6, 5});
+   nix::detail::has_sys_fchmodat2_cache = version >= pack_version({6, 6});
    // TODO: Shadow stack availability may need deeper introspection.
    nix::detail::has_sys_map_shadow_stack_cache =
-      version >= nix::kernel_version{6, 6};
-   nix::detail::has_sys_futex_wake_cache = version >= nix::kernel_version{6, 7};
-   nix::detail::has_sys_futex_wait_cache = version >= nix::kernel_version{6, 7};
-   nix::detail::has_sys_futex_requeue_cache =
-      version >= nix::kernel_version{6, 7};
-   nix::detail::has_sys_mseal_cache = version >= nix::kernel_version{6, 10};
+      version >= pack_version({6, 6});
+   nix::detail::has_sys_futex_wake_cache = version >= pack_version({6, 7});
+   nix::detail::has_sys_futex_wait_cache = version >= pack_version({6, 7});
+   nix::detail::has_sys_futex_requeue_cache = version >= pack_version({6, 7});
+   nix::detail::has_sys_mseal_cache = version >= pack_version({6, 10});
 
    // Base `io_uring` is available from Linux 5.1, but distributions often
    // disable it either via `/proc/sys/kernel/io_uring_disabled` or by compiling
@@ -146,11 +152,8 @@ call_main(cat::uword const* _Nonnull p_stack) {
    // Initialize `__cpu_model` and `__cpu_features2` for later use.
    x64::detail::__cpu_indicator_init();
 #endif
-#ifndef CAT_NO_SYSCALL_CHECKS
-   // Initialize the `nix::has_sys_*` flags for later use. Define
-   // `CAT_NO_SYSCALL_CHECKS` for binaries that never query the
-   // `has_sys_*` family, to skip the startup `sys_io_uring_setup`, and
-   // `sys_uname` when there is no vDSO.
+#ifdef __unix__
+   // Initialize the `nix::has_sys_*` flags for later use.
    detect_syscall_support();
 #endif
 #if defined(CAT_STATIC_LINKED) \

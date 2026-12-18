@@ -5,8 +5,8 @@
 
 namespace {
 auto
-parse_decimal(char const* _Nonnull& p_cursor) -> cat::int4 {
-   cat::int4 result = 0;
+parse_decimal(char const* _Nonnull& p_cursor) -> cat::uint4 {
+   cat::uint4 result = 0u;
    while (*p_cursor >= '0' && *p_cursor <= '9') {
       result = result * 10 + (*p_cursor - '0');
       ++p_cursor;

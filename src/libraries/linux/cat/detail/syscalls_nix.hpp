@@ -1020,10 +1020,10 @@ struct linux_dirent {
 };
 
 // `kernel_version` is the parsed `major.minor` pair from `uts_name::release`.
-using kernel_version = cat::version<cat::int4, cat::int4>;
+using kernel_version = cat::version<cat::uint4, cat::uint4>;
 
 // The host's kernel version. This reads the vDSO, or else `sys_uname()`.
-[[nodiscard]]
+[[nodiscard, gnu::pure]]
 auto
 get_kernel_version() noexcept -> kernel_version;
 
