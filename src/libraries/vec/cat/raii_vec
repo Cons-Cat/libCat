@@ -429,19 +429,40 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
    ) const& -> scaredy_alloc<basic_vec<T, NewAllocator, flags>> {
-      basic_vec<T, NewAllocator, flags> new_vector(allocator);
+      scaredy_alloc<basic_vec<T, NewAllocator, flags>> maybe_new_vector(
+         in_place, allocator
+      );
+      basic_vec<T, NewAllocator, flags>& new_vector = maybe_new_vector.value();
       if constexpr (flags.is_fixed_size) {
-         $prop(
-            new_vector.m_core.initialize_fixed(allocator, m_core.capacity())
-         );
+         scaredy_alloc<void> maybe_initialized =
+            new_vector.m_core.initialize_fixed(allocator, m_core.capacity());
+
+         if (maybe_initialized.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_initialized);
+            return maybe_new_vector;
+         }
+
          for (idx i; i < m_core.size(); ++i) {
             new_vector[i] = m_core[i];
          }
       } else {
-         $prop(new_vector.m_core.reserve(allocator, m_core.capacity()));
-         $prop(new_vector.m_core.append_range(allocator, m_core));
+         scaredy_alloc<void> maybe_reserved =
+            new_vector.m_core.reserve(allocator, m_core.capacity());
+
+         if (maybe_reserved.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_reserved);
+            return maybe_new_vector;
+         }
+
+         scaredy_alloc<void> maybe_appended =
+            new_vector.m_core.append_range(allocator, m_core);
+
+         if (maybe_appended.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_appended);
+            return maybe_new_vector;
+         }
       }
-      return new_vector;
+      return maybe_new_vector;
    }
 
    // Deep-copy the contents of this `vec`.
@@ -450,19 +471,40 @@ basic_vec : public container_interface<basic_vec<T, Allocator, flags>, T>,
    clone(
       allocator_dyn allocator [[clang::lifetimebound]]
    ) const& -> scaredy_alloc<basic_vec<T, allocator_dyn, flags>> {
-      basic_vec<T, allocator_dyn, flags> new_vector(allocator);
+      scaredy_alloc<basic_vec<T, allocator_dyn, flags>> maybe_new_vector(
+         in_place, allocator
+      );
+      basic_vec<T, allocator_dyn, flags>& new_vector = maybe_new_vector.value();
       if constexpr (flags.is_fixed_size) {
-         $prop(
-            new_vector.m_core.initialize_fixed(allocator, m_core.capacity())
-         );
+         scaredy_alloc<void> maybe_initialized =
+            new_vector.m_core.initialize_fixed(allocator, m_core.capacity());
+
+         if (maybe_initialized.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_initialized);
+            return maybe_new_vector;
+         }
+
          for (idx i; i < m_core.size(); ++i) {
             new_vector[i] = m_core[i];
          }
       } else {
-         $prop(new_vector.m_core.reserve(allocator, m_core.capacity()));
-         $prop(new_vector.m_core.append_range(allocator, m_core));
+         scaredy_alloc<void> maybe_reserved =
+            new_vector.m_core.reserve(allocator, m_core.capacity());
+
+         if (maybe_reserved.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_reserved);
+            return maybe_new_vector;
+         }
+
+         scaredy_alloc<void> maybe_appended =
+            new_vector.m_core.append_range(allocator, m_core);
+
+         if (maybe_appended.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_appended);
+            return maybe_new_vector;
+         }
       }
-      return new_vector;
+      return maybe_new_vector;
    }
 
    // Get the allocator backing this `cat::raii::basic_vec`.
@@ -537,14 +579,16 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto
    make_vec(allocator_ref<Allocator> allocator [[clang::lifetimebound]])
       -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
-   return raii::vec<T, Allocator, flags>(allocator);
+   return scaredy_alloc<raii::vec<T, Allocator, flags>>(in_place, allocator);
 }
 
 template <typename T, vec_flags flags = {}>
 [[nodiscard, gnu::always_inline, gnu::nodebug]] constexpr auto
    make_vec(allocator_dyn allocator [[clang::lifetimebound]])
       -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
-   return raii::vec<T, allocator_dyn, flags>(allocator);
+   return scaredy_alloc<raii::vec<T, allocator_dyn, flags>>(
+      in_place, allocator
+   );
 }
 
 template <typename T, is_allocator Allocator, vec_flags flags = {}>
@@ -552,11 +596,26 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<T> values
 ) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
-   raii::vec<T, Allocator, flags> new_vector(allocator);
+   scaredy_alloc<raii::vec<T, Allocator, flags>> maybe_new_vector(
+      in_place, allocator
+   );
+   raii::vec<T, Allocator, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(values.size()));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(values.size());
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.reserve(max(values.size(), 4u)));
+      scaredy_alloc<void> maybe_reserved =
+         new_vector.reserve(max(values.size(), 4u));
+
+      if (maybe_reserved.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_reserved);
+         return maybe_new_vector;
+      }
    }
    idx index;
    for (T const& value : values) {
@@ -564,10 +623,15 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
          new_vector[index] = value;
          ++index;
       } else {
-         $prop(new_vector.push_back(value));
+         scaredy_alloc<void> maybe_pushed = new_vector.push_back(value);
+
+         if (maybe_pushed.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_pushed);
+            return maybe_new_vector;
+         }
       }
    }
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}>
@@ -581,13 +645,28 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
-   raii::vec<T, Allocator, flags> new_vector(allocator);
+   scaredy_alloc<raii::vec<T, Allocator, flags>> maybe_new_vector(
+      in_place, allocator
+   );
+   raii::vec<T, Allocator, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(capacity));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(capacity);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.reserve(max(capacity, 4u)));
+      scaredy_alloc<void> maybe_reserved =
+         new_vector.reserve(max(capacity, 4u));
+
+      if (maybe_reserved.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_reserved);
+         return maybe_new_vector;
+      }
    }
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}>
@@ -603,36 +682,58 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
 ) -> scaredy_alloc<raii::vec<T, Allocator, flags>> {
-   raii::vec<T, Allocator, flags> new_vector =
-      $prop((raii::make_vec_reserved<T, Allocator, flags>(allocator, count)));
+   scaredy_alloc<raii::vec<T, Allocator, flags>> maybe_new_vector =
+      raii::make_vec_reserved<T, Allocator, flags>(allocator, count);
+
+   if (maybe_new_vector.is_empty()) {
+      return maybe_new_vector;
+   }
+
+   raii::vec<T, Allocator, flags>& new_vector = maybe_new_vector.value();
    // TODO: Call a vectorized fill memory function.
    // TODO: Forward from the last `value`.
    for (idx i = 0u; i < count; ++i) {
       if constexpr (flags.is_fixed_size) {
          new_vector[i] = value;
       } else {
-         $prop(new_vector.push_back(value));
+         scaredy_alloc<void> maybe_pushed = new_vector.push_back(value);
+
+         if (maybe_pushed.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_pushed);
+            return maybe_new_vector;
+         }
       }
    }
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}>
 [[nodiscard, gnu::always_inline, gnu::nodebug]] constexpr auto make_vec_filled(
    allocator_dyn allocator [[clang::lifetimebound]], idx count, T const& value
 ) -> scaredy_alloc<raii::vec<T, allocator_dyn, flags>> {
-   raii::vec<T, allocator_dyn, flags> new_vector =
-      $prop((raii::make_vec_reserved<T, flags>(allocator, count)));
+   scaredy_alloc<raii::vec<T, allocator_dyn, flags>> maybe_new_vector =
+      raii::make_vec_reserved<T, flags>(allocator, count);
+
+   if (maybe_new_vector.is_empty()) {
+      return maybe_new_vector;
+   }
+
+   raii::vec<T, allocator_dyn, flags>& new_vector = maybe_new_vector.value();
    // TODO: Call a vectorized fill memory function.
    // TODO: Forward from the last `value`.
    for (idx i = 0u; i < count; ++i) {
       if constexpr (flags.is_fixed_size) {
          new_vector[i] = value;
       } else {
-         $prop(new_vector.push_back(value));
+         scaredy_alloc<void> maybe_pushed = new_vector.push_back(value);
+
+         if (maybe_pushed.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_pushed);
+            return maybe_new_vector;
+         }
       }
    }
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <
@@ -757,14 +858,28 @@ template <
       "`vec`! Consider using a different generator or passing it into a "
       "distribution generator."
    );
-   raii::vec<T, Allocator, flags> new_vector(allocator);
+   scaredy_alloc<raii::vec<T, Allocator, flags>> maybe_new_vector(
+      in_place, allocator
+   );
+   raii::vec<T, Allocator, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(count));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(count);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.resize_uninit(count));
+      scaredy_alloc<void> maybe_resized = new_vector.resize_uninit(count);
+
+      if (maybe_resized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_resized);
+         return maybe_new_vector;
+      }
    }
    new_vector.fill_random($fwd(generator));
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <
@@ -781,14 +896,28 @@ template <
       "`vec`! Consider using a different generator or passing it into a "
       "distribution generator."
    );
-   raii::vec<T, Allocator, flags> new_vector(allocator);
+   scaredy_alloc<raii::vec<T, Allocator, flags>> maybe_new_vector(
+      in_place, allocator
+   );
+   raii::vec<T, Allocator, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(count));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(count);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.resize_uninit(count));
+      scaredy_alloc<void> maybe_resized = new_vector.resize_uninit(count);
+
+      if (maybe_resized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_resized);
+         return maybe_new_vector;
+      }
    }
    new_vector.fill_random($fwd(generator), $fwd(distribution));
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}, is_random_generator Generator>

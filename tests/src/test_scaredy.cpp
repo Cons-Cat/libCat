@@ -1264,6 +1264,27 @@ auto
 in_place_niche_error_of(in_place_counted const& value) -> in_place_niche_error {
    return static_cast<in_place_niche_error>(value.second.raw);
 }
+
+auto
+make_counted_or_fail(bool should_fail)
+   -> cat::scaredy<in_place_counted, error_type_one> {
+   cat::scaredy<in_place_counted, error_type_one> maybe_result(
+      cat::in_place, 1, 2
+   );
+   cat::scaredy<void, error_type_one> step;
+
+   if (should_fail) {
+      step = error_type_one(3);
+   }
+
+   if (step.is_empty()) {
+      maybe_result = cat::propagate_error(step);
+      return maybe_result;
+   }
+
+   ++maybe_result.value().second;
+   return maybe_result;
+}
 }  // namespace
 
 $test(scaredy_in_place) {
@@ -1309,4 +1330,20 @@ $test(scaredy_in_place) {
 
    static_assert(cat::is_nothrow_constructible<
                  cat::scaredy<int4, error_type_one>, cat::in_place_type, int4>);
+}
+
+$test(scaredy_nrvo_propagate) {
+   in_place_counted::copies = 0;
+   in_place_counted::moves = 0;
+
+   cat::scaredy<in_place_counted, error_type_one> const succeeded =
+      make_counted_or_fail(false);
+   cat::verify(succeeded.value().second == 3);
+   cat::verify(in_place_counted::copies == 0);
+   cat::verify(in_place_counted::moves == 0);
+
+   cat::scaredy<in_place_counted, error_type_one> const failed =
+      make_counted_or_fail(true);
+   cat::verify(failed.is_empty());
+   cat::verify(failed.error().code == 3);
 }

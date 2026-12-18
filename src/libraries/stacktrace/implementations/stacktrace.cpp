@@ -40,10 +40,12 @@ auto
 stacktrace::current(
    allocator_dyn allocator [[clang::lifetimebound]], idx skip, idx max_depth
 ) noexcept(!__has_feature(cxx_exceptions)) -> scaredy_alloc<stacktrace> {
-   stacktrace trace(allocator);
+   scaredy_alloc<stacktrace> maybe_trace(in_place, allocator);
    if (max_depth == 0u) {
-      return move(trace);
+      return maybe_trace;
    }
+
+   stacktrace& trace = maybe_trace.value();
 
    uintptr<void> const stack_low = get_stack_pointer();
    uintptr<void> const stack_high = stack_low + 8_umi;
@@ -57,7 +59,13 @@ stacktrace::current(
       }
 
       if (frame_index >= skip) {
-         $prop(trace.m_frames.push_back(stacktrace_entry(p_instruction)));
+         scaredy_alloc<void> maybe_pushed =
+            trace.m_frames.push_back(stacktrace_entry(p_instruction));
+
+         if (maybe_pushed.is_empty()) {
+            maybe_trace = propagate_error(maybe_pushed);
+            return maybe_trace;
+         }
       }
 
       ++frame_index;
@@ -81,7 +89,7 @@ stacktrace::current(
       p_frame = p_next;
    }
 
-   return move(trace);
+   return maybe_trace;
 }
 
 }  // namespace cat

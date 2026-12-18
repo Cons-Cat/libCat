@@ -302,11 +302,21 @@ class
       basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags>>
       requires(is_copy_constructible<Key> && is_copy_constructible<T>)
    {
-      basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags> copy(
-         allocator
-      );
-      copy.m_core = $prop(this->m_core.clone(allocator));
-      return copy;
+      scaredy_alloc<
+         basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags>>
+         maybe_copy(in_place, allocator);
+      basic_map<Key, T, Hash, KeyEqual, Container, NewAllocator, flags>& copy =
+         maybe_copy.value();
+      scaredy_alloc<__typeof_unqual(this->m_core)> maybe_core =
+         this->m_core.clone(allocator);
+
+      if (maybe_core.is_empty()) {
+         maybe_copy = propagate_error(maybe_core);
+         return maybe_copy;
+      }
+
+      copy.m_core = move(maybe_core).value();
+      return maybe_copy;
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -344,7 +354,9 @@ template <typename Key, typename T, is_allocator Allocator>
 constexpr auto
 make_map(allocator_ref<Allocator> allocator [[clang::lifetimebound]])
    -> scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> {
-   return detail::raii_default_map<Key, T, Allocator>(allocator);
+   return scaredy_alloc<detail::raii_default_map<Key, T, Allocator>>(
+      in_place, allocator
+   );
 }
 
 template <typename Key, typename T>
@@ -364,15 +376,24 @@ make_map(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<tuple<Key, T>> entries
 ) -> scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> {
-   detail::raii_default_map<Key, T, Allocator> new_map(allocator);
-   $prop(new_map.reserve(entries.size()));
+   scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> maybe_new_map(
+      in_place, allocator
+   );
+   detail::raii_default_map<Key, T, Allocator>& new_map = maybe_new_map.value();
+   scaredy_alloc<void> maybe_reserved = new_map.reserve(entries.size());
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_map = propagate_error(maybe_reserved);
+      return maybe_new_map;
+   }
+
    for (tuple<Key, T> const& entry : entries) {
       // This cannot fail to allocate after reserving, so it is only empty for
       // a duplicate key.
       auto _ = new_map.insert(entry.first(), entry.second());
    }
 
-   return new_map;
+   return maybe_new_map;
 }
 
 template <typename Key, typename T>
@@ -393,9 +414,18 @@ constexpr auto
 make_map_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count
 ) -> scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> {
-   detail::raii_default_map<Key, T, Allocator> new_map(allocator);
-   $prop(new_map.reserve(count));
-   return new_map;
+   scaredy_alloc<detail::raii_default_map<Key, T, Allocator>> maybe_new_map(
+      in_place, allocator
+   );
+   detail::raii_default_map<Key, T, Allocator>& new_map = maybe_new_map.value();
+   scaredy_alloc<void> maybe_reserved = new_map.reserve(count);
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_map = propagate_error(maybe_reserved);
+      return maybe_new_map;
+   }
+
+   return maybe_new_map;
 }
 
 template <typename Key, typename T>

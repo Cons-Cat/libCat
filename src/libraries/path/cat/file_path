@@ -1723,9 +1723,18 @@ basic_file_path
    clone(
       allocator_ref<Allocator> allocator [[clang::lifetimebound]]
    ) const& -> scaredy_alloc<basic_file_path> {
-      basic_file_path result;
-      result.m_storage = $prop(m_storage.clone(allocator));
-      return result;
+      scaredy_alloc<basic_file_path> maybe_result(in_place);
+      basic_file_path& result = maybe_result.value();
+      scaredy_alloc<__typeof_unqual(m_storage)> maybe_storage =
+         m_storage.clone(allocator);
+
+      if (maybe_storage.is_empty()) {
+         maybe_result = propagate_error(maybe_storage);
+         return maybe_result;
+      }
+
+      result.m_storage = move(maybe_storage).value();
+      return maybe_result;
    }
 
    [[nodiscard]]

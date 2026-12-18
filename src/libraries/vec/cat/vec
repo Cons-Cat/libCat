@@ -1378,7 +1378,8 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
    ) const& -> scaredy_alloc<basic_vec> {
       // TODO: When allocators gain .remap(), prefer it when allocators compare
       // equal and the allocator can do better than allocate then copy.
-      basic_vec new_vector;
+      scaredy_alloc<basic_vec> maybe_new_vector(in_place);
+      basic_vec& new_vector = maybe_new_vector.value();
       auto fill = [&](T* _Nonnull p_first) {
          if (size() > 0u) {
             construct_from<false>(p_first, data(), size());
@@ -1386,14 +1387,25 @@ basic_vec : public container_interface<basic_vec<T, configuration>, T>,
       };
 
       if constexpr (flags.is_fixed_size) {
-         $prop(new_vector.initialize_fixed(allocator, size(), fill));
+         scaredy_alloc<void> maybe_initialized =
+            new_vector.initialize_fixed(allocator, size(), fill);
+
+         if (maybe_initialized.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_initialized);
+            return maybe_new_vector;
+         }
       } else {
-         $prop(new_vector.reallocate(
+         scaredy_alloc<void> maybe_reallocated = new_vector.reallocate(
             allocator, max(capacity(), 4u), 0u, size(), fill
-         ));
+         );
+
+         if (maybe_reallocated.is_empty()) {
+            maybe_new_vector = propagate_error(maybe_reallocated);
+            return maybe_new_vector;
+         }
       }
 
-      return move(new_vector);
+      return maybe_new_vector;
    }
 
    // Deep-copy the contents of this `vec`.
@@ -2050,9 +2062,17 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<T> arguments
 ) -> scaredy_alloc<vec<T, flags>> {
-   vec<T, flags> new_vector;
+   scaredy_alloc<vec<T, flags>> maybe_new_vector(in_place);
+   vec<T, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(allocator, arguments.size()));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(allocator, arguments.size());
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
+
       detail::exception_defer guard([&] {
          new_vector.free(allocator);
       });
@@ -2066,12 +2086,17 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
       guard.commit();
    } else {
       // On failure, nothing is allocated.
-      $prop(new_vector.append_range(
+      scaredy_alloc<void> maybe_appended = new_vector.append_range(
          allocator, span<T const>(arguments.begin(), arguments.size())
-      ));
+      );
+
+      if (maybe_appended.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_appended);
+         return maybe_new_vector;
+      }
    }
 
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}>
@@ -2086,14 +2111,27 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
 [[nodiscard]] constexpr auto make_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) -> scaredy_alloc<vec<T, flags>> {
-   vec<T, flags> new_vector;
+   scaredy_alloc<vec<T, flags>> maybe_new_vector(in_place);
+   vec<T, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(allocator, capacity));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(allocator, capacity);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.reserve(allocator, max(capacity, 4u)));
+      scaredy_alloc<void> maybe_reserved =
+         new_vector.reserve(allocator, max(capacity, 4u));
+
+      if (maybe_reserved.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_reserved);
+         return maybe_new_vector;
+      }
    }
 
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}>
@@ -2109,9 +2147,17 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count,
    T const& value
 ) -> scaredy_alloc<vec<T, flags>> {
-   vec<T, flags> new_vector;
+   scaredy_alloc<vec<T, flags>> maybe_new_vector(in_place);
+   vec<T, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(allocator, count));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(allocator, count);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
+
       detail::exception_defer guard([&] {
          new_vector.free(allocator);
       });
@@ -2123,10 +2169,16 @@ template <typename T, is_allocator Allocator, vec_flags flags = {}>
       guard.commit();
    } else {
       // On failure, nothing is allocated.
-      $prop(new_vector.resize(allocator, count, value));
+      scaredy_alloc<void> maybe_resized =
+         new_vector.resize(allocator, count, value);
+
+      if (maybe_resized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_resized);
+         return maybe_new_vector;
+      }
    }
 
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}>
@@ -2257,11 +2309,24 @@ template <
       "`vec`! Consider using a different generator or passing it into a "
       "distribution generator."
    );
-   vec<T, flags> new_vector;
+   scaredy_alloc<vec<T, flags>> maybe_new_vector(in_place);
+   vec<T, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(allocator, count));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(allocator, count);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.resize_uninit(allocator, count));
+      scaredy_alloc<void> maybe_resized =
+         new_vector.resize_uninit(allocator, count);
+
+      if (maybe_resized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_resized);
+         return maybe_new_vector;
+      }
    }
 
    detail::exception_defer guard([&] {
@@ -2270,7 +2335,7 @@ template <
 
    new_vector.fill_random($fwd(generator));
    guard.commit();
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <
@@ -2287,11 +2352,24 @@ template <
       "`vec`! Consider using a different generator or passing it into a "
       "distribution generator."
    );
-   vec<T, flags> new_vector;
+   scaredy_alloc<vec<T, flags>> maybe_new_vector(in_place);
+   vec<T, flags>& new_vector = maybe_new_vector.value();
    if constexpr (flags.is_fixed_size) {
-      $prop(new_vector.initialize_fixed(allocator, count));
+      scaredy_alloc<void> maybe_initialized =
+         new_vector.initialize_fixed(allocator, count);
+
+      if (maybe_initialized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_initialized);
+         return maybe_new_vector;
+      }
    } else {
-      $prop(new_vector.resize_uninit(allocator, count));
+      scaredy_alloc<void> maybe_resized =
+         new_vector.resize_uninit(allocator, count);
+
+      if (maybe_resized.is_empty()) {
+         maybe_new_vector = propagate_error(maybe_resized);
+         return maybe_new_vector;
+      }
    }
 
    detail::exception_defer guard([&] {
@@ -2300,7 +2378,7 @@ template <
 
    new_vector.fill_random($fwd(generator), $fwd(distribution));
    guard.commit();
-   return new_vector;
+   return maybe_new_vector;
 }
 
 template <typename T, vec_flags flags = {}, is_random_generator Generator>

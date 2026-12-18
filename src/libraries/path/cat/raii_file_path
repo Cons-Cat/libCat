@@ -226,9 +226,20 @@ basic_file_path
    clone(
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
    ) const& -> scaredy_alloc<basic_file_path<NewAllocator, os, flags>> {
-      basic_file_path<NewAllocator, os, flags> result(allocator);
-      result.m_path = $prop(m_path.clone(allocator));
-      return result;
+      scaredy_alloc<basic_file_path<NewAllocator, os, flags>> maybe_result(
+         in_place, allocator
+      );
+      basic_file_path<NewAllocator, os, flags>& result = maybe_result.value();
+      scaredy_alloc<__typeof_unqual(m_path)> maybe_path =
+         m_path.clone(allocator);
+
+      if (maybe_path.is_empty()) {
+         maybe_result = propagate_error(maybe_path);
+         return maybe_result;
+      }
+
+      result.m_path = move(maybe_path).value();
+      return maybe_result;
    }
 
    [[nodiscard]]
@@ -343,19 +354,38 @@ make_file_path(
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<
       basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>> {
-   basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>
-      result(allocator);
+   using path =
+      basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>;
+   scaredy_alloc<path> maybe_result(in_place, allocator);
+   path& result = maybe_result.value();
    auto const value = detail::path_segment_view(segment);
-   $prop(
-      result.reserve(max(value.size(), detail::path_initial_capacity(flags)))
-   );
-   $prop(result.resize(0u));
-   $prop(result.append(
+   scaredy_alloc<void> maybe_reserved =
+      result.reserve(max(value.size(), detail::path_initial_capacity(flags)));
+
+   if (maybe_reserved.is_empty()) {
+      maybe_result = propagate_error(maybe_reserved);
+      return maybe_result;
+   }
+
+   scaredy_alloc<void> maybe_resized = result.resize(0u);
+
+   if (maybe_resized.is_empty()) {
+      maybe_result = propagate_error(maybe_resized);
+      return maybe_result;
+   }
+
+   scaredy_alloc<void> maybe_appended = result.append(
       detail::path_segment_view_for<detail::path_deduce_os<os, Segment>>(
          segment
       )
-   ));
-   return result;
+   );
+
+   if (maybe_appended.is_empty()) {
+      maybe_result = propagate_error(maybe_appended);
+      return maybe_result;
+   }
+
+   return maybe_result;
 }
 
 template <
@@ -406,12 +436,24 @@ make_file_path_lexically_normal(
    -> scaredy_alloc<
       basic_file_path<Allocator, detail::path_deduce_os<os, Segment>, flags>> {
    constexpr path_os result_os = detail::path_deduce_os<os, Segment>;
-   basic_file_path<Allocator, result_os, flags> result =
-      $prop((raii::make_file_path<Allocator, os, flags>(allocator, segment)));
-   $prop(result.resize(
+   scaredy_alloc<basic_file_path<Allocator, result_os, flags>> maybe_result =
+      raii::make_file_path<Allocator, os, flags>(allocator, segment);
+
+   if (maybe_result.is_empty()) {
+      return maybe_result;
+   }
+
+   basic_file_path<Allocator, result_os, flags>& result = maybe_result.value();
+   scaredy_alloc<void> maybe_resized = result.resize(
       detail::path_lexically_normalize<result_os>(result.data(), result.size())
-   ));
-   return result;
+   );
+
+   if (maybe_resized.is_empty()) {
+      maybe_result = propagate_error(maybe_resized);
+      return maybe_result;
+   }
+
+   return maybe_result;
 }
 
 template <
@@ -438,9 +480,21 @@ operator/(
    basic_file_path<Allocator, os, flags> const& left, Segment const& right
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<basic_file_path<Allocator, os, flags>> {
-   basic_file_path<Allocator, os, flags> result = $prop(left.clone());
-   $prop(result.append(right));
-   return result;
+   scaredy_alloc<basic_file_path<Allocator, os, flags>> maybe_result =
+      left.clone();
+
+   if (maybe_result.is_empty()) {
+      return maybe_result;
+   }
+
+   scaredy_alloc<void> maybe_appended = maybe_result.value().append(right);
+
+   if (maybe_appended.is_empty()) {
+      maybe_result = propagate_error(maybe_appended);
+      return maybe_result;
+   }
+
+   return maybe_result;
 }
 
 template <

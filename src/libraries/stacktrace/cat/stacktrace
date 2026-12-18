@@ -175,7 +175,18 @@ class stacktrace
    constexpr auto
    clone() const noexcept(!__has_feature(cxx_exceptions))
       -> scaredy_alloc<stacktrace> {
-      return stacktrace($prop(m_frames.clone()));
+      scaredy_alloc<stacktrace> maybe_trace(
+         in_place, m_frames.get_allocator().get_allocator()
+      );
+      scaredy_alloc<void> maybe_appended =
+         maybe_trace.value().m_frames.append_range(m_frames);
+
+      if (maybe_appended.is_empty()) {
+         maybe_trace = propagate_error(maybe_appended);
+         return maybe_trace;
+      }
+
+      return maybe_trace;
    }
 
    [[nodiscard]]
@@ -185,10 +196,6 @@ class stacktrace
    }
 
  private:
-   constexpr explicit stacktrace(storage&& frames) noexcept
-       : m_frames(move(frames)) {
-   }
-
    storage m_frames;
 };
 

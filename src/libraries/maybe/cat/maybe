@@ -74,13 +74,13 @@
 // observers that always diagnose emptiness are `.assert()`, `.verify()`,
 // and `.or_exit()`.
 //
-// `cat::maybe` deliberately does not provide `operator*`, `operator->`, or
-// implicit conversion to `bool`. Truthiness testing can be replaced by
-// `.has_value()`, and that otherwise causes many subtle type safety concerns,
-// such as: https://brevzin.github.io/c++/2023/01/18/optional-construction/
+// `cat::maybe` does not provide `operator*`, `operator->`, or implicit
+// conversion to `bool`. Truthiness testing can be replaced by `.has_value()`,
+// and that otherwise causes many subtle type safety concerns, like:
+// https://brevzin.github.io/c++/2023/01/18/optional-construction/
 //
-// Construct a `maybe` directly with the wrapped type's constructors, with
-// `cat::nullopt`, with `cat::monostate` (for `maybe<void>`), with the
+// You can construct a `maybe` either with the wrapped type's constructors,
+// with `cat::nullopt`, with `cat::monostate` (for `maybe<void>`), with the
 // `cat::in_place` tag, or via the `cat::make_maybe(value)` and
 // `cat::make_maybe<T>(arguments...)` factories.
 //

@@ -965,9 +965,21 @@ class
       allocator_ref<NewAllocator> allocator [[clang::lifetimebound]]
    ) const& noexcept
       -> scaredy_alloc<basic_str_vec<CharT, flags, NewAllocator>> {
-      basic_str_vec<CharT, flags, NewAllocator> new_string(allocator);
-      new_string.m_core = $prop(m_core.clone(allocator));
-      return new_string;
+      scaredy_alloc<basic_str_vec<CharT, flags, NewAllocator>> maybe_new_string(
+         in_place, allocator
+      );
+      basic_str_vec<CharT, flags, NewAllocator>& new_string =
+         maybe_new_string.value();
+      scaredy_alloc<__typeof_unqual(m_core)> maybe_core =
+         m_core.clone(allocator);
+
+      if (maybe_core.is_empty()) {
+         maybe_new_string = propagate_error(maybe_core);
+         return maybe_new_string;
+      }
+
+      new_string.m_core = move(maybe_core).value();
+      return maybe_new_string;
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -975,9 +987,20 @@ class
    clone(allocator_dyn allocator [[clang::lifetimebound]]) const& noexcept(
       !__has_feature(cxx_exceptions)
    ) -> scaredy_alloc<basic_str_vec<CharT, flags, allocator_dyn>> {
-      basic_str_vec<CharT, flags, allocator_dyn> new_string(allocator);
-      new_string.m_core = $prop(m_core.clone(allocator));
-      return new_string;
+      scaredy_alloc<basic_str_vec<CharT, flags, allocator_dyn>>
+         maybe_new_string(in_place, allocator);
+      basic_str_vec<CharT, flags, allocator_dyn>& new_string =
+         maybe_new_string.value();
+      scaredy_alloc<__typeof_unqual(m_core)> maybe_core =
+         m_core.clone(allocator);
+
+      if (maybe_core.is_empty()) {
+         maybe_new_string = propagate_error(maybe_core);
+         return maybe_new_string;
+      }
+
+      new_string.m_core = move(maybe_core).value();
+      return maybe_new_string;
    }
 
    // Get the allocator backing this `cat::raii::basic_str_vec`.
@@ -1055,20 +1078,34 @@ make_raii_str_vec(
    Strings const&... strings
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::basic_str_vec<CharT, flags, Allocator>> {
-   raii::basic_str_vec<CharT, flags, Allocator> new_string(allocator);
+   scaredy_alloc<raii::basic_str_vec<CharT, flags, Allocator>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::basic_str_vec<CharT, flags, Allocator>& new_string =
+      maybe_new_string.value();
    idx content_size = 0u;
    ((content_size +=
      basic_str_span<CharT const>(basic_str_span(strings)).size()),
     ...);
-   $prop(new_string.reserve(
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(content_size, new_string.flags.vec.initial_growth_count)
-   ));
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
    auto appended = append_raii_str_vec_parts<
       raii::basic_str_vec<CharT, flags, Allocator>, CharT>(
       new_string, strings...
    );
-   $prop(appended);
-   return new_string;
+   if (appended.is_empty()) {
+      maybe_new_string = propagate_error(appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <typename CharT, str_vec_flags flags>
@@ -1115,7 +1152,7 @@ constexpr auto
 make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
 ) noexcept -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
-   return raii::str_vec<Allocator, flags>(allocator);
+   return scaredy_alloc<raii::str_vec<Allocator, flags>>(in_place, allocator);
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1134,9 +1171,18 @@ make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
-   raii::zstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.resize(0u));
-   return new_string;
+   scaredy_alloc<raii::zstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::zstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_resized = new_string.resize(0u);
+
+   if (maybe_resized.is_empty()) {
+      maybe_new_string = propagate_error(maybe_resized);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1154,7 +1200,7 @@ constexpr auto
 make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
 ) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
-   return raii::wstr_vec<Allocator, flags>(allocator);
+   return scaredy_alloc<raii::wstr_vec<Allocator, flags>>(in_place, allocator);
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1173,9 +1219,18 @@ make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]]
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
-   raii::wzstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.resize(0u));
-   return new_string;
+   scaredy_alloc<raii::wzstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wzstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_resized = new_string.resize(0u);
+
+   if (maybe_resized.is_empty()) {
+      maybe_new_string = propagate_error(maybe_resized);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1194,12 +1249,27 @@ make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], str_view string
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
-   raii::str_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::str_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::str_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append(string));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append(string);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1219,12 +1289,27 @@ make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], str_view string
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
-   raii::zstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::zstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::zstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append(string));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append(string);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1244,12 +1329,27 @@ make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
-   raii::wstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::wstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append(string));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append(string);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1269,12 +1369,27 @@ make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], wstr_view string
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
-   raii::wzstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::wzstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wzstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(string.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append(string));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append(string);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1410,12 +1525,27 @@ make_str_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<char> values
 ) noexcept -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
-   raii::str_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::str_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::str_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append_range(values));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append_range(values);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1436,12 +1566,27 @@ make_zstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<char> values
 ) noexcept -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
-   raii::zstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::zstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::zstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append_range(values));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append_range(values);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1462,12 +1607,27 @@ make_wstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
 ) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
-   raii::wstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::wstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append_range(values));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append_range(values);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1488,12 +1648,27 @@ make_wzstr_vec(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<wchar_t> values
 ) noexcept -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
-   raii::wzstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::wzstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wzstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(values.size(), new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.append_range(values));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_appended = new_string.append_range(values);
+
+   if (maybe_appended.is_empty()) {
+      maybe_new_string = propagate_error(maybe_appended);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1514,11 +1689,20 @@ make_str_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::str_vec<Allocator, flags>> {
-   raii::str_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::str_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::str_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
-   ));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1540,12 +1724,27 @@ make_zstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::zstr_vec<Allocator, flags>> {
-   raii::zstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::zstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::zstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.resize(0u));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_resized = new_string.resize(0u);
+
+   if (maybe_resized.is_empty()) {
+      maybe_new_string = propagate_error(maybe_resized);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1566,11 +1765,20 @@ constexpr auto
 make_wstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept -> scaredy_alloc<raii::wstr_vec<Allocator, flags>> {
-   raii::wstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::wstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
-   ));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>
@@ -1592,12 +1800,27 @@ make_wzstr_vec_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx capacity
 ) noexcept(!__has_feature(cxx_exceptions))
    -> scaredy_alloc<raii::wzstr_vec<Allocator, flags>> {
-   raii::wzstr_vec<Allocator, flags> new_string(allocator);
-   $prop(new_string.reserve(
+   scaredy_alloc<raii::wzstr_vec<Allocator, flags>> maybe_new_string(
+      in_place, allocator
+   );
+   raii::wzstr_vec<Allocator, flags>& new_string = maybe_new_string.value();
+   scaredy_alloc<void> maybe_reserved = new_string.reserve(
       max(capacity, new_string.flags.vec.initial_growth_count)
-   ));
-   $prop(new_string.resize(0u));
-   return new_string;
+   );
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_string = propagate_error(maybe_reserved);
+      return maybe_new_string;
+   }
+
+   scaredy_alloc<void> maybe_resized = new_string.resize(0u);
+
+   if (maybe_resized.is_empty()) {
+      maybe_new_string = propagate_error(maybe_resized);
+      return maybe_new_string;
+   }
+
+   return maybe_new_string;
 }
 
 template <str_vec_flags flags = vec_flags::pointer_size_layout>

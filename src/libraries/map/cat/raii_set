@@ -117,11 +117,21 @@ class
       basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags>>
       requires(is_copy_constructible<Key>)
    {
-      basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags> copy(
-         allocator
-      );
-      copy.m_core = $prop(this->m_core.clone(allocator));
-      return copy;
+      scaredy_alloc<
+         basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags>>
+         maybe_copy(in_place, allocator);
+      basic_set<Key, Hash, KeyEqual, Container, NewAllocator, flags>& copy =
+         maybe_copy.value();
+      scaredy_alloc<__typeof_unqual(this->m_core)> maybe_core =
+         this->m_core.clone(allocator);
+
+      if (maybe_core.is_empty()) {
+         maybe_copy = propagate_error(maybe_core);
+         return maybe_copy;
+      }
+
+      copy.m_core = move(maybe_core).value();
+      return maybe_copy;
    }
 
    [[nodiscard, gnu::always_inline, gnu::nodebug]]
@@ -158,7 +168,9 @@ template <typename Key, is_allocator Allocator>
 constexpr auto
 make_set(allocator_ref<Allocator> allocator [[clang::lifetimebound]])
    -> scaredy_alloc<detail::raii_default_set<Key, Allocator>> {
-   return detail::raii_default_set<Key, Allocator>(allocator);
+   return scaredy_alloc<detail::raii_default_set<Key, Allocator>>(
+      in_place, allocator
+   );
 }
 
 template <typename Key>
@@ -178,15 +190,24 @@ make_set(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]],
    initializer_list<Key> keys
 ) -> scaredy_alloc<detail::raii_default_set<Key, Allocator>> {
-   detail::raii_default_set<Key, Allocator> new_set(allocator);
-   $prop(new_set.reserve(keys.size()));
+   scaredy_alloc<detail::raii_default_set<Key, Allocator>> maybe_new_set(
+      in_place, allocator
+   );
+   detail::raii_default_set<Key, Allocator>& new_set = maybe_new_set.value();
+   scaredy_alloc<void> maybe_reserved = new_set.reserve(keys.size());
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_set = propagate_error(maybe_reserved);
+      return maybe_new_set;
+   }
+
    for (Key const& key : keys) {
       // This cannot fail to allocate after reserving, so it is only empty for
       // a duplicate key.
       auto _ = new_set.insert(key);
    }
 
-   return new_set;
+   return maybe_new_set;
 }
 
 template <typename Key>
@@ -205,9 +226,18 @@ constexpr auto
 make_set_reserved(
    allocator_ref<Allocator> allocator [[clang::lifetimebound]], idx count
 ) -> scaredy_alloc<detail::raii_default_set<Key, Allocator>> {
-   detail::raii_default_set<Key, Allocator> new_set(allocator);
-   $prop(new_set.reserve(count));
-   return new_set;
+   scaredy_alloc<detail::raii_default_set<Key, Allocator>> maybe_new_set(
+      in_place, allocator
+   );
+   detail::raii_default_set<Key, Allocator>& new_set = maybe_new_set.value();
+   scaredy_alloc<void> maybe_reserved = new_set.reserve(count);
+
+   if (maybe_reserved.is_empty()) {
+      maybe_new_set = propagate_error(maybe_reserved);
+      return maybe_new_set;
+   }
+
+   return maybe_new_set;
 }
 
 template <typename Key>
