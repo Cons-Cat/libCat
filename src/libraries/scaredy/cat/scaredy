@@ -1283,12 +1283,23 @@ class
 template <typename T, typename... Errors>
    requires(detail::is_valid_scaredy_errors<Errors...>)
 class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
+   template <typename U, typename... OtherErrors>
+      requires(detail::is_valid_scaredy_errors<OtherErrors...>)
+   friend class scaredy;
+
  public:
    using value_type = T&;
    using errors_list = type_list<Errors...>;
 
    constexpr scaredy(T& reference [[clang::lifetimebound]])
        : m_pointer(__builtin_addressof(reference)) {
+   }
+
+   // Rebind a `scaredy<U&>`.
+   template <typename U>
+      requires(is_convertible<U*, T*>)
+   constexpr scaredy(scaredy<U&, Errors...> other)
+       : m_pointer(other.m_pointer) {
    }
 
    // Reject binding a reference to a temporary.
@@ -1348,13 +1359,16 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
       return self.m_pointer.value_or(nullptr);
    }
 
+   // Returning by value cannot dangle when the fallback is a temporary.
+   template <typename U = __typeof_unqual(T)>
+      requires(is_implicitly_convertible<U, T>)
    [[nodiscard]]
    constexpr auto
-   value_or(
-      this scaredy self [[clang::lifetimebound]],
-      T& fallback [[clang::lifetimebound]]
-   ) noexcept -> T& {
-      return *self.m_pointer.value_or(__builtin_addressof(fallback));
+   value_or(this scaredy self, U&& fallback) -> __typeof_unqual(T) {
+      if (self.has_value()) {
+         return *self.m_pointer.value();
+      }
+      return $fwd(fallback);
    }
 
    template <typename Error>
@@ -1415,6 +1429,62 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
       source_location const& callsite = source_location::current()
    ) noexcept(!__has_feature(cxx_exceptions)) -> T& {
       return *self.m_pointer.verify(p_assert_handler, callsite);
+   }
+
+   template <typename Callback>
+      requires(is_invocable<Callback, T&>)
+   [[nodiscard]]
+   constexpr auto
+   transform(this scaredy self, Callback&& callback) {
+      return self.m_pointer.transform([&](T* p_value) -> decltype(auto) {
+         return $fwd(callback)(*p_value);
+      });
+   }
+
+   template <typename Callback>
+      requires(is_invocable<Callback, T&>)
+   [[nodiscard]]
+   constexpr auto
+   and_then(this scaredy self, Callback&& callback) {
+      return self.m_pointer.and_then([&](T* p_value) {
+         return $fwd(callback)(*p_value);
+      });
+   }
+
+   template <is_invocable Callback>
+   constexpr auto
+   or_else(this scaredy self, Callback&& callback) {
+      using U = decltype($fwd(callback)());
+      static_assert(is_void<U> || is_specialization<U, scaredy>);
+
+      if (self.is_empty()) {
+         return $fwd(callback)();
+      }
+
+      if constexpr (!is_void<U>) {
+         return self;
+      }
+   }
+
+   auto
+   or_exit(
+      this scaredy self [[clang::lifetimebound]], iword exit_code = 1
+   ) noexcept -> T& {
+      return *self.m_pointer.or_exit(exit_code);
+   }
+
+   auto
+   or_exit(
+      this scaredy self [[clang::lifetimebound]], str_view error_message,
+      iword exit_code = 1
+   ) noexcept -> T& {
+      return *self.m_pointer.or_exit(error_message, exit_code);
+   }
+
+   // Swap the bindings. The referents are untouched.
+   constexpr void
+   swap(scaredy& other) noexcept(is_nothrow_swappable<scaredy<T*, Errors...>>) {
+      cat::swap(m_pointer, other.m_pointer);
    }
 
  private:

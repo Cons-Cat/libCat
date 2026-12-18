@@ -893,6 +893,93 @@ $test(scaredy_plain_pointer_specialization) {
 #endif
 }
 
+// Reference `scaredy<T&, Errors...>`: conversions, `value_or`, monadic
+// operations, and `swap`.
+$test(scaredy_reference_specialization) {
+   int4 target = 55;
+   int4 other = 77;
+   cat::scaredy<int4&, error_type_one> engaged = target;
+   cat::scaredy<int4&, error_type_one> failed = error_type_one{9};
+
+   // `value_or()` copies the referent or the fallback.
+   int4 from_value = engaged.value_or(1);
+   int4 from_fallback = failed.value_or(1);
+   cat::verify(from_value == 55);
+   cat::verify(from_fallback == 1);
+
+   // `transform()` and `and_then()` receive `T&`.
+   auto doubled = engaged.transform([](int4& value) {
+      return value * 2;
+   });
+   cat::verify(doubled.value() == 110);
+   auto forwarded = engaged.transform([](int4& value) -> int4& {
+      return value;
+   });
+   static_assert(
+      cat::is_same<decltype(forwarded), cat::scaredy<int4&, error_type_one>>
+   );
+   cat::verify(&forwarded.value() == &target);
+   auto failed_doubled = failed.transform([](int4& value) {
+      return value * 2;
+   });
+   cat::verify(failed_doubled.error().code == 9);
+
+   auto chained =
+      engaged.and_then([&](int4&) -> cat::scaredy<int4&, error_type_one> {
+         return other;
+      });
+   cat::verify(&chained.value() == &other);
+   auto chained_error =
+      failed.and_then([&](int4&) -> cat::scaredy<int4&, error_type_one> {
+         return other;
+      });
+   cat::verify(chained_error.error().code == 9);
+
+   // `or_else()` keeps a held reference, and recovers from an error.
+   auto kept = engaged.or_else([&] {
+      return cat::scaredy<int4&, error_type_one>{other};
+   });
+   cat::verify(&kept.value() == &target);
+   auto recovered = failed.or_else([&] {
+      return cat::scaredy<int4&, error_type_one>{other};
+   });
+   cat::verify(&recovered.value() == &other);
+   int4 or_else_calls = 0;
+   engaged.or_else([&] {
+      ++or_else_calls;
+   });
+   failed.or_else([&] {
+      ++or_else_calls;
+   });
+   cat::verify(or_else_calls == 1);
+   cat::verify(&engaged.or_exit() == &target);
+
+   // Conversions rebind to a base class or add `const`.
+   scaredy_ptr_derived derived{};
+   cat::scaredy<scaredy_ptr_base&, error_type_one> base =
+      cat::scaredy<scaredy_ptr_derived&, error_type_one>(derived);
+   cat::verify(&base.value() == &derived);
+   cat::scaredy<int4 const&, error_type_one> const_reference = engaged;
+   cat::verify(&const_reference.value() == &target);
+   cat::scaredy<int4 const&, error_type_one> const_error = failed;
+   cat::verify(const_error.error().code == 9);
+   static_assert(!cat::is_constructible<
+                 cat::scaredy<int4&, error_type_one>,
+                 cat::scaredy<int4 const&, error_type_one>>);
+
+   // Converting to a value `scaredy` copies the referent and never moves it.
+   cat::scaredy<int4, error_type_one> copied = cat::move(engaged);
+   cat::verify(copied.value() == 55);
+   cat::verify(&engaged.value() == &target);
+
+   // `swap()` exchanges the bindings, not the referents.
+   cat::scaredy<int4&, error_type_one> swapped = other;
+   engaged.swap(swapped);
+   cat::verify(&engaged.value() == &other);
+   cat::verify(&swapped.value() == &target);
+   cat::verify(target == 55 && other == 77);
+}
+
 // Compact pointer `scaredy<compact_scaredy<T*, pred>, Error>`: pointer-sized
 // niche layout, observers, `value_or`, `or_else`, `match`, and temporary
 // unwrapping.

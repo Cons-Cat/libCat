@@ -68,7 +68,7 @@ valid_scaredy_temporary_unwrapping() {
    int4& ref_verified = borrow_ref_scaredy(target).verify();
    int4& ref_asserted = borrow_ref_scaredy(target).assert();
    int4* p_ref = borrow_ref_scaredy(target).get_ptr();
-   int4& ref_or = borrow_ref_scaredy(target).value_or(target);
+   int4 ref_or = borrow_ref_scaredy(target).value_or(target);
 
    // Pointer `scaredy` temporary unwrapping (plain and compact).
    cat::scaredy<int4 const*, err_code> const_scaredy = &target;
@@ -156,16 +156,6 @@ dangling_scaredy_ref_get_ptr() -> int4* {
    // expected-warning@+1 {{local variable 'local' is returned}}
    cat::scaredy<int4&, err_code> scaredy = local;
    return scaredy.get_ptr();
-}
-
-auto
-dangling_scaredy_ref_value_or() -> int4& {
-   int4 local = 1;
-   int4 fallback = 2;
-   // expected-warning@+1 {{local variable 'local' is returned}}
-   cat::scaredy<int4&, err_code> scaredy = local;
-   // expected-warning@+1 2 {{local variable 'fallback'}}
-   return scaredy.value_or(fallback);
 }
 
 void
