@@ -890,28 +890,18 @@ class scaredy_base {
    }
 
    // Returns a pointer to the held value when this `scaredy` is engaged, or
-   // `nullptr` when it holds an error. For `scaredy<T*, ...>` the held
-   // pointer is forwarded directly so the result type is `T*` rather than
-   // `T**`.
+   // `nullptr` when it holds an error.
    [[nodiscard]]
    constexpr auto
-   get_ptr(this auto&& self [[clang::lifetimebound]])
+   get_ptr(this auto&& self [[clang::lifetimebound]]) noexcept
       requires(!storage_type::is_wrapping_void)
    {
       auto&& base = $fwd(self).as_base();
-      if constexpr (is_pointer<value_type>) {
-         if (base.m_storage.has_value()) {
-            return $fwd(base).m_storage.value();
-         }
-         return static_cast<value_type>(nullptr);
-      } else {
-         using ptr_type =
-            decltype(__builtin_addressof($fwd(base).m_storage.value()));
-         if (base.m_storage.has_value()) {
-            return __builtin_addressof($fwd(base).m_storage.value());
-         }
-         return ptr_type{nullptr};
+      using pointer = typeof(base.m_storage.value())* _Nullable;
+      if (base.m_storage.has_value()) {
+         return pointer(addressof(base.m_storage.value()));
       }
+      return pointer(nullptr);
    }
 
    // TODO: Add overloads which take a `str_view` for an error message.
@@ -1239,16 +1229,6 @@ class
 
    [[nodiscard]]
    constexpr auto
-   get_ptr(this scaredy self [[clang::lifetimebound]]) noexcept
-      -> base::value_type {
-      if (self.has_value()) {
-         return self.m_storage.value();
-      }
-      return nullptr;
-   }
-
-   [[nodiscard]]
-   constexpr auto
    value_or(
       this scaredy self [[clang::lifetimebound]],
       base::value_type fallback [[clang::lifetimebound]]
@@ -1365,7 +1345,7 @@ class [[nodiscard, gsl::Pointer(T)]] scaredy<T&, Errors...> {
    constexpr auto
    get_ptr(this scaredy self [[clang::lifetimebound]]) noexcept
       -> T* _Nullable {
-      return self.m_pointer.get_ptr();
+      return self.m_pointer.value_or(nullptr);
    }
 
    [[nodiscard]]

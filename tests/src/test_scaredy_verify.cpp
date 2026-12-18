@@ -77,13 +77,11 @@ valid_scaredy_temporary_unwrapping() {
    int4* p_plain_value = borrow_ptr_scaredy(&target).value();
    int4* p_plain_verified = borrow_ptr_scaredy(&target).verify();
    int4* p_plain_asserted = borrow_ptr_scaredy(&target).assert();
-   int4* p_plain = borrow_ptr_scaredy(&target).get_ptr();
    int4* p_plain_or = borrow_ptr_scaredy(&target).value_or(&target);
 
    int4* p_compact_value = borrow_compact_ptr_scaredy(&target).value();
    int4* p_compact_verified = borrow_compact_ptr_scaredy(&target).verify();
    int4* p_compact_asserted = borrow_compact_ptr_scaredy(&target).assert();
-   int4* p_compact = borrow_compact_ptr_scaredy(&target).get_ptr();
 }
 
 auto
@@ -204,14 +202,6 @@ dangling_compact_scaredy_ptr_value() -> int4* {
 }
 
 auto
-dangling_compact_scaredy_ptr_get_ptr() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 {{local variable 'local' is returned}}
-   compact_ptr_scaredy scaredy = &local;
-   return scaredy.get_ptr();
-}
-
-auto
 dangling_scaredy_ptr_direct() -> cat::scaredy<int4*, err_code> {
    int4 local = 1;
    // expected-warning@+1 {{local variable 'local' is returned}}
@@ -239,14 +229,6 @@ dangling_scaredy_ptr_assert() -> int4* {
    int4 local = 1;
    // expected-warning@+1 2 {{local variable 'local'}}
    return cat::scaredy<int4*, err_code>(&local).assert();
-}
-
-auto
-dangling_scaredy_ptr_get_ptr() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 {{local variable 'local' is returned}}
-   cat::scaredy<int4*, err_code> scaredy = &local;
-   return scaredy.get_ptr();
 }
 
 auto
@@ -278,7 +260,7 @@ use_after_scope_scaredy_ptr() {
       int4 local = 1;
       // expected-warning@+1 {{local variable 'local' does not live long}}
       cat::scaredy<int4*, err_code> scaredy = &local;
-      p_escaped = scaredy.get_ptr();
+      p_escaped = scaredy.value();
    }
    *p_escaped = 2;
 }
@@ -290,7 +272,7 @@ use_after_scope_compact_scaredy_ptr() {
       int4 local = 1;
       // expected-warning@+1 {{local variable 'local' does not live long}}
       compact_ptr_scaredy scaredy = &local;
-      p_escaped = scaredy.get_ptr();
+      p_escaped = scaredy.value();
    }
    *p_escaped = 2;
 }
@@ -363,7 +345,7 @@ static_assert(
 );
 
 static_assert(
-   cat::scaredy<int4 const*, err_code>(&g_constant).get_ptr() == &g_constant
+   *cat::scaredy<int4 const*, err_code>(&g_constant).get_ptr() == &g_constant
 );
 
 static_assert(

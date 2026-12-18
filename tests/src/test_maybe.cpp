@@ -489,7 +489,7 @@ $test(maybe_ptr_basic) {
    cat::verify(opt_ptr.has_value());
    cat::verify(opt_ptr.value() == &get_addr);
    cat::verify(*opt_ptr.value() == 0);
-   cat::verify(opt_ptr.get_ptr() == &get_addr);
+   cat::verify(*opt_ptr.get_ptr() == &get_addr);
 
    opt_ptr = cat::nullopt;
    cat::verify(opt_ptr.is_empty());
@@ -1347,8 +1347,8 @@ $test(maybe_nested_construction) {
    cat::verify(widened_assigned.value() == 99l);
 }
 
-// `cat::maybe<T>` participates in the cat iterable / collection protocol as a
-// contiguous range of size 0 or 1, mirroring the C++26 `std::optional` view
+// `cat::maybe<T>` participates in the cat iterable protocol as a range of size
+// 0 or 1, mirroring the C++26 `std::optional` view
 // from P3168R1. `maybe<void>` has no traversable value and is not iterable.
 //
 // P3168R1 Give `std::optional` range support.
@@ -1361,31 +1361,23 @@ static_assert(cat::is_iterable<cat::maybe_ptr<int4>>);
 static_assert(cat::is_iterable<cat::maybe<int4> const>);
 static_assert(cat::is_collection<cat::maybe<int4>>);
 static_assert(cat::is_bidirectional_collection<cat::maybe<int4>>);
-static_assert(cat::is_random_access_collection<cat::maybe<int4>>);
+static_assert(cat::is_bidirectional_collection<cat::maybe<int4&>>);
+static_assert(cat::is_bidirectional_collection<cat::maybe_ptr<int4>>);
 static_assert(cat::is_reverse_iterable<cat::maybe<int4>>);
 // `maybe<void>` has no traversable element type, so it is excluded.
 static_assert(!cat::is_iterable<cat::maybe<void>>);
 static_assert(!cat::is_collection<cat::maybe<void>>);
 
-// `.data()` and `.size()` are the contiguous-range ground truth.
-$test(maybe_data_and_size) {
+$test(maybe_begin_end) {
    cat::maybe<int4> engaged = 42;
-   cat::verify(engaged.size() == 1u);
-   cat::verify(engaged.data() != nullptr);
-   cat::verify(*engaged.data() == 42);
    cat::verify(engaged.end() - engaged.begin() == 1);
 
    cat::maybe<int4> empty;
-   cat::verify(empty.size() == 0u);
-   cat::verify(empty.data() == nullptr);
    cat::verify(empty.end() - empty.begin() == 0);
 
-   // `maybe<T&>` exposes the referent through `data()`/iteration.
    int4 referent = 7;
    cat::maybe<int4&> ref = referent;
-   cat::verify(ref.size() == 1u);
-   cat::verify(ref.data() == &referent);
-   cat::verify(*ref.data() == 7);
+   cat::verify(ref.end() - ref.begin() == 1);
 }
 
 // Direct `cat::iterate` against an engaged and a disengaged `maybe`.
@@ -1736,10 +1728,9 @@ $test(maybe_reference_observers_and_lifetime) {
    ref.verify(&counting_maybe_assert_handler) = 18;
    cat::verify(referent == 18);
 
-   // Disengaged `data()`, `begin()`, and `end()` all yield `nullptr`, and
-   // range-for executes zero iterations.
+   // Disengaged `begin()` and `end()` both yield `nullptr`, and range-for
+   // executes zero iterations.
    cat::maybe<int4&> empty_ref;
-   cat::verify(empty_ref.data() == nullptr);
    cat::verify(empty_ref.begin() == nullptr);
    cat::verify(empty_ref.end() == nullptr);
    cat::verify(empty_ref.end() - empty_ref.begin() == 0);
@@ -1756,7 +1747,6 @@ $test(maybe_reference_observers_and_lifetime) {
    cat::maybe<int4&> const const_ref = referent;
    static_assert(cat::is_same<decltype(const_ref.value()), int4&>);
    static_assert(cat::is_same<decltype(const_ref.get_ptr()), int4* _Nullable>);
-   static_assert(cat::is_same<decltype(const_ref.data()), int4* _Nullable>);
    static_assert(cat::is_same<decltype(const_ref.begin()), int4* _Nullable>);
    static_assert(cat::is_same<decltype(const_ref.end()), int4* _Nullable>);
    static_assert(cat::is_same<decltype(const_ref.assert()), int4&>);
@@ -1781,7 +1771,6 @@ $test(maybe_reference_observers_and_lifetime) {
       view.at(1u).assert(&counting_maybe_assert_handler);
    int4& from_fn_value = make_temp_maybe_ref(referent).value();
    int4* p_from_temp_ptr = make_temp_maybe_ref(referent).get_ptr();
-   int4* p_from_temp_data = make_temp_maybe_ref(referent).data();
    int4* p_from_temp_begin = make_temp_maybe_ref(referent).begin();
    int4* p_from_temp_end = make_temp_maybe_ref(referent).end();
 
@@ -1791,7 +1780,6 @@ $test(maybe_reference_observers_and_lifetime) {
    cat::verify(&from_span_assert_h == &items[1]);
    cat::verify(&from_fn_value == &referent);
    cat::verify(p_from_temp_ptr == &referent);
-   cat::verify(p_from_temp_data == &referent);
    cat::verify(p_from_temp_begin == &referent);
    cat::verify(p_from_temp_end == &referent + 1);
    cat::verify(g_maybe_handler_hits == 0u);
@@ -1868,13 +1856,12 @@ $test(maybe_pointer_specializations) {
    cat::maybe<int4*> plain_empty;
    cat::verify(plain_empty.is_empty());
    cat::verify(plain_empty.get_ptr() == nullptr);
-   cat::verify(plain_empty.data() == nullptr);
 
    // `nullptr` engages a plain `maybe<int4*>`, distinct from `nullopt`.
    cat::maybe<int4*> plain_null = nullptr;
    cat::verify(plain_null.has_value());
    cat::verify(plain_null.value() == nullptr);
-   cat::verify(plain_null.get_ptr() == nullptr);
+   cat::verify(*plain_null.get_ptr() == nullptr);
    cat::verify(plain_null.assert() == nullptr);
    cat::verify(plain_null.verify(&counting_maybe_assert_handler) == nullptr);
 
@@ -1883,7 +1870,7 @@ $test(maybe_pointer_specializations) {
    cat::maybe<int4*> plain_engaged = p_local;
    cat::verify(plain_engaged.has_value());
    cat::verify(plain_engaged.value() == &target);
-   cat::verify(plain_engaged.get_ptr() == &target);
+   cat::verify(*plain_engaged.get_ptr() == &target);
    cat::verify(plain_engaged.value_or(&fallback) == &target);
    cat::verify(plain_empty.value_or(&fallback) == &fallback);
    cat::verify(plain_engaged.assert() == &target);
@@ -1891,11 +1878,10 @@ $test(maybe_pointer_specializations) {
    cat::verify(plain_engaged.verify() == &target);
    cat::verify(plain_engaged.verify(&counting_maybe_assert_handler) == &target);
 
-   // `.data()`, `.begin()`, and `.end()` point at the stored pointer inside the
-   // `maybe<int4*>`, not the pointee.
-   static_assert(cat::is_same<decltype(plain_engaged.data()), int4**>);
-   cat::verify(plain_engaged.data() != nullptr);
-   cat::verify(*plain_engaged.data() == &target);
+   // `.get_ptr()`, `.begin()`, and `.end()` point at the stored pointer inside
+   // the `maybe<int4*>`, not the pointee.
+   static_assert(cat::is_same<decltype(plain_engaged.get_ptr()), int4**>);
+   cat::verify(plain_engaged.begin() == plain_engaged.get_ptr());
    cat::verify(plain_engaged.end() - plain_engaged.begin() == 1);
 
    plain_engaged = cat::nullopt;
@@ -1912,7 +1898,7 @@ $test(maybe_pointer_specializations) {
    non_null_niche_ptr_maybe custom_null = nullptr;
    cat::verify(custom_null.has_value());
    cat::verify(custom_null.value() == nullptr);
-   cat::verify(custom_null.get_ptr() == nullptr);
+   cat::verify(*custom_null.get_ptr() == nullptr);
    cat::verify(custom_null.assert() == nullptr);
    cat::verify(custom_null.assert(&counting_maybe_assert_handler) == nullptr);
    cat::verify(custom_null.verify() == nullptr);
@@ -1926,7 +1912,7 @@ $test(maybe_pointer_specializations) {
    non_null_niche_ptr_maybe custom_engaged = &target;
    cat::verify(custom_engaged.has_value());
    cat::verify(custom_engaged.value() == &target);
-   cat::verify(custom_engaged.get_ptr() == &target);
+   cat::verify(*custom_engaged.get_ptr() == &target);
    cat::verify(custom_engaged.assert() == &target);
    cat::verify(
       custom_engaged.assert(&counting_maybe_assert_handler) == &target
@@ -1971,26 +1957,23 @@ $test(maybe_pointer_specializations) {
    // Temporary unwrapping across all three pointer `maybe` regimes without
    // `-Wdangling`.
    int4* p_plain_ver = make_temp_plain_ptr_maybe(&target).verify();
-   int4* p_plain_ass = make_temp_plain_ptr_maybe(&target).assert();
+   int4* p_plain_assert = make_temp_plain_ptr_maybe(&target).assert();
    int4* p_plain_val = make_temp_plain_ptr_maybe(&target).value();
-   int4* p_plain_get = make_temp_plain_ptr_maybe(&target).get_ptr();
 
    int4* p_mptr_ver = make_temp_maybe_ptr(&target).verify();
-   int4* p_mptr_ass = make_temp_maybe_ptr(&target).assert();
+   int4* p_mptr_assert = make_temp_maybe_ptr(&target).assert();
    int4* p_mptr_val = make_temp_maybe_ptr(&target).value();
-   int4* p_mptr_get = make_temp_maybe_ptr(&target).get_ptr();
 
    int4* p_cust_ver = make_temp_sentinel_ptr_maybe(&target).verify();
-   int4* p_cust_ass = make_temp_sentinel_ptr_maybe(&target).assert();
+   int4* p_cust_assert = make_temp_sentinel_ptr_maybe(&target).assert();
    int4* p_cust_val = make_temp_sentinel_ptr_maybe(&target).value();
-   int4* p_cust_get = make_temp_sentinel_ptr_maybe(&target).get_ptr();
 
-   cat::verify(p_plain_ver == &target && p_plain_ass == &target);
-   cat::verify(p_plain_val == &target && p_plain_get == &target);
-   cat::verify(p_mptr_ver == &target && p_mptr_ass == &target);
-   cat::verify(p_mptr_val == &target && p_mptr_get == &target);
-   cat::verify(p_cust_ver == &target && p_cust_ass == &target);
-   cat::verify(p_cust_val == &target && p_cust_get == &target);
+   cat::verify(p_plain_ver == &target && p_plain_assert == &target);
+   cat::verify(p_plain_val == &target);
+   cat::verify(p_mptr_ver == &target && p_mptr_assert == &target);
+   cat::verify(p_mptr_val == &target);
+   cat::verify(p_cust_ver == &target && p_cust_assert == &target);
+   cat::verify(p_cust_val == &target);
    cat::verify(g_maybe_handler_hits == 0u);
 
 #ifdef __cpp_exceptions
@@ -2028,8 +2011,7 @@ $test(maybe_reference_and_pointer_constexpr) {
       cat::maybe<int4&> empty_ref;
       if (
          !empty_ref.is_empty() || empty_ref.get_ptr() != nullptr
-         || empty_ref.data() != nullptr || empty_ref.begin() != nullptr
-         || empty_ref.end() != nullptr
+         || empty_ref.begin() != nullptr || empty_ref.end() != nullptr
       ) {
          return false;
       }
@@ -2037,8 +2019,8 @@ $test(maybe_reference_and_pointer_constexpr) {
       cat::maybe<int4&> engaged_ref = x;
       if (
          !engaged_ref.has_value() || engaged_ref.value() != 31
-         || engaged_ref.get_ptr() != &x || engaged_ref.data() != &x
-         || engaged_ref.begin() != &x || engaged_ref.end() != &x + 1
+         || engaged_ref.get_ptr() != &x || engaged_ref.begin() != &x
+         || engaged_ref.end() != &x + 1
       ) {
          return false;
       }
@@ -2051,13 +2033,13 @@ $test(maybe_reference_and_pointer_constexpr) {
       }
       if (
          !plain_null.has_value() || plain_null.value() != nullptr
-         || plain_null.get_ptr() != nullptr
+         || *plain_null.get_ptr() != nullptr
       ) {
          return false;
       }
       if (
          !plain_engaged.has_value() || *plain_engaged.value() != 31
-         || plain_engaged.get_ptr() != &x
+         || *plain_engaged.get_ptr() != &x
       ) {
          return false;
       }
@@ -2069,7 +2051,7 @@ $test(maybe_reference_and_pointer_constexpr) {
       }
       if (
          !mptr_engaged.has_value() || *mptr_engaged.value() != 31
-         || mptr_engaged.get_ptr() != &x
+         || *mptr_engaged.get_ptr() != &x
       ) {
          return false;
       }
@@ -2082,13 +2064,13 @@ $test(maybe_reference_and_pointer_constexpr) {
       }
       if (
          !custom_null.has_value() || custom_null.value() != nullptr
-         || custom_null.get_ptr() != nullptr
+         || *custom_null.get_ptr() != nullptr
       ) {
          return false;
       }
       if (
          !custom_engaged.has_value() || *custom_engaged.value() != 31
-         || custom_engaged.get_ptr() != &x
+         || *custom_engaged.get_ptr() != &x
       ) {
          return false;
       }
@@ -2156,7 +2138,6 @@ $test(maybe_noexcept_and_assign_types) {
       noexcept(ref.verify(&counting_maybe_assert_handler)) == no_exc
    );
    static_assert(noexcept(ref.get_ptr()));
-   static_assert(noexcept(ref.data()));
    static_assert(noexcept(ref.begin()));
    static_assert(noexcept(ref.end()));
 

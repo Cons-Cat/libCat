@@ -169,13 +169,6 @@ dangling_scaredy_alloc_verify() -> int4* {
 }
 
 auto
-dangling_scaredy_alloc_get_ptr() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 2 {{local variable 'local'}}
-   return cat::scaredy_alloc<int4*>(&local).get_ptr();
-}
-
-auto
 dangling_scaredy_alloc_assert() -> int4* {
    int4 local = 1;
    // expected-warning@+1 {{local variable 'local' is returned}}
@@ -197,7 +190,7 @@ use_after_scope_scaredy_alloc() {
       int4 local = 1;
       // expected-warning@+1 {{local variable 'local' does not live long}}
       cat::scaredy_alloc<int4*> allocation = &local;
-      p_escaped = allocation.get_ptr();
+      p_escaped = allocation.value();
    }
    *p_escaped = 2;
 }

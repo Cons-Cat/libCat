@@ -699,10 +699,10 @@ $test(scaredy_get_ptr) {
    cat::verify(bad.is_empty());
    cat::verify(bad.get_ptr() == nullptr);
 
-   // For a pointer-typed value the held pointer is forwarded directly.
+   // For a pointer-typed value it points at the held pointer.
    int4 referent = 7;
    cat::scaredy<int4*, error_type_one> ok_ptr = &referent;
-   cat::verify(ok_ptr.get_ptr() == &referent);
+   cat::verify(*ok_ptr.get_ptr() == &referent);
    cat::scaredy<int4*, error_type_one> bad_ptr = error_type_one{1};
    cat::verify(bad_ptr.get_ptr() == nullptr);
 }
@@ -786,7 +786,7 @@ $test(scaredy_plain_pointer_specialization) {
    cat::scaredy<int4*, error_type_one> defaulted;
    cat::verify(defaulted.has_value());
    cat::verify(defaulted.value() == nullptr);
-   cat::verify(defaulted.get_ptr() == nullptr);
+   cat::verify(*defaulted.get_ptr() == nullptr);
    cat::verify(defaulted.assert() == nullptr);
    cat::verify(defaulted.verify(&counting_scaredy_assert_handler) == nullptr);
 
@@ -796,7 +796,7 @@ $test(scaredy_plain_pointer_specialization) {
    cat::scaredy<int4*, error_type_one> engaged = p_local;
    cat::verify(engaged.has_value());
    cat::verify(engaged.value() == &target);
-   cat::verify(engaged.get_ptr() == &target);
+   cat::verify(*engaged.get_ptr() == &target);
    cat::verify(engaged.assert() == &target);
    cat::verify(engaged.assert(&counting_scaredy_assert_handler) == &target);
    cat::verify(engaged.verify() == &target);
@@ -811,7 +811,7 @@ $test(scaredy_plain_pointer_specialization) {
    // Incomplete-pointee holder compiles and defaults to `nullptr`.
    scaredy_incomplete_holder holder{};
    cat::verify(holder.ptr_result.has_value());
-   cat::verify(holder.ptr_result.get_ptr() == nullptr);
+   cat::verify(*holder.ptr_result.get_ptr() == nullptr);
 
    // Error state: `get_ptr()` is `nullptr`, `value_or()` returns fallback.
    cat::scaredy<int4*, error_type_one> failed = error_type_one{9};
@@ -857,14 +857,13 @@ $test(scaredy_plain_pointer_specialization) {
    int4* p_ver = make_temp_ptr_scaredy(&target).verify();
    int4* p_ver_h =
       make_temp_ptr_scaredy(&target).verify(&counting_scaredy_assert_handler);
-   int4* p_ass = make_temp_ptr_scaredy(&target).assert();
-   int4* p_ass_h =
+   int4* p_assert = make_temp_ptr_scaredy(&target).assert();
+   int4* p_assert_h =
       make_temp_ptr_scaredy(&target).assert(&counting_scaredy_assert_handler);
    int4* p_val = make_temp_ptr_scaredy(&target).value();
-   int4* p_get = make_temp_ptr_scaredy(&target).get_ptr();
    cat::verify(p_ver == &target && p_ver_h == &target);
-   cat::verify(p_ass == &target && p_ass_h == &target);
-   cat::verify(p_val == &target && p_get == &target);
+   cat::verify(p_assert == &target && p_assert_h == &target);
+   cat::verify(p_val == &target);
    cat::verify(g_scaredy_handler_hits == 0u);
 
    // `consteval` support for plain pointer `scaredy`.
@@ -873,12 +872,12 @@ $test(scaredy_plain_pointer_specialization) {
       cat::scaredy<int4*, error_type_one> s_null;
       if (
          !s_null.has_value() || s_null.value() != nullptr
-         || s_null.get_ptr() != nullptr
+         || *s_null.get_ptr() != nullptr
       ) {
          return false;
       }
       cat::scaredy<int4*, error_type_one> s_ok = &x;
-      return s_ok.has_value() && *s_ok.value() == 19 && s_ok.get_ptr() == &x
+      return s_ok.has_value() && *s_ok.value() == 19 && *s_ok.get_ptr() == &x
              && s_ok.value_or(nullptr) == &x;
    }();
    static_assert(consteval_ok);
@@ -905,7 +904,7 @@ $test(scaredy_compact_pointer_specialization) {
    compact_ptr_scaredy engaged = &target;
    cat::verify(engaged.has_value());
    cat::verify(engaged.value() == &target);
-   cat::verify(engaged.get_ptr() == &target);
+   cat::verify(*engaged.get_ptr() == &target);
    cat::verify(engaged.assert() == &target);
    cat::verify(engaged.assert(&counting_scaredy_assert_handler) == &target);
    cat::verify(engaged.verify() == &target);
@@ -961,15 +960,14 @@ $test(scaredy_compact_pointer_specialization) {
    int4* p_ver_h = make_temp_compact_ptr_scaredy(&target).verify(
       &counting_scaredy_assert_handler
    );
-   int4* p_ass = make_temp_compact_ptr_scaredy(&target).assert();
-   int4* p_ass_h = make_temp_compact_ptr_scaredy(&target).assert(
+   int4* p_assert = make_temp_compact_ptr_scaredy(&target).assert();
+   int4* p_assert_h = make_temp_compact_ptr_scaredy(&target).assert(
       &counting_scaredy_assert_handler
    );
    int4* p_val = make_temp_compact_ptr_scaredy(&target).value();
-   int4* p_get = make_temp_compact_ptr_scaredy(&target).get_ptr();
    cat::verify(p_ver == &target && p_ver_h == &target);
-   cat::verify(p_ass == &target && p_ass_h == &target);
-   cat::verify(p_val == &target && p_get == &target);
+   cat::verify(p_assert == &target && p_assert_h == &target);
+   cat::verify(p_val == &target);
    cat::verify(g_scaredy_handler_hits == 0u);
 
 #ifdef __cpp_exceptions

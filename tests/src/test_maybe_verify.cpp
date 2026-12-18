@@ -75,7 +75,6 @@ valid_maybe_temporary_unwrapping() {
    int4& ref_verified = borrow_maybe_ref(target).verify();
    int4& ref_asserted = borrow_maybe_ref(target).assert();
    int4* p_ref = borrow_maybe_ref(target).get_ptr();
-   int4* p_ref_data = borrow_maybe_ref(target).data();
    int4* p_ref_begin = borrow_maybe_ref(target).begin();
    int4* p_ref_end = borrow_maybe_ref(target).end();
 
@@ -89,18 +88,15 @@ valid_maybe_temporary_unwrapping() {
    int4* p_plain_value = borrow_plain_ptr_maybe(&target).value();
    int4* p_plain_verified = borrow_plain_ptr_maybe(&target).verify();
    int4* p_plain_asserted = borrow_plain_ptr_maybe(&target).assert();
-   int4* p_plain = borrow_plain_ptr_maybe(&target).get_ptr();
    int4* p_plain_or = borrow_plain_ptr_maybe(&target).value_or(&target);
 
    int4* p_compact_value = borrow_maybe_ptr(&target).value();
    int4* p_compact_verified = borrow_maybe_ptr(&target).verify();
    int4* p_compact_asserted = borrow_maybe_ptr(&target).assert();
-   int4* p_compact = borrow_maybe_ptr(&target).get_ptr();
 
    int4* p_custom_value = borrow_custom_ptr_maybe(&target).value();
    int4* p_custom_verified = borrow_custom_ptr_maybe(&target).verify();
    int4* p_custom_asserted = borrow_custom_ptr_maybe(&target).assert();
-   int4* p_custom = borrow_custom_ptr_maybe(&target).get_ptr();
 }
 
 auto
@@ -161,13 +157,6 @@ dangling_maybe_ref_get_ptr() -> int4* {
 }
 
 auto
-dangling_maybe_ref_data() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 2 {{local variable 'local'}}
-   return cat::maybe<int4&>(local).data();
-}
-
-auto
 dangling_maybe_ref_begin() -> int4* {
    int4 local = 1;
    // expected-warning@+1 2 {{local variable 'local'}}
@@ -204,14 +193,6 @@ dangling_custom_ptr_maybe_value() -> int4* {
 }
 
 auto
-dangling_custom_ptr_maybe_get_ptr() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 {{local variable 'local' is returned}}
-   custom_ptr_maybe maybe = &local;
-   return maybe.get_ptr();
-}
-
-auto
 dangling_plain_maybe_ptr_via_local_ptr() -> cat::maybe<int4*> {
    int4 local = 1;
    // expected-warning@+1 {{local variable 'local' is returned}}
@@ -242,14 +223,6 @@ dangling_plain_maybe_ptr_assert() -> int4* {
 }
 
 auto
-dangling_plain_maybe_ptr_get_ptr() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 {{local variable 'local' is returned}}
-   cat::maybe<int4*> maybe = &local;
-   return maybe.get_ptr();
-}
-
-auto
 dangling_compact_maybe_ptr_direct() -> cat::maybe_ptr<int4> {
    int4 local = 1;
    // expected-warning@+1 2 {{local variable 'local'}}
@@ -269,14 +242,6 @@ dangling_compact_maybe_ptr_assert() -> int4* {
    // expected-warning@+1 {{local variable 'local' is returned}}
    cat::maybe_ptr<int4> maybe = &local;
    return maybe.assert();
-}
-
-auto
-dangling_compact_maybe_ptr_get_ptr() -> int4* {
-   int4 local = 1;
-   // expected-warning@+1 {{local variable 'local' is returned}}
-   cat::maybe_ptr<int4> maybe = &local;
-   return maybe.get_ptr();
 }
 
 auto
@@ -308,7 +273,7 @@ use_after_scope_maybe_ptr() {
       int4 local = 1;
       // expected-warning@+1 {{local variable 'local' does not live long}}
       cat::maybe_ptr<int4> maybe = &local;
-      p_escaped = maybe.get_ptr();
+      p_escaped = maybe.value();
    }
    *p_escaped = 2;
 }
@@ -321,8 +286,8 @@ dangling_from_owning_maybe_temporaries() {
    int4 const& value_ref = cat::maybe<int4>{1}.value();
    // expected-warning@+1 {{local reference 'verified_ref'}}
    int4 const& verified_ref = cat::maybe<int4>{1}.verify();
-   // expected-warning@+1 {{local variable 'p_data'}}
-   int4* p_data = cat::maybe<int4>{1}.data();
+   // expected-warning@+1 {{local variable 'p_value'}}
+   int4* p_value = cat::maybe<int4>{1}.get_ptr();
 }
 
 auto
@@ -343,11 +308,13 @@ static_assert(*cat::maybe<int4 const&>(g_constant).begin() == 3);
 
 static_assert(cat::maybe<int4 const*>(&g_constant).value() == &g_constant);
 
-static_assert(cat::maybe<int4 const*>(&g_constant).get_ptr() == &g_constant);
+static_assert(*cat::maybe<int4 const*>(&g_constant).get_ptr() == &g_constant);
 
 static_assert(cat::maybe_ptr<int4 const>(&g_constant).value() == &g_constant);
 
-static_assert(cat::maybe_ptr<int4 const>(&g_constant).get_ptr() == &g_constant);
+static_assert(
+   *cat::maybe_ptr<int4 const>(&g_constant).get_ptr() == &g_constant
+);
 
 // A `maybe` of a reference never binds to an r-value, because it could not
 // extend the r-value's lifetime.

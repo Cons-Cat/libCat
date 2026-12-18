@@ -9,6 +9,12 @@
 
 namespace cat {
 
+// A `run_while` loop returns `iteration_result` to signal its status.
+enum class [[clang::enum_extensibility(closed)]] iteration_result : bool {
+   incomplete = false,  // The loop was suspened.
+   complete = true,     // The loop completed.
+};
+
 // Forward declare collection operations. Befriended by
 // `contiguous_position_interface` so the defaults keep hooks `private`. These
 // are implemented in `<cat/iterable>`.
