@@ -545,7 +545,7 @@ x11::manual::connection::connect(
             )
          );
          auto _ = nix::sys_close(file.value());
-         nix::utsname host{};
+         nix::uts_name host{};
          if (read.has_value() && nix::sys_uname(host).has_value()) {
             char const* p_host_name = host.nodename.data();
             authority = find_authorization(

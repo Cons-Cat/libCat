@@ -27,7 +27,7 @@ nix::get_kernel_version() noexcept -> kernel_version {
 
 auto
 nix::detail::get_uname_kernel_version() noexcept -> kernel_version {
-   utsname uts{};
+   uts_name uts{};
    if (auto result = sys_uname(uts); result.is_empty()) {
       // Evaluate to 0.0 if somehow this fails.
       return {0, 0};

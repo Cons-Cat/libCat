@@ -1019,7 +1019,7 @@ struct linux_dirent {
    char name[];  // NUL-terminated, length implicit in record_length.
 };
 
-// `kernel_version` is the parsed `major.minor` pair from `utsname::release`.
+// `kernel_version` is the parsed `major.minor` pair from `uts_name::release`.
 using kernel_version = cat::version<cat::int4, cat::int4>;
 
 // The host's kernel version. This reads the vDSO, or else `sys_uname()`.
@@ -1079,7 +1079,9 @@ constinit inline bool has_sys_io_uring_cache = false;
 
 }  // namespace detail
 
-struct utsname {
+// `uts_name` is the "UNIX Time Sharing" version name, analogous to the POSIX
+// `utsname`.
+struct uts_name {
    cat::zstr_inplace_fixed<64> sysname;
    cat::zstr_inplace_fixed<64> nodename;
    cat::zstr_inplace_fixed<64> release;
@@ -1089,8 +1091,8 @@ struct utsname {
 };
 
 // This describes the ABI specified by Linux:
-static_assert(sizeof(utsname) == 6ull * 65ull);
-static_assert(alignof(utsname) == 1ull);
+static_assert(sizeof(uts_name) == 6ull * 65ull);
+static_assert(alignof(uts_name) == 1ull);
 
 enum class [[clang::enum_extensibility(open)]] open_mode : unsigned char {
    read_only = 0b0,
@@ -2189,7 +2191,7 @@ sys_wait4(
 
 // Syscall 63.
 auto
-sys_uname(utsname& out) noexcept -> scaredy_nix<void>;
+sys_uname(uts_name& out) noexcept -> scaredy_nix<void>;
 
 // Syscall 72. The third argument is command-specific. Pass `nullptr` when
 // the command does not consume one.

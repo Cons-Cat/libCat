@@ -174,7 +174,7 @@ $test(syscall_credentials_set) {
 // uname / kernel version.
 
 $test(syscall_uname) {
-   nix::utsname uts{};
+   nix::uts_name uts{};
    nix::sys_uname(uts).verify();
    cat::verify(uts.sysname[0] != '\0');
    cat::verify(uts.release[0] != '\0');
