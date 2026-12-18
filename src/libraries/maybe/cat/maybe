@@ -249,7 +249,9 @@ struct maybe_value_storage {
    operator=(maybe_value_storage const&) -> maybe_value_storage& = default;
 
    constexpr auto
-   operator=(maybe_value_storage const& other) -> maybe_value_storage&
+   operator=(maybe_value_storage const& other) noexcept(
+      is_nothrow_copy_constructible<T> && is_nothrow_copy_assignable<T>
+   ) -> maybe_value_storage&
       requires(
          is_copy_assignable<T> && is_copy_constructible<T>
          && !is_trivially_copy_assignable<T>
@@ -267,7 +269,9 @@ struct maybe_value_storage {
    operator=(maybe_value_storage&&) -> maybe_value_storage& = default;
 
    constexpr auto
-   operator=(maybe_value_storage&& other) -> maybe_value_storage&
+   operator=(maybe_value_storage&& other) noexcept(
+      is_nothrow_move_constructible<T> && is_nothrow_move_assignable<T>
+   ) -> maybe_value_storage&
       requires(
          is_move_assignable<T> && is_move_constructible<T>
          && !is_trivially_move_assignable<T>
@@ -976,7 +980,7 @@ class maybe_base {
       )
    constexpr explicit(!is_convertible<maybe_value_cvref<maybe<U>&>, value_type>) maybe_base(
       maybe<U>& input
-   ) noexcept(is_nothrow_constructible<value_type, maybe_value_cvref<maybe<U>&>> && !__has_feature(cxx_exceptions))
+   ) noexcept(is_nothrow_constructible<value_type, maybe_value_cvref<maybe<U>&>>)
        : m_storage(nullopt) {
       if (input.has_value()) {
          m_storage.construct(input.value());
@@ -1006,7 +1010,7 @@ class maybe_base {
       )
    constexpr explicit(!is_convertible<maybe_value_cvref<maybe<U>&&>, value_type>) maybe_base(
       maybe<U>&& input
-   ) noexcept(is_nothrow_constructible<value_type, maybe_value_cvref<maybe<U>&&>> && !__has_feature(cxx_exceptions))
+   ) noexcept(is_nothrow_constructible<value_type, maybe_value_cvref<maybe<U>&&>>)
        : m_storage(nullopt) {
       if (input.has_value()) {
          m_storage.construct(move(input).value());

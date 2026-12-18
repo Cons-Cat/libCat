@@ -1165,7 +1165,7 @@ class variant_base {
       )
    [[nodiscard]]
    constexpr auto
-   is(T const& in_value) const noexcept -> bool {
+   is(T const& in_value) const -> bool {
       return this->template recurse_converting_equality<T>(in_value);
    }
 

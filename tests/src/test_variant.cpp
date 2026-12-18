@@ -1457,6 +1457,19 @@ static_assert(
 static_assert(!cat::is_nothrow_move_constructible<
               cat::variant<int4, throwing_move_element>>);
 
+struct throwing_equality_element {
+   auto
+   operator==(throwing_equality_element const&) const noexcept(false) -> bool {
+      return true;
+   }
+};
+
+// `.is(value)` compares, and comparing can throw.
+static_assert(
+   !noexcept(cat::declval<cat::variant<throwing_equality_element> const&>()
+                .is(cat::declval<throwing_equality_element const&>()))
+);
+
 namespace {
 
 struct ref_serial_packet : cat::variant<int&, double&> {

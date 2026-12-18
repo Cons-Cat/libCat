@@ -1638,6 +1638,41 @@ $test(maybe_void_comparison) {
 static_assert(cat::is_nothrow_default_constructible<cat::maybe<int4>>);
 static_assert(cat::is_nothrow_default_constructible<cat::maybe<void>>);
 
+// A non-trivial `T` that never throws keeps `maybe<T>`'s copy and move
+// `noexcept`.
+struct maybe_nothrow_nontrivial {
+   maybe_nothrow_nontrivial() = default;
+
+   maybe_nothrow_nontrivial(maybe_nothrow_nontrivial const&) noexcept {
+   }
+
+   maybe_nothrow_nontrivial(maybe_nothrow_nontrivial&&) noexcept {
+   }
+
+   auto
+   operator=(maybe_nothrow_nontrivial const&) noexcept
+      -> maybe_nothrow_nontrivial& = default;
+   auto
+   operator=(maybe_nothrow_nontrivial&&) noexcept
+      -> maybe_nothrow_nontrivial& = default;
+
+   ~maybe_nothrow_nontrivial() {
+   }
+};
+
+static_assert(
+   cat::is_nothrow_copy_constructible<cat::maybe<maybe_nothrow_nontrivial>>
+);
+static_assert(
+   cat::is_nothrow_move_constructible<cat::maybe<maybe_nothrow_nontrivial>>
+);
+static_assert(
+   cat::is_nothrow_copy_assignable<cat::maybe<maybe_nothrow_nontrivial>>
+);
+static_assert(
+   cat::is_nothrow_move_assignable<cat::maybe<maybe_nothrow_nontrivial>>
+);
+
 inline int4 g_maybe_ptr_sentinel_target = 0;
 
 struct maybe_incomplete_type;
